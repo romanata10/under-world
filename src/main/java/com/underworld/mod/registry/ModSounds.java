@@ -62,6 +62,19 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> MUSIC_BROWSER = register("music_browser");
     public static final RegistryObject<SoundEvent> MUSIC_OVERWORLD = register("music_overworld");
 
+    // v2.5.0 sounds
+    public static final RegistryObject<SoundEvent> SKY_CITY_WARP = register("sky_city_warp");
+    public static final RegistryObject<SoundEvent> OLD_CITY_WARP = register("old_city_warp");
+    public static final RegistryObject<SoundEvent> UNDER_VOID_WARP = register("under_void_warp");
+    public static final RegistryObject<SoundEvent> FREEDOM_WARP = register("freedom_warp");
+    public static final RegistryObject<SoundEvent> SANDWORM_BURROW = register("sandworm_burrow");
+    public static final RegistryObject<SoundEvent> SANDWORM_LUNGE = register("sandworm_lunge");
+
+    public static final RegistryObject<SoundEvent> MUSIC_SKY_CITY = register("music_sky_city");
+    public static final RegistryObject<SoundEvent> MUSIC_OLD_CITY = register("music_old_city");
+    public static final RegistryObject<SoundEvent> MUSIC_UNDER_VOID = register("music_under_void");
+    public static final RegistryObject<SoundEvent> MUSIC_FREEDOM = register("music_freedom");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> register(String name) {

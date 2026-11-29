@@ -1,0 +1,10 @@
+{
+  "type": "under_world:the_freedom",
+  "generator": {
+    "type": "under_world:the_freedom",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:freedom_monoliths"
+    }
+  }
+}

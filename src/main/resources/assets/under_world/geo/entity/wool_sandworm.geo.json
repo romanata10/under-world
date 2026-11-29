@@ -1,0 +1,189 @@
+{
+  "format_version": "1.12.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.wool_sandworm",
+        "texture_width": 256,
+        "texture_height": 256,
+        "visible_bounds_width": 5.5,
+        "visible_bounds_height": 6.5,
+        "visible_bounds_offset": [
+          0.0,
+          2.6,
+          0.0
+        ]
+      },
+      "bones": [
+        {
+          "name": "root",
+          "pivot": [0, 0, 0]
+        },
+        {
+          "name": "seg_lower",
+          "parent": "root",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {
+              "origin": [-12, 0, -12],
+              "size": [24, 22, 24],
+              "uv": [0, 0]
+            }
+          ]
+        },
+        {
+          "name": "seg_mid",
+          "parent": "seg_lower",
+          "pivot": [0, 20, 0],
+          "cubes": [
+            {
+              "origin": [-14, 20, -14],
+              "size": [28, 20, 28],
+              "uv": [0, 48]
+            }
+          ]
+        },
+        {
+          "name": "seg_upper",
+          "parent": "seg_mid",
+          "pivot": [0, 38, 0],
+          "cubes": [
+            {
+              "origin": [-16, 38, -16],
+              "size": [32, 20, 32],
+              "uv": [0, 98]
+            }
+          ]
+        },
+        {
+          "name": "head_collar",
+          "parent": "seg_upper",
+          "pivot": [0, 56, 0],
+          "cubes": [
+            {
+              "origin": [-18, 56, -18],
+              "size": [36, 16, 36],
+              "uv": [112, 0]
+            }
+          ]
+        },
+        {
+          "name": "maw_core",
+          "parent": "head_collar",
+          "pivot": [0, 66, 0],
+          "cubes": [
+            {
+              "origin": [-11, 61, -11],
+              "size": [22, 12, 22],
+              "uv": [128, 56]
+            }
+          ]
+        },
+        {
+          "name": "tooth_n",
+          "parent": "head_collar",
+          "pivot": [0, 72, -14],
+          "rotation": [-18, 0, 0],
+          "cubes": [
+            {
+              "origin": [-2, 71, -16],
+              "size": [4, 12, 4],
+              "uv": [128, 96]
+            }
+          ]
+        },
+        {
+          "name": "tooth_s",
+          "parent": "head_collar",
+          "pivot": [0, 72, 14],
+          "rotation": [18, 0, 0],
+          "cubes": [
+            {
+              "origin": [-2, 71, 12],
+              "size": [4, 12, 4],
+              "uv": [128, 96]
+            }
+          ]
+        },
+        {
+          "name": "tooth_w",
+          "parent": "head_collar",
+          "pivot": [-14, 72, 0],
+          "rotation": [0, 0, 18],
+          "cubes": [
+            {
+              "origin": [-16, 71, -2],
+              "size": [4, 12, 4],
+              "uv": [128, 96]
+            }
+          ]
+        },
+        {
+          "name": "tooth_e",
+          "parent": "head_collar",
+          "pivot": [14, 72, 0],
+          "rotation": [0, 0, -18],
+          "cubes": [
+            {
+              "origin": [12, 71, -2],
+              "size": [4, 12, 4],
+              "uv": [128, 96]
+            }
+          ]
+        },
+        {
+          "name": "tooth_nw",
+          "parent": "head_collar",
+          "pivot": [-11, 72, -11],
+          "rotation": [-16, 0, 16],
+          "cubes": [
+            {
+              "origin": [-13, 71, -13],
+              "size": [4, 11, 4],
+              "uv": [128, 96]
+            }
+          ]
+        },
+        {
+          "name": "tooth_ne",
+          "parent": "head_collar",
+          "pivot": [11, 72, -11],
+          "rotation": [-16, 0, -16],
+          "cubes": [
+            {
+              "origin": [9, 71, -13],
+              "size": [4, 11, 4],
+              "uv": [128, 96]
+            }
+          ]
+        },
+        {
+          "name": "tooth_sw",
+          "parent": "head_collar",
+          "pivot": [-11, 72, 11],
+          "rotation": [16, 0, 16],
+          "cubes": [
+            {
+              "origin": [-13, 71, 9],
+              "size": [4, 11, 4],
+              "uv": [128, 96]
+            }
+          ]
+        },
+        {
+          "name": "tooth_se",
+          "parent": "head_collar",
+          "pivot": [11, 72, 11],
+          "rotation": [16, 0, -16],
+          "cubes": [
+            {
+              "origin": [9, 71, 9],
+              "size": [4, 11, 4],
+              "uv": [128, 96]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

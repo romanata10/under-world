@@ -1,6 +1,7 @@
 package com.underworld.mod.network;
 
 import com.underworld.mod.UnderWorldMod;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkDirection;
@@ -11,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.Optional;
 
 public final class NetworkHandler {
-    private static final String PROTOCOL_VERSION = "2";
+    private static final String PROTOCOL_VERSION = "3";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             UnderWorldMod.id("main"),
@@ -49,6 +50,18 @@ public final class NetworkHandler {
                 TruthHudSyncPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT)
         );
+        CHANNEL.registerMessage(
+                packetId++,
+                BedrockMiningPacket.class,
+                BedrockMiningPacket::encode,
+                BedrockMiningPacket::decode,
+                BedrockMiningPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_SERVER)
+        );
+    }
+
+    public static void sendBedrockMining(BlockPos pos, int action) {
+        CHANNEL.sendToServer(new BedrockMiningPacket(pos, action));
     }
 
     public static void syncFriendTabToPlayer(ServerPlayer player, boolean listed, String displayName) {

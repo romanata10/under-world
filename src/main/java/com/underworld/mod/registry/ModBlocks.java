@@ -335,5 +335,73 @@ public final class ModBlocks {
                     .lightLevel(s -> 6)
                     .sound(SoundType.METAL)));
 
+    // v2.5.0 blocks: Sky City, Old City, Under Void, The Freedom
+    public static final RegistryObject<Block> SKY_CLOUD_PORTAL = BLOCKS.register("sky_cloud_portal",
+            () -> new com.underworld.mod.block.SkyCloudPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 11)
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> OLD_CITY_FUN_PORTAL = BLOCKS.register("old_city_fun_portal",
+            () -> new com.underworld.mod.block.OldCityFunPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_MAGENTA)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 12)
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> VOID_FLOOR = BLOCKS.register("void_floor",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> VOID_CEILING_WHITE = BLOCKS.register("void_ceiling_white",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 6)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> VOID_CEILING_DARK = BLOCKS.register("void_ceiling_dark",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> VOID_PILLAR = BLOCKS.register("void_pillar",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_GRAY)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> VOID_CROSS_BLOCK = BLOCKS.register("void_cross_block",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 14)
+                    .sound(SoundType.AMETHYST)));
+
+    public static final RegistryObject<Block> FREEDOM_PORTAL = BLOCKS.register("freedom_portal",
+            () -> new com.underworld.mod.block.FreedomPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_GRAY)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 12)
+                    .sound(SoundType.GLASS)));
+
     private ModBlocks() {}
 }

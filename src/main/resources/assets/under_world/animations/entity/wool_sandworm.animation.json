@@ -1,0 +1,68 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "misc.burrowed": {
+      "loop": true,
+      "animation_length": 1.0,
+      "bones": {
+        "seg_lower": {
+          "rotation": ["math.sin(query.anim_time * 360) * 6", 0, "math.cos(query.anim_time * 360) * 6"]
+        }
+      }
+    },
+    "misc.warn": {
+      "loop": true,
+      "animation_length": 0.4,
+      "bones": {
+        "seg_lower": {
+          "rotation": ["math.sin(query.anim_time * 900) * 10", 0, "math.cos(query.anim_time * 900) * 10"]
+        },
+        "head_collar": {
+          "rotation": ["math.sin(query.anim_time * 1200) * 12", "query.anim_time * 180", 0]
+        }
+      }
+    },
+    "attack.lunge": {
+      "loop": true,
+      "animation_length": 0.8,
+      "bones": {
+        "seg_lower": {
+          "rotation": ["math.sin(query.anim_time * 450) * 14", 0, "math.cos(query.anim_time * 450) * 14"]
+        },
+        "seg_mid": {
+          "rotation": ["math.cos(query.anim_time * 450) * 18", 0, "math.sin(query.anim_time * 450) * 16"]
+        },
+        "seg_upper": {
+          "rotation": ["math.sin(query.anim_time * 450) * 20", 0, 0]
+        },
+        "head_collar": {
+          "rotation": [0, "query.anim_time * 240", 0]
+        },
+        "tooth_n": {
+          "rotation": ["-24 + math.abs(math.sin(query.anim_time * 900)) * 38", 0, 0]
+        },
+        "tooth_s": {
+          "rotation": ["24 - math.abs(math.sin(query.anim_time * 900)) * 38", 0, 0]
+        },
+        "tooth_w": {
+          "rotation": [0, 0, "24 - math.abs(math.sin(query.anim_time * 900)) * 38"]
+        },
+        "tooth_e": {
+          "rotation": [0, 0, "-24 + math.abs(math.sin(query.anim_time * 900)) * 38"]
+        },
+        "tooth_nw": {
+          "rotation": ["-20 + math.abs(math.sin(query.anim_time * 900)) * 32", 0, "20 - math.abs(math.sin(query.anim_time * 900)) * 32"]
+        },
+        "tooth_ne": {
+          "rotation": ["-20 + math.abs(math.sin(query.anim_time * 900)) * 32", 0, "-20 + math.abs(math.sin(query.anim_time * 900)) * 32"]
+        },
+        "tooth_sw": {
+          "rotation": ["20 - math.abs(math.sin(query.anim_time * 900)) * 32", 0, "20 - math.abs(math.sin(query.anim_time * 900)) * 32"]
+        },
+        "tooth_se": {
+          "rotation": ["20 - math.abs(math.sin(query.anim_time * 900)) * 32", 0, "-20 + math.abs(math.sin(query.anim_time * 900)) * 32"]
+        }
+      }
+    }
+  }
+}

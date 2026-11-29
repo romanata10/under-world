@@ -3,6 +3,7 @@ package com.underworld.mod.world.structure.lore;
 import com.underworld.mod.world.UnderWorldSavedData;
 import com.underworld.mod.world.structure.BrokenShaftPiece;
 import com.underworld.mod.world.structure.ClockStatuePiece;
+import com.underworld.mod.world.structure.CobblestoneColumnPiece;
 import com.underworld.mod.world.structure.ElongatedTreePiece;
 import com.underworld.mod.world.structure.FountainPiece;
 import com.underworld.mod.world.structure.GlitchClusterPiece;
@@ -48,7 +49,8 @@ public final class LoreStructureSpawner {
             "elongated_tree",
             "glitch_cluster",
             "void_shrine",
-            "power_pylon"
+            "power_pylon",
+            "cobblestone_column"
     };
 
     private LoreStructureSpawner() {}
@@ -72,6 +74,7 @@ public final class LoreStructureSpawner {
             case "villager_trading_hall" -> { LoreTradingHallPiece.placeAt(level, pos); yield true; }
             case "computer_desk" -> { LoreComputerDeskPiece.placeAt(level, pos); yield true; }
             case "power_pylon" -> { PowerPylonPiece.placeAt(level, pos); yield true; }
+            case "cobblestone_column" -> { CobblestoneColumnPiece.placeAt(level, pos); yield true; }
             case "void_shrine" -> { VoidShrinePiece.placeAt(level, pos); yield true; }
             case "broken_shaft" -> {
                 BlockPos deep = pos.getY() > 24 ? new BlockPos(pos.getX(), Math.max(level.getMinBuildHeight() + 8, pos.getY() - 18), pos.getZ()) : pos;

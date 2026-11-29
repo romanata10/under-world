@@ -60,6 +60,22 @@ public final class DimensionAtmosphereHandler {
                 event.setGreen(0.95F);
                 event.setBlue(0.98F);
             }
+        } else if (ModDimensions.isSkyCity(level)) {
+            event.setRed(0.68F);
+            event.setGreen(0.85F);
+            event.setBlue(1.00F);
+        } else if (ModDimensions.isOldCity(level)) {
+            event.setRed(0.84F);
+            event.setGreen(0.87F);
+            event.setBlue(0.90F);
+        } else if (ModDimensions.isUnderVoid(level)) {
+            event.setRed(0.73F);
+            event.setGreen(0.75F);
+            event.setBlue(0.78F);
+        } else if (ModDimensions.isFreedom(level)) {
+            event.setRed(0.84F);
+            event.setGreen(0.86F);
+            event.setBlue(0.89F);
         }
     }
 
@@ -105,6 +121,22 @@ public final class DimensionAtmosphereHandler {
                 event.setFarPlaneDistance(36.0F);
                 event.setCanceled(true);
             }
+        } else if (ModDimensions.isSkyCity(level)) {
+            event.setNearPlaneDistance(48.0F);
+            event.setFarPlaneDistance(160.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isOldCity(level)) {
+            event.setNearPlaneDistance(36.0F);
+            event.setFarPlaneDistance(128.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isUnderVoid(level)) {
+            event.setNearPlaneDistance(2.0F);
+            event.setFarPlaneDistance(32.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isFreedom(level)) {
+            event.setNearPlaneDistance(14.0F);
+            event.setFarPlaneDistance(92.0F);
+            event.setCanceled(true);
         }
     }
 }

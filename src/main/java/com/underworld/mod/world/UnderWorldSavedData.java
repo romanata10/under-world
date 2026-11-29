@@ -7,12 +7,15 @@ import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -35,6 +38,7 @@ public class UnderWorldSavedData extends SavedData {
     private final Map<UUID, Integer> errorReturnTimers = new HashMap<>();
     private final Set<UUID> pendingTruthPillars = new HashSet<>();
     private final Set<String> spawnedLoreStructures = new HashSet<>();
+    private final Map<UUID, List<ItemStack>> confiscatedOldCityItems = new HashMap<>();
 
     public UnderWorldSavedData() {}
 
@@ -108,6 +112,26 @@ public class UnderWorldSavedData extends SavedData {
                 data.spawnedLoreStructures.add(loreList.getString(i));
             }
         }
+        if (tag.contains("ConfiscatedOldCityItems", Tag.TAG_COMPOUND)) {
+            CompoundTag confiscated = tag.getCompound("ConfiscatedOldCityItems");
+            for (String key : confiscated.getAllKeys()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    ListTag itemList = confiscated.getList(key, Tag.TAG_COMPOUND);
+                    List<ItemStack> stacks = new ArrayList<>();
+                    for (int i = 0; i < itemList.size(); i++) {
+                        ItemStack s = ItemStack.of(itemList.getCompound(i));
+                        if (!s.isEmpty()) {
+                            stacks.add(s);
+                        }
+                    }
+                    if (!stacks.isEmpty()) {
+                        data.confiscatedOldCityItems.put(uuid, stacks);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
         return data;
     }
 
@@ -155,6 +179,22 @@ public class UnderWorldSavedData extends SavedData {
             loreList.add(StringTag.valueOf(loreKey));
         }
         tag.put("SpawnedLoreStructures", loreList);
+
+        CompoundTag confiscated = new CompoundTag();
+        for (Map.Entry<UUID, List<ItemStack>> entry : this.confiscatedOldCityItems.entrySet()) {
+            List<ItemStack> list = entry.getValue();
+            if (list == null || list.isEmpty()) continue;
+            ListTag itemList = new ListTag();
+            for (ItemStack s : list) {
+                if (!s.isEmpty()) {
+                    itemList.add(s.save(new CompoundTag()));
+                }
+            }
+            if (!itemList.isEmpty()) {
+                confiscated.put(entry.getKey().toString(), itemList);
+            }
+        }
+        tag.put("ConfiscatedOldCityItems", confiscated);
         return tag;
     }
 
@@ -303,5 +343,20 @@ public class UnderWorldSavedData extends SavedData {
         if (this.spawnedLoreStructures.add(key)) {
             setDirty();
         }
+    }
+
+    public void addConfiscatedOldCityItems(UUID playerId, List<ItemStack> items) {
+        if (items.isEmpty()) return;
+        this.confiscatedOldCityItems.computeIfAbsent(playerId, k -> new ArrayList<>()).addAll(items);
+        setDirty();
+    }
+
+    public List<ItemStack> popConfiscatedOldCityItems(UUID playerId) {
+        List<ItemStack> removed = this.confiscatedOldCityItems.remove(playerId);
+        if (removed != null && !removed.isEmpty()) {
+            setDirty();
+            return removed;
+        }
+        return List.of();
     }
 }

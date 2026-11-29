@@ -9,6 +9,7 @@ import com.underworld.mod.entity.DemonFishEntity;
 import com.underworld.mod.entity.EyesOfFunEntity;
 import com.underworld.mod.entity.FriendEntity;
 import com.underworld.mod.entity.HandsEntity;
+import com.underworld.mod.entity.HumansEntity;
 import com.underworld.mod.entity.LivingPylonEntity;
 import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
@@ -18,6 +19,7 @@ import com.underworld.mod.entity.TheSkyEntity;
 import com.underworld.mod.entity.TheTruthEntity;
 import com.underworld.mod.entity.TreeMimicEntity;
 import com.underworld.mod.entity.WindTurbineStalkerEntity;
+import com.underworld.mod.entity.WoolSandwormEntity;
 import com.underworld.mod.event.UnderWorldEventDirector;
 import com.underworld.mod.network.NetworkHandler;
 import com.underworld.mod.registry.ModDimensions;
@@ -67,7 +69,9 @@ public final class UnderWorldCommands {
                 .then(buildSpawnNode("the_ball", ModEntities.THE_BALL, false))
                 .then(buildSpawnNode("living_pylon", ModEntities.LIVING_PYLON, false))
                 .then(buildSpawnNode("wind_turbine_stalker", ModEntities.WIND_TURBINE_STALKER, false))
-                .then(buildSpawnNode("the_dot_com", ModEntities.THE_DOT_COM, false));
+                .then(buildSpawnNode("the_dot_com", ModEntities.THE_DOT_COM, false))
+                .then(buildSpawnNode("humans", ModEntities.HUMANS, false))
+                .then(buildSpawnNode("wool_sandworm", ModEntities.WOOL_SANDWORM, false));
 
         // /underworld trigger <event> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> triggerCmd = Commands.literal("trigger")
@@ -171,7 +175,23 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("the_browser")
                         .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_browser"))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_browser"))));
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_browser"))))
+                .then(Commands.literal("sky_city")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "sky_city"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "sky_city"))))
+                .then(Commands.literal("old_city")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "old_city"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "old_city"))))
+                .then(Commands.literal("under_void")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "under_void"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "under_void"))))
+                .then(Commands.literal("the_freedom")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_freedom"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_freedom"))));
 
         // /underworld structure <name> [<player>] (all classic + lore + v2.4.0 structures)
         LiteralArgumentBuilder<CommandSourceStack> structureCmd = Commands.literal("structure")
@@ -185,6 +205,7 @@ public final class UnderWorldCommands {
                 .then(buildStructureNode("clock_statue"))
                 .then(buildStructureNode("leaf_maze"))
                 .then(buildStructureNode("power_pylon"))
+                .then(buildStructureNode("cobblestone_column"))
                 .then(buildStructureNode("hillside_house"))
                 .then(buildStructureNode("clan_base"))
                 .then(buildStructureNode("mario_pixel_art"))
@@ -472,6 +493,10 @@ public final class UnderWorldCommands {
             case "the_wind_ocean" -> ModDimensions.sendToWindOcean(target);
             case "the_xp" -> ModDimensions.sendToXp(target);
             case "the_browser" -> ModDimensions.sendToBrowser(target);
+            case "sky_city" -> ModDimensions.sendToSkyCity(target);
+            case "old_city" -> ModDimensions.sendToOldCity(target);
+            case "under_void" -> ModDimensions.sendToUnderVoid(target);
+            case "the_freedom" -> ModDimensions.sendToFreedom(target);
             default -> ModDimensions.returnToOverworld(target);
         };
         if (!ok) {

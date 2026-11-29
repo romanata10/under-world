@@ -6,6 +6,7 @@ import com.underworld.mod.entity.DemonFishEntity;
 import com.underworld.mod.entity.EyesOfFunEntity;
 import com.underworld.mod.entity.FriendEntity;
 import com.underworld.mod.entity.HandsEntity;
+import com.underworld.mod.entity.HumansEntity;
 import com.underworld.mod.entity.LivingPylonEntity;
 import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
@@ -15,6 +16,7 @@ import com.underworld.mod.entity.TheSkyEntity;
 import com.underworld.mod.entity.TheTruthEntity;
 import com.underworld.mod.entity.TreeMimicEntity;
 import com.underworld.mod.entity.WindTurbineStalkerEntity;
+import com.underworld.mod.entity.WoolSandwormEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
@@ -118,6 +120,19 @@ public final class ModEntities {
                     .updateInterval(1)
                     .build(UnderWorldMod.id("the_dot_com").toString()));
 
+    public static final RegistryObject<EntityType<HumansEntity>> HUMANS = ENTITIES.register("humans",
+            () -> EntityType.Builder.of(HumansEntity::new, MobCategory.CREATURE)
+                    .sized(0.6F, 1.8F)
+                    .clientTrackingRange(14)
+                    .build(UnderWorldMod.id("humans").toString()));
+
+    public static final RegistryObject<EntityType<WoolSandwormEntity>> WOOL_SANDWORM = ENTITIES.register("wool_sandworm",
+            () -> EntityType.Builder.of(WoolSandwormEntity::new, MobCategory.MONSTER)
+                    .sized(2.6F, 3.4F)
+                    .clientTrackingRange(24)
+                    .updateInterval(1)
+                    .build(UnderWorldMod.id("wool_sandworm").toString()));
+
     private ModEntities() {}
 
     public static void registerAttributes(final EntityAttributeCreationEvent event) {
@@ -135,5 +150,7 @@ public final class ModEntities {
         event.put(LIVING_PYLON.get(), LivingPylonEntity.createAttributes().build());
         event.put(WIND_TURBINE_STALKER.get(), WindTurbineStalkerEntity.createAttributes().build());
         event.put(THE_DOT_COM.get(), TheDotComEntity.createAttributes().build());
+        event.put(HUMANS.get(), HumansEntity.createAttributes().build());
+        event.put(WOOL_SANDWORM.get(), WoolSandwormEntity.createAttributes().build());
     }
 }

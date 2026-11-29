@@ -5,6 +5,8 @@ import com.underworld.mod.world.structure.BrokenShaftPiece;
 import com.underworld.mod.world.structure.BrokenShaftStructure;
 import com.underworld.mod.world.structure.ClockStatuePiece;
 import com.underworld.mod.world.structure.ClockStatueStructure;
+import com.underworld.mod.world.structure.CobblestoneColumnPiece;
+import com.underworld.mod.world.structure.CobblestoneColumnStructure;
 import com.underworld.mod.world.structure.ElongatedTreePiece;
 import com.underworld.mod.world.structure.ElongatedTreeStructure;
 import com.underworld.mod.world.structure.FountainPiece;
@@ -64,6 +66,9 @@ public final class ModStructures {
     public static final RegistryObject<StructureType<PowerPylonStructure>> POWER_PYLON =
             STRUCTURE_TYPES.register("power_pylon", () -> () -> PowerPylonStructure.CODEC);
 
+    public static final RegistryObject<StructureType<CobblestoneColumnStructure>> COBBLESTONE_COLUMN =
+            STRUCTURE_TYPES.register("cobblestone_column", () -> () -> CobblestoneColumnStructure.CODEC);
+
     public static final RegistryObject<StructurePieceType> VOID_SHRINE_PIECE =
             STRUCTURE_PIECES.register("void_shrine", () -> (StructurePieceType.ContextlessType) VoidShrinePiece::new);
 
@@ -93,6 +98,9 @@ public final class ModStructures {
 
     public static final RegistryObject<StructurePieceType> POWER_PYLON_PIECE =
             STRUCTURE_PIECES.register("power_pylon", () -> (StructurePieceType.ContextlessType) PowerPylonPiece::new);
+
+    public static final RegistryObject<StructurePieceType> COBBLESTONE_COLUMN_PIECE =
+            STRUCTURE_PIECES.register("cobblestone_column", () -> (StructurePieceType.ContextlessType) CobblestoneColumnPiece::new);
 
     private ModStructures() {}
 }

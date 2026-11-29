@@ -6,10 +6,14 @@ import com.underworld.mod.event.UnderWorldEventDirector;
 import com.underworld.mod.world.UnderWorldSavedData;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
+import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
+import com.underworld.mod.world.dimension.OldCityChunkGenerator;
 import com.underworld.mod.world.dimension.PlainsChunkGenerator;
+import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
+import com.underworld.mod.world.dimension.UnderVoidChunkGenerator;
 import com.underworld.mod.world.dimension.WindOceanChunkGenerator;
 import com.underworld.mod.world.dimension.XpDesktopChunkGenerator;
 import net.minecraft.core.BlockPos;
@@ -51,6 +55,14 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_xp"));
     public static final ResourceKey<Level> THE_BROWSER =
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_browser"));
+    public static final ResourceKey<Level> SKY_CITY =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("sky_city"));
+    public static final ResourceKey<Level> OLD_CITY =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("old_city"));
+    public static final ResourceKey<Level> UNDER_VOID =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("under_void"));
+    public static final ResourceKey<Level> THE_FREEDOM =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_freedom"));
 
     public static final ResourceKey<DimensionType> THE_FUN_WORLD_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_fun_world"));
@@ -68,6 +80,14 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_xp"));
     public static final ResourceKey<DimensionType> THE_BROWSER_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_browser"));
+    public static final ResourceKey<DimensionType> SKY_CITY_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("sky_city"));
+    public static final ResourceKey<DimensionType> OLD_CITY_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("old_city"));
+    public static final ResourceKey<DimensionType> UNDER_VOID_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("under_void"));
+    public static final ResourceKey<DimensionType> THE_FREEDOM_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_freedom"));
 
     private ModDimensions() {}
 
@@ -101,6 +121,22 @@ public final class ModDimensions {
 
     public static boolean isBrowser(@Nullable Level level) {
         return level != null && level.dimension().equals(THE_BROWSER);
+    }
+
+    public static boolean isSkyCity(@Nullable Level level) {
+        return level != null && level.dimension().equals(SKY_CITY);
+    }
+
+    public static boolean isOldCity(@Nullable Level level) {
+        return level != null && level.dimension().equals(OLD_CITY);
+    }
+
+    public static boolean isUnderVoid(@Nullable Level level) {
+        return level != null && level.dimension().equals(UNDER_VOID);
+    }
+
+    public static boolean isFreedom(@Nullable Level level) {
+        return level != null && level.dimension().equals(THE_FREEDOM);
     }
 
     public static boolean sendToFunWorld(ServerPlayer player) {
@@ -328,6 +364,92 @@ public final class ModDimensions {
         return true;
     }
 
+    public static boolean sendToSkyCity(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(SKY_CITY);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        BlockPos landPos = new BlockPos(SkyCityChunkGenerator.SPAWN_X, 65, SkyCityChunkGenerator.SPAWN_Z);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, Blocks.GRASS_BLOCK.defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.changeDimension(dest, fixedTeleporter(new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), 0.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.SKY_CITY_WARP.get(), SoundSource.AMBIENT, 1.35F, 1.05F);
+        player.displayClientMessage(Component.translatable("message.under_world.sky_city_entered"), true);
+        return true;
+    }
+
+    public static boolean sendToOldCity(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(OLD_CITY);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        // Spawn on the toy-carpet lawn near the road and first wool house
+        BlockPos landPos = new BlockPos(8, OldCityChunkGenerator.FLOOR_Y + 1, 8);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, Blocks.LIME_WOOL.defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.changeDimension(dest, fixedTeleporter(new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -45.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.OLD_CITY_WARP.get(), SoundSource.AMBIENT, 1.35F, 0.95F);
+        player.displayClientMessage(Component.translatable("message.under_world.old_city_entered"), true);
+        return true;
+    }
+
+    public static boolean sendToUnderVoid(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(UNDER_VOID);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            // Save surface-safe return pos so returning later never drops player back into the bedrock void hole
+            int hy = player.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    player.getBlockX(), player.getBlockZ());
+            BlockPos safeOverworld = new BlockPos(player.getBlockX(), Math.max(player.level().getMinBuildHeight() + 8, hy), player.getBlockZ());
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), safeOverworld);
+        }
+        // Spawn away from (0, 65, 0) so player has to navigate through foggy pillars to reach the center cross
+        BlockPos landPos = new BlockPos(64, UnderVoidChunkGenerator.FLOOR_Y + 1, 64);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, ModBlocks.VOID_FLOOR.get().defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.changeDimension(dest, fixedTeleporter(new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), 135.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.UNDER_VOID_WARP.get(), SoundSource.AMBIENT, 1.4F, 0.75F);
+        player.displayClientMessage(Component.translatable("message.under_world.under_void_entered"), true);
+        return true;
+    }
+
+    public static boolean sendToFreedom(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(THE_FREEDOM);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        BlockPos landPos = new BlockPos(8, FreedomChunkGenerator.FLOOR_Y + 1, 8);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.changeDimension(dest, fixedTeleporter(new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -45.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.FREEDOM_WARP.get(), SoundSource.AMBIENT, 1.35F, 0.9F);
+        player.displayClientMessage(Component.translatable("message.under_world.freedom_entered"), true);
+        return true;
+    }
+
     public static boolean returnToOverworldFromNewDim(ServerPlayer player, String messageKey) {
         return returnToOverworldWithEffect(player, Component.translatable(messageKey),
                 ModSounds.XP_STARTUP.get(), 1.2F, 1.0F);
@@ -350,7 +472,10 @@ public final class ModDimensions {
         overworld.getChunkAt(target);
 
         BlockPos safeTarget = target;
-        if (!overworld.getBlockState(safeTarget).isAir() || !overworld.getBlockState(safeTarget.above()).isAir()) {
+        if (!overworld.getBlockState(safeTarget).isAir()
+                || !overworld.getBlockState(safeTarget.above()).isAir()
+                || overworld.getBlockState(safeTarget.below()).isAir()
+                || safeTarget.getY() <= overworld.getMinBuildHeight() + 4) {
             int hy = overworld.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, target).getY();
             safeTarget = new BlockPos(target.getX(), Math.max(overworld.getMinBuildHeight() + 4, Math.min(overworld.getMaxBuildHeight() - 4, hy)), target.getZ());
         }
