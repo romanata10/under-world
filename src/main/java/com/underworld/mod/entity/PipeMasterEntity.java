@@ -154,13 +154,14 @@ public class PipeMasterEntity extends Monster implements GeoEntity {
         }
 
         LivingEntity target = this.getTarget();
-        if (!(target instanceof ServerPlayer sp) || !sp.isAlive() || sp.isCreative() || sp.isSpectator()) {
+        ServerPlayer sp = null;
+        if (target instanceof ServerPlayer cand && cand.isAlive() && !cand.isCreative() && !cand.isSpectator()) {
+            sp = cand;
+        } else {
             Player nearest = serverLevel.getNearestPlayer(this, 80.0D);
             if (nearest instanceof ServerPlayer player && !player.isCreative() && !player.isSpectator()) {
                 this.setTarget(player);
                 sp = player;
-            } else {
-                sp = null;
             }
         }
 
