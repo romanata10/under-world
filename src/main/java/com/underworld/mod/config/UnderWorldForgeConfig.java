@@ -340,7 +340,7 @@ public final class UnderWorldForgeConfig {
                     .define("mazeEnabled", true);
             this.smileSprintSpeed = builder
                     .comment("Base sprint speed of Smile in The Maze.")
-                    .defineInRange("smileSprintSpeed", 0.43D, 0.25D, 0.70D);
+                    .defineInRange("smileSprintSpeed", 0.265D, 0.16D, 0.50D);
             this.errorDimensionEnabled = builder
                     .comment("Allows sleeping in an Overworld bed to randomly warp players to The Error.")
                     .define("errorDimensionEnabled", true);

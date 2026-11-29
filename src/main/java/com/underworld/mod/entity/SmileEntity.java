@@ -44,19 +44,21 @@ public class SmileEntity extends Monster implements GeoEntity {
     private double lastX = 0.0D;
     private double lastZ = 0.0D;
     private int stuckTicks = 0;
+    private int postHitSlowTicks = 0;
+    private int idleNoTargetTicks = 0;
 
     public SmileEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
-        this.xpReward = 35;
+        this.xpReward = 25;
     }
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 110.0D)
-                .add(Attributes.MOVEMENT_SPEED, 0.43D)
-                .add(Attributes.ATTACK_DAMAGE, 16.0D)
-                .add(Attributes.FOLLOW_RANGE, 64.0D)
-                .add(Attributes.KNOCKBACK_RESISTANCE, 0.85D);
+                .add(Attributes.MAX_HEALTH, 36.0D)
+                .add(Attributes.MOVEMENT_SPEED, 0.265D)
+                .add(Attributes.ATTACK_DAMAGE, 6.0D)
+                .add(Attributes.FOLLOW_RANGE, 28.0D)
+                .add(Attributes.KNOCKBACK_RESISTANCE, 0.15D);
     }
 
     @Override
@@ -68,10 +70,10 @@ public class SmileEntity extends Monster implements GeoEntity {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.25D, true));
+        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.0D, false));
         this.goalSelector.addGoal(5, new RandomStrollGoal(this, 0.85D));
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, false));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
     }
 
     public boolean isSmileSprinting() {
@@ -117,19 +119,31 @@ public class SmileEntity extends Monster implements GeoEntity {
         if (this.roarCooldown > 0) {
             this.roarCooldown--;
         }
+        if (this.postHitSlowTicks > 0) {
+            this.postHitSlowTicks--;
+        }
 
-        double speed = UnderWorldConfigHolder.get() != null
+        double baseSpeed = UnderWorldConfigHolder.get() != null
                 ? UnderWorldConfigHolder.get().dimensions.smileSprintSpeed.get()
-                : 0.43D;
+                : 0.265D;
+        double effectiveSpeed = this.postHitSlowTicks > 0 ? baseSpeed * 0.45D : baseSpeed;
         var moveAttr = this.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (moveAttr != null && Math.abs(moveAttr.getBaseValue() - speed) > 0.001D) {
-            moveAttr.setBaseValue(speed);
+        if (moveAttr != null && Math.abs(moveAttr.getBaseValue() - effectiveSpeed) > 0.001D) {
+            moveAttr.setBaseValue(effectiveSpeed);
         }
 
         LivingEntity target = this.getTarget();
-        if (target == null || !target.isAlive()) {
-            Player nearest = serverLevel.getNearestPlayer(this, 64.0D);
-            if (nearest != null && !nearest.isCreative() && !nearest.isSpectator()) {
+        if (target != null && (!target.isAlive()
+                || target.level() != serverLevel
+                || (target instanceof Player p && (p.isCreative() || p.isSpectator()))
+                || this.distanceToSqr(target) > 34.0D * 34.0D)) {
+            this.setTarget(null);
+            this.getNavigation().stop();
+            target = null;
+        }
+        if (target == null) {
+            Player nearest = serverLevel.getNearestPlayer(this, 28.0D);
+            if (nearest != null && !nearest.isCreative() && !nearest.isSpectator() && this.hasLineOfSight(nearest)) {
                 this.setTarget(nearest);
                 target = nearest;
             }
@@ -139,15 +153,16 @@ public class SmileEntity extends Monster implements GeoEntity {
         this.setSmileSprinting(sprinting);
 
         if (sprinting) {
-            if (!this.roaredOnAggro || (this.roarCooldown <= 0 && this.distanceToSqr(target) < 28.0D * 28.0D && this.random.nextInt(140) == 0)) {
+            this.idleNoTargetTicks = 0;
+            if (!this.roaredOnAggro || (this.roarCooldown <= 0 && this.distanceToSqr(target) < 24.0D * 24.0D && this.random.nextInt(140) == 0)) {
                 this.roaredOnAggro = true;
                 this.roarCooldown = 140;
                 this.triggerAnim("Actions", "roar");
-                serverLevel.playSound(null, this.blockPosition(), ModSounds.SMILE_ROAR.get(), SoundSource.HOSTILE, 2.5F, 0.92F + this.random.nextFloat() * 0.15F);
+                serverLevel.playSound(null, this.blockPosition(), ModSounds.SMILE_ROAR.get(), SoundSource.HOSTILE, 2.2F, 0.92F + this.random.nextFloat() * 0.15F);
             }
 
-            if (this.tickCount % 5 == 0 && this.getDeltaMovement().horizontalDistanceSqr() > 0.002D) {
-                serverLevel.playSound(null, this.blockPosition(), ModSounds.SMILE_STEP.get(), SoundSource.HOSTILE, 1.3F, 0.9F + this.random.nextFloat() * 0.25F);
+            if (this.tickCount % 6 == 0 && this.getDeltaMovement().horizontalDistanceSqr() > 0.002D) {
+                serverLevel.playSound(null, this.blockPosition(), ModSounds.SMILE_STEP.get(), SoundSource.HOSTILE, 1.2F, 0.9F + this.random.nextFloat() * 0.25F);
             }
 
             // Re-path cleanly around Maze walls if temporarily stalled
@@ -155,15 +170,20 @@ public class SmileEntity extends Monster implements GeoEntity {
                     + (this.getZ() - this.lastZ) * (this.getZ() - this.lastZ);
             if (movedSq < 0.005D) {
                 this.stuckTicks++;
-                if (this.stuckTicks > 20) {
+                if (this.stuckTicks > 24) {
                     this.stuckTicks = 0;
-                    this.getNavigation().moveTo(target, 1.3D);
+                    this.getNavigation().moveTo(target, 1.0D);
                 }
             } else {
                 this.stuckTicks = 0;
             }
         } else {
             this.roaredOnAggro = false;
+            this.idleNoTargetTicks++;
+            if (this.idleNoTargetTicks > 600 && serverLevel.getNearestPlayer(this, 44.0D) == null) {
+                this.discard();
+                return;
+            }
         }
         this.lastX = this.getX();
         this.lastZ = this.getZ();
@@ -171,11 +191,18 @@ public class SmileEntity extends Monster implements GeoEntity {
 
     @Override
     public boolean doHurtTarget(Entity target) {
+        if (this.postHitSlowTicks > 0) {
+            return false;
+        }
         this.triggerAnim("Actions", "roar");
         if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
             serverLevel.playSound(null, this.blockPosition(), ModSounds.SMILE_ROAR.get(), SoundSource.HOSTILE, 2.0F, 1.1F);
         }
-        return super.doHurtTarget(target);
+        boolean hit = super.doHurtTarget(target);
+        if (hit) {
+            this.postHitSlowTicks = 24;
+        }
+        return hit;
     }
 
     @Override

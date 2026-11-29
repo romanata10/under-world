@@ -17,6 +17,10 @@ public final class UnderWorldConfigHolder {
 
     public static void init(IEventBus modEventBus) {
         fzzyConfig = ConfigApiJava.registerAndLoadConfig(UnderWorldConfig::new, RegisterType.BOTH);
+        if (fzzyConfig != null && Math.abs(fzzyConfig.dimensions.smileSprintSpeed.get() - 0.43D) < 0.0001D) {
+            fzzyConfig.dimensions.smileSprintSpeed.trySet(0.265D);
+            fzzyConfig.save();
+        }
 
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, UnderWorldForgeConfig.COMMON_SPEC, "under_world-common.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, UnderWorldForgeConfig.CLIENT_SPEC, "under_world-client.toml");

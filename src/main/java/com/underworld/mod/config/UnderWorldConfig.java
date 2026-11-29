@@ -229,8 +229,8 @@ public class UnderWorldConfig extends Config {
         @Comment("Enables Maze rift portals and Smile inside The Maze dimension.")
         public ValidatedBoolean mazeEnabled = new ValidatedBoolean(true);
 
-        @Comment("Base movement speed of Smile during relentless Maze corridor chases.")
-        public ValidatedDouble smileSprintSpeed = new ValidatedDouble(0.43D, 0.70D, 0.25D);
+        @Comment("Base movement speed of Smile during Maze corridor chases.")
+        public ValidatedDouble smileSprintSpeed = new ValidatedDouble(0.265D, 0.50D, 0.16D);
 
         @Comment("Allows sleeping in an Overworld bed to randomly warp players to The Error dimension.")
         public ValidatedBoolean errorDimensionEnabled = new ValidatedBoolean(true);
