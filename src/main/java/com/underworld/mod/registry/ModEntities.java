@@ -8,6 +8,8 @@ import com.underworld.mod.entity.FriendEntity;
 import com.underworld.mod.entity.HandsEntity;
 import com.underworld.mod.entity.HumansEntity;
 import com.underworld.mod.entity.LivingPylonEntity;
+import com.underworld.mod.entity.OlderModelEntity;
+import com.underworld.mod.entity.PipeMasterEntity;
 import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
 import com.underworld.mod.entity.TheDotComEntity;
@@ -133,6 +135,19 @@ public final class ModEntities {
                     .updateInterval(1)
                     .build(UnderWorldMod.id("wool_sandworm").toString()));
 
+    public static final RegistryObject<EntityType<PipeMasterEntity>> PIPE_MASTER_200 = ENTITIES.register("pipe_master_200",
+            () -> EntityType.Builder.of(PipeMasterEntity::new, MobCategory.MONSTER)
+                    .sized(0.75F, 2.3F)
+                    .clientTrackingRange(24)
+                    .updateInterval(1)
+                    .build(UnderWorldMod.id("pipe_master_200").toString()));
+
+    public static final RegistryObject<EntityType<OlderModelEntity>> THE_OLDER_MODELS = ENTITIES.register("the_older_models",
+            () -> EntityType.Builder.of(OlderModelEntity::new, MobCategory.CREATURE)
+                    .sized(1.2F, 1.85F)
+                    .clientTrackingRange(20)
+                    .build(UnderWorldMod.id("the_older_models").toString()));
+
     private ModEntities() {}
 
     public static void registerAttributes(final EntityAttributeCreationEvent event) {
@@ -152,5 +167,7 @@ public final class ModEntities {
         event.put(THE_DOT_COM.get(), TheDotComEntity.createAttributes().build());
         event.put(HUMANS.get(), HumansEntity.createAttributes().build());
         event.put(WOOL_SANDWORM.get(), WoolSandwormEntity.createAttributes().build());
+        event.put(PIPE_MASTER_200.get(), PipeMasterEntity.createAttributes().build());
+        event.put(THE_OLDER_MODELS.get(), OlderModelEntity.createAttributes().build());
     }
 }

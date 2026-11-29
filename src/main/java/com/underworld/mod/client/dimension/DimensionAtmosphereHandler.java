@@ -76,6 +76,18 @@ public final class DimensionAtmosphereHandler {
             event.setRed(0.84F);
             event.setGreen(0.86F);
             event.setBlue(0.89F);
+        } else if (ModDimensions.isPipesDreams(level)) {
+            event.setRed(0.01F);
+            event.setGreen(0.01F);
+            event.setBlue(0.015F);
+        } else if (ModDimensions.isHall(level)) {
+            event.setRed(0.92F);
+            event.setGreen(0.96F);
+            event.setBlue(1.00F);
+        } else if (ModDimensions.isBetaAi(level)) {
+            event.setRed(0.24F);
+            event.setGreen(0.48F);
+            event.setBlue(0.92F);
         }
     }
 
@@ -136,6 +148,18 @@ public final class DimensionAtmosphereHandler {
         } else if (ModDimensions.isFreedom(level)) {
             event.setNearPlaneDistance(14.0F);
             event.setFarPlaneDistance(92.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isPipesDreams(level)) {
+            event.setNearPlaneDistance(28.0F);
+            event.setFarPlaneDistance(128.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isHall(level)) {
+            event.setNearPlaneDistance(36.0F);
+            event.setFarPlaneDistance(136.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isBetaAi(level)) {
+            event.setNearPlaneDistance(64.0F);
+            event.setFarPlaneDistance(192.0F);
             event.setCanceled(true);
         }
     }

@@ -78,6 +78,47 @@ public class MazeChunkGenerator extends ChunkGenerator {
         return Math.floorMod(cx, 7) == 5 && Math.floorMod(cz, 7) == 5 && !(cx == 1 && cz == 1);
     }
 
+    public static boolean isPipeRoomCell(int cx, int cz) {
+        if (cx == 3 && cz == 1) {
+            return true;
+        }
+        return Math.floorMod(cx, 6) == 3 && Math.floorMod(cz, 6) == 1 && !isExitCell(cx, cz);
+    }
+
+    @javax.annotation.Nullable
+    private static BlockState getPipeBlockForCell(int cellLx, int cellLz, int y) {
+        // Climbable spiral/staircase of colored pipes inside the 6x6 open area up into the false ceiling
+        if (cellLx == 1 && cellLz == 2 && y == FLOOR_Y + 1) {
+            return ModBlocks.PIPE_RED.get().defaultBlockState();
+        }
+        if (cellLx == 2 && cellLz == 2 && (y == FLOOR_Y + 1 || y == FLOOR_Y + 2)) {
+            return ModBlocks.PIPE_BLUE.get().defaultBlockState();
+        }
+        if (cellLx == 3 && cellLz == 2 && (y >= FLOOR_Y + 2 && y <= FLOOR_Y + 3)) {
+            return ModBlocks.PIPE_YELLOW.get().defaultBlockState();
+        }
+        if (cellLx == 3 && cellLz == 3 && (y >= FLOOR_Y + 3 && y <= FLOOR_Y + 4)) {
+            return ModBlocks.PIPE_GREEN.get().defaultBlockState();
+        }
+        if (cellLx == 2 && cellLz == 3 && (y >= FLOOR_Y + 4 && y <= CEILING_Y + 1)) {
+            return ModBlocks.PIPE_WHITE.get().defaultBlockState();
+        }
+        // Decorative parallel pipes running up the opposite walls into the ceiling
+        if (cellLx == 0 && cellLz == 4 && y >= FLOOR_Y + 1 && y <= CEILING_Y) {
+            return ModBlocks.PIPE_RED.get().defaultBlockState();
+        }
+        if (cellLx == 4 && cellLz == 0 && y >= FLOOR_Y + 2 && y <= CEILING_Y) {
+            return ModBlocks.PIPE_GREEN.get().defaultBlockState();
+        }
+        if (cellLx == 5 && cellLz == 1 && y >= FLOOR_Y + 1 && y <= CEILING_Y) {
+            return ModBlocks.PIPE_YELLOW.get().defaultBlockState();
+        }
+        if (cellLx == 1 && cellLz == 5 && y >= FLOOR_Y + 3 && y <= CEILING_Y) {
+            return ModBlocks.PIPE_BLUE.get().defaultBlockState();
+        }
+        return null;
+    }
+
     public static boolean isCorridorAir(int wx, int wz) {
         int cellX = Math.floorDiv(wx, 8);
         int cellZ = Math.floorDiv(wz, 8);
@@ -140,6 +181,13 @@ public class MazeChunkGenerator extends ChunkGenerator {
         BlockState officeLight = Blocks.PEARLESCENT_FROGLIGHT.defaultBlockState();
         BlockState teleporter = ModBlocks.MAZE_TELEPORTER.get().defaultBlockState();
         BlockState beaconLight = Blocks.SEA_LANTERN.defaultBlockState();
+        BlockState falseCeiling = ModBlocks.MAZE_FALSE_CEILING.get().defaultBlockState();
+        BlockState blackRoom = Blocks.BLACK_CONCRETE.defaultBlockState();
+        BlockState pipesPortal = ModBlocks.PIPES_PORTAL.get().defaultBlockState();
+        BlockState pipeRed = ModBlocks.PIPE_RED.get().defaultBlockState();
+        BlockState pipeBlue = ModBlocks.PIPE_BLUE.get().defaultBlockState();
+        BlockState pipeYellow = ModBlocks.PIPE_YELLOW.get().defaultBlockState();
+        BlockState pipeGreen = ModBlocks.PIPE_GREEN.get().defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
 
         for (int lx = 0; lx < 16; lx++) {
@@ -153,6 +201,8 @@ public class MazeChunkGenerator extends ChunkGenerator {
 
                 boolean corridor = isCorridorAir(wx, wz);
                 boolean exitCenter = isExitCell(cellX, cellZ) && cellLx == 3 && cellLz == 3;
+                boolean pipeCell = isPipeRoomCell(cellX, cellZ);
+                boolean pipeShaft = pipeCell && (cellLx == 2 || cellLx == 3) && (cellLz == 2 || cellLz == 3);
                 boolean dimTileLight = (cellLx == 3 && cellLz == 3)
                         && (isExitCell(cellX, cellZ) || (Math.floorMod(cellX * 3 + cellZ * 5, 4) == 0));
 
@@ -167,7 +217,10 @@ public class MazeChunkGenerator extends ChunkGenerator {
 
                 for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) {
                     pos.set(lx, y, lz);
-                    if (exitCenter && y == FLOOR_Y + 1) {
+                    if (pipeCell && corridor) {
+                        BlockState pipe = getPipeBlockForCell(cellLx, cellLz, y);
+                        chunk.setBlockState(pos, pipe != null ? pipe : air, false);
+                    } else if (exitCenter && y == FLOOR_Y + 1) {
                         chunk.setBlockState(pos, air, false);
                     } else {
                         chunk.setBlockState(pos, corridor ? air : brick, false);
@@ -175,14 +228,55 @@ public class MazeChunkGenerator extends ChunkGenerator {
                 }
 
                 pos.set(lx, CEILING_Y, lz);
-                if (exitCenter) {
+                if (pipeShaft) {
+                    chunk.setBlockState(pos, falseCeiling, false);
+                } else if (pipeCell) {
+                    BlockState pipe = getPipeBlockForCell(cellLx, cellLz, CEILING_Y);
+                    chunk.setBlockState(pos, pipe != null ? pipe : ceiling, false);
+                } else if (exitCenter) {
                     chunk.setBlockState(pos, beaconLight, false);
                 } else {
                     chunk.setBlockState(pos, dimTileLight ? officeLight : ceiling, false);
                 }
 
                 pos.set(lx, CEILING_Y + 1, lz);
-                chunk.setBlockState(pos, bedrock, false);
+                if (pipeShaft) {
+                    BlockState pipeTop = getPipeBlockForCell(cellLx, cellLz, CEILING_Y + 1);
+                    chunk.setBlockState(pos, pipeTop != null ? pipeTop : air, false);
+                } else if (pipeCell) {
+                    chunk.setBlockState(pos, blackRoom, false);
+                } else {
+                    chunk.setBlockState(pos, bedrock, false);
+                }
+
+                // Secret all-black portal room directly above pipe cells (Y = 71..80)
+                if (pipeCell) {
+                    boolean roomWall = cellLx == 0 || cellLx == 7 || cellLz == 0 || cellLz == 7;
+                    for (int y = CEILING_Y + 2; y <= CEILING_Y + 9; y++) {
+                        pos.set(lx, y, lz);
+                        if (roomWall) {
+                            chunk.setBlockState(pos, blackRoom, false);
+                        } else if (y == CEILING_Y + 2 && cellLx == 5 && (cellLz == 4 || cellLz == 5)) {
+                            chunk.setBlockState(pos, pipesPortal, false);
+                        } else if (y == CEILING_Y + 3 && cellLx == 5 && (cellLz == 4 || cellLz == 5)) {
+                            chunk.setBlockState(pos, pipesPortal, false);
+                        } else if (y == CEILING_Y + 4 && cellLx == 5 && (cellLz == 4 || cellLz == 5)) {
+                            chunk.setBlockState(pos, pipeRed, false);
+                        } else if ((y == CEILING_Y + 2 || y == CEILING_Y + 3) && cellLx == 5 && cellLz == 3) {
+                            chunk.setBlockState(pos, pipeBlue, false);
+                        } else if ((y == CEILING_Y + 2 || y == CEILING_Y + 3) && cellLx == 5 && cellLz == 6) {
+                            chunk.setBlockState(pos, pipeYellow, false);
+                        } else if (y == CEILING_Y + 5 && cellLx == 6 && cellLz >= 3 && cellLz <= 6) {
+                            chunk.setBlockState(pos, pipeGreen, false);
+                        } else {
+                            chunk.setBlockState(pos, air, false);
+                        }
+                    }
+                    pos.set(lx, CEILING_Y + 10, lz);
+                    chunk.setBlockState(pos, blackRoom, false);
+                    pos.set(lx, CEILING_Y + 11, lz);
+                    chunk.setBlockState(pos, bedrock, false);
+                }
             }
         }
         return CompletableFuture.completedFuture(chunk);

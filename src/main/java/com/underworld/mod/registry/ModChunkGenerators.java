@@ -3,11 +3,14 @@ package com.underworld.mod.registry;
 import com.mojang.serialization.Codec;
 import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
+import com.underworld.mod.world.dimension.BetaAiChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
+import com.underworld.mod.world.dimension.HallChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
+import com.underworld.mod.world.dimension.PipesDreamsChunkGenerator;
 import com.underworld.mod.world.dimension.PlainsChunkGenerator;
 import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
@@ -58,6 +61,15 @@ public final class ModChunkGenerators {
 
     public static final RegistryObject<Codec<FreedomChunkGenerator>> THE_FREEDOM =
             CHUNK_GENERATORS.register("the_freedom", () -> FreedomChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<PipesDreamsChunkGenerator>> THE_PIPES_DREAMS =
+            CHUNK_GENERATORS.register("the_pipes_dreams", () -> PipesDreamsChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<HallChunkGenerator>> THE_HALL =
+            CHUNK_GENERATORS.register("the_hall", () -> HallChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<BetaAiChunkGenerator>> BETA_AI =
+            CHUNK_GENERATORS.register("beta_ai", () -> BetaAiChunkGenerator.CODEC);
 
     private ModChunkGenerators() {}
 }

@@ -40,9 +40,11 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("entity.wind_turbine_stalker", 0xFFB8D4E8),
                     new WikiEntry("entity.the_dot_com", 0xFFFF2233),
                     new WikiEntry("entity.humans", 0xFF6699EE),
-                    new WikiEntry("entity.wool_sandworm", 0xFFE68A5C)
+                    new WikiEntry("entity.wool_sandworm", 0xFFE68A5C),
+                    new WikiEntry("entity.pipe_master_200", 0xFF28B848),
+                    new WikiEntry("entity.the_older_models", 0xFFF0F4FA)
             },
-            // 1: All 12 Dimensions
+            // 1: All 15 Dimensions
             {
                     new WikiEntry("dim.fun_world", 0xFF6CE63E),
                     new WikiEntry("dim.maze", 0xFFB83030),
@@ -55,7 +57,10 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("dim.sky_city", 0xFF8CD6FF),
                     new WikiEntry("dim.old_city", 0xFFE89860),
                     new WikiEntry("dim.under_void", 0xFFB8C0CC),
-                    new WikiEntry("dim.freedom", 0xFFE2E6EC)
+                    new WikiEntry("dim.freedom", 0xFFE2E6EC),
+                    new WikiEntry("dim.pipes_dreams", 0xFFE63946),
+                    new WikiEntry("dim.the_hall", 0xFFFFFFFF),
+                    new WikiEntry("dim.beta_ai", 0xFF568CFF)
             },
             // 2: Blocks, Items & Effects
             {
@@ -79,6 +84,7 @@ public class UnderWorldWikiScreen extends Screen {
             {
                     new WikiEntry("events.friend_day1", 0xFF55FF99),
                     new WikiEntry("events.hell", 0xFFFF2244),
+                    new WikiEntry("events.vui", 0xFF38D4EE),
                     new WikiEntry("events.rules", 0xFF98B0CC),
                     new WikiEntry("events.audio", 0xFFE699FF)
             },

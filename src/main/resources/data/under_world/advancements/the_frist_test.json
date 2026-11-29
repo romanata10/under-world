@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "item": "under_world:the_restart_button"
+    },
+    "title": {
+      "translate": "advancement.under_world.the_frist_test.title"
+    },
+    "description": {
+      "translate": "advancement.under_world.the_frist_test.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "restarted": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

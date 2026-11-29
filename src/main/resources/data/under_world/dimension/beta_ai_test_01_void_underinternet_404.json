@@ -1,0 +1,10 @@
+{
+  "type": "under_world:beta_ai_test_01_void_underinternet_404",
+  "generator": {
+    "type": "under_world:beta_ai",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:beta_ai_test_void"
+    }
+  }
+}
