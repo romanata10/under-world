@@ -38,7 +38,9 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("entity.the_ball", 0xFFB066FF),
                     new WikiEntry("entity.living_pylon", 0xFFFF6B35),
                     new WikiEntry("entity.wind_turbine_stalker", 0xFFB8D4E8),
-                    new WikiEntry("entity.the_dot_com", 0xFFFF2233)
+                    new WikiEntry("entity.the_dot_com", 0xFFFF2233),
+                    new WikiEntry("entity.humans", 0xFF6699EE),
+                    new WikiEntry("entity.wool_sandworm", 0xFFE68A5C)
             },
             // 1: All 12 Dimensions
             {
