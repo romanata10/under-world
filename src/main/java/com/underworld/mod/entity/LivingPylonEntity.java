@@ -3,6 +3,7 @@ package com.underworld.mod.entity;
 import com.underworld.mod.registry.ModDimensions;
 import com.underworld.mod.registry.ModSounds;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -13,6 +14,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -189,7 +191,11 @@ public class LivingPylonEntity extends Monster implements GeoEntity {
         }
         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 2, false, false));
         target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 60, 0, false, false));
-        target.hurt(this.damageSources().lightningBolt(), 26.0F);
+        DamageSource lightning = new DamageSource(
+                level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.LIGHTNING_BOLT),
+                this
+        );
+        target.hurt(lightning, 26.0F);
     }
 
     @Nullable

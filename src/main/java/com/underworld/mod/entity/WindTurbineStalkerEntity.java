@@ -2,6 +2,7 @@ package com.underworld.mod.entity;
 
 import com.underworld.mod.registry.ModSounds;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -12,6 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -190,7 +192,11 @@ public class WindTurbineStalkerEntity extends Monster implements GeoEntity {
                 nearest.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 2, false, false));
                 nearest.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 40, 1, false, false));
                 nearest.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false));
-                nearest.hurt(this.damageSources().drown(), 7.0F);
+                DamageSource drown = new DamageSource(
+                        level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(DamageTypes.DROWN),
+                        this
+                );
+                nearest.hurt(drown, 7.0F);
                 level.sendParticles(ParticleTypes.BUBBLE, nearest.getX(), nearest.getY() + 0.8D, nearest.getZ(), 18, 0.6D, 0.5D, 0.6D, 0.1D);
             }
         }

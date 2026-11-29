@@ -117,6 +117,7 @@ public final class UnderWorldEventDirector {
     private static final Map<UUID, Integer> UNDER_VOID_MOB_TTL = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> PIPE_MASTER_COUNTDOWNS = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> PIPE_MASTER_COOLDOWN_UNTIL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> MAZE_SMILE_COOLDOWN_UNTIL_TICK = new ConcurrentHashMap<>();
 
     private UnderWorldEventDirector() {}
 
@@ -177,6 +178,7 @@ public final class UnderWorldEventDirector {
         UNDER_VOID_MOB_TTL.clear();
         PIPE_MASTER_COUNTDOWNS.clear();
         PIPE_MASTER_COOLDOWN_UNTIL.clear();
+        MAZE_SMILE_COOLDOWN_UNTIL_TICK.clear();
     }
 
     public static void handleBedrockMiningPacket(ServerPlayer player, BlockPos pos, int action) {
@@ -267,13 +269,14 @@ public final class UnderWorldEventDirector {
                     return;
                 }
             }
-            // Dying to Under World entities (or to any entity inside Under World dimensions) -> BETA_AI_TEST_01_VOID_UNDERINTERNET_404
+            // Dying to Under World entities inside Under World dimensions -> BETA_AI_TEST_01_VOID_UNDERINTERNET_404
             if (!event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
                     && !ModDimensions.isBetaAi(player.level())
                     && !player.isCreative() && !player.isSpectator()
                     && (player.getHealth() - event.getAmount() <= 0.0F)) {
                 if (shouldWarpToBetaAiOnDeath(player, event.getSource())) {
                     event.setCanceled(true);
+                    discardAttackersOnBetaAiWarp(player.serverLevel(), player, event.getSource());
                     ModDimensions.sendToBetaAi(player);
                     return;
                 }
@@ -282,9 +285,11 @@ public final class UnderWorldEventDirector {
     }
 
     private static boolean shouldWarpToBetaAiOnDeath(ServerPlayer player, DamageSource source) {
+        if (!ModDimensions.isAnyUnderWorldDimension(player.level())) {
+            return false;
+        }
         Entity src = source.getEntity();
         Entity dir = source.getDirectEntity();
-        LivingEntity lastHurt = player.getLastHurtByMob();
 
         boolean handsKick = src instanceof HandsEntity
                 && (UnderWorldConfigHolder.get() == null || UnderWorldConfigHolder.get().hands.handsKickOnKill.get());
@@ -294,11 +299,85 @@ public final class UnderWorldEventDirector {
             return false;
         }
 
-        if (isUnderWorldEntity(src) || isUnderWorldEntity(dir) || isUnderWorldEntity(lastHurt)) {
-            return true;
+        return isUnderWorldEntity(src) || isUnderWorldEntity(dir);
+    }
+
+    private static void discardAttackersOnBetaAiWarp(ServerLevel originLevel, ServerPlayer victim, DamageSource source) {
+        Entity src = source.getEntity();
+        Entity dir = source.getDirectEntity();
+
+        List<Entity> toRemove = new ArrayList<>();
+        if (isUnderWorldEntity(src)) {
+            toRemove.add(src);
         }
-        return ModDimensions.isAnyUnderWorldDimension(player.level())
-                && (src instanceof LivingEntity || dir instanceof LivingEntity || lastHurt != null);
+        if (isUnderWorldEntity(dir) && !toRemove.contains(dir)) {
+            toRemove.add(dir);
+        }
+
+        AABB radiusBox = AABB.ofSize(victim.position(), 64.0D, 48.0D, 64.0D);
+        for (Entity nearby : originLevel.getEntities(victim, radiusBox, UnderWorldEventDirector::isUnderWorldEntity)) {
+            if (nearby instanceof FriendEntity || nearby instanceof OlderModelEntity || nearby instanceof HumansEntity) {
+                continue;
+            }
+            if (nearby instanceof SmileEntity
+                    || (nearby instanceof Mob mob && victim.equals(mob.getTarget()))
+                    || nearby.distanceToSqr(victim) <= 32.0D * 32.0D) {
+                if (!toRemove.contains(nearby)) {
+                    toRemove.add(nearby);
+                }
+            }
+        }
+
+        for (Entity entity : toRemove) {
+            if (entity != null && entity.isAlive()) {
+                originLevel.sendParticles(
+                        ParticleTypes.LARGE_SMOKE,
+                        entity.getX(),
+                        entity.getY() + Math.min(2.0D, entity.getBbHeight() * 0.5D),
+                        entity.getZ(),
+                        14, 0.6D, 0.8D, 0.6D, 0.04D
+                );
+                if (entity instanceof TheTruthEntity) {
+                    NetworkHandler.syncTruthHudToDimension(originLevel, false, 0, 600);
+                }
+                entity.discard();
+            }
+        }
+
+        if (ModDimensions.isMaze(originLevel)) {
+            MAZE_SMILE_COOLDOWN_UNTIL_TICK.put(victim.getUUID(), originLevel.getGameTime() + 400L);
+        }
+    }
+
+    private static void discardMazeSmilesOnDeath(ServerLevel level, ServerPlayer victim,
+                                                 @Nullable Entity src, @Nullable Entity dir, @Nullable LivingEntity lastHurt) {
+        List<Entity> smiles = new ArrayList<>();
+        if (src instanceof SmileEntity) smiles.add(src);
+        if (dir instanceof SmileEntity && !smiles.contains(dir)) smiles.add(dir);
+        if (lastHurt instanceof SmileEntity && !smiles.contains(lastHurt)) smiles.add(lastHurt);
+
+        AABB box = AABB.ofSize(victim.position(), 64.0D, 48.0D, 64.0D);
+        for (SmileEntity nearby : level.getEntitiesOfClass(SmileEntity.class, box)) {
+            if (!smiles.contains(nearby)) {
+                smiles.add(nearby);
+            }
+        }
+
+        for (Entity entity : smiles) {
+            if (entity != null && entity.isAlive()) {
+                level.sendParticles(
+                        ParticleTypes.LARGE_SMOKE,
+                        entity.getX(),
+                        entity.getY() + Math.min(2.0D, entity.getBbHeight() * 0.5D),
+                        entity.getZ(),
+                        14, 0.6D, 0.8D, 0.6D, 0.04D
+                );
+                entity.discard();
+            }
+        }
+        if (ModDimensions.isMaze(level)) {
+            MAZE_SMILE_COOLDOWN_UNTIL_TICK.put(victim.getUUID(), level.getGameTime() + 400L);
+        }
     }
 
     @SubscribeEvent
@@ -358,6 +437,20 @@ public final class UnderWorldEventDirector {
         if (event.getFrom().equals(ModDimensions.THE_PIPES_DREAMS)) {
             PIPE_MASTER_COUNTDOWNS.remove(player.getUUID());
         }
+        if (event.getTo().equals(ModDimensions.MAZE)) {
+            grantSpawnProtection(player, 160);
+        }
+        if (event.getFrom().equals(ModDimensions.MAZE)) {
+            MinecraftServer server = player.getServer();
+            ServerLevel maze = server != null ? server.getLevel(ModDimensions.MAZE) : null;
+            if (maze != null) {
+                for (SmileEntity smile : maze.getEntitiesOfClass(SmileEntity.class, AABB.ofSize(player.position(), 96.0D, 32.0D, 96.0D))) {
+                    if (player.equals(smile.getTarget())) {
+                        smile.setTarget(null);
+                    }
+                }
+            }
+        }
         UNDER_VOID_CROSS_TICKS.remove(player.getUUID());
         syncTruthHudForPlayerDimension(player);
     }
@@ -403,18 +496,26 @@ public final class UnderWorldEventDirector {
             if (!ModDimensions.isBetaAi(player.level()) && !player.isCreative() && !player.isSpectator()
                     && shouldWarpToBetaAiOnDeath(player, event.getSource())) {
                 event.setCanceled(true);
+                discardAttackersOnBetaAiWarp(player.serverLevel(), player, event.getSource());
                 ModDimensions.sendToBetaAi(player);
                 return;
             }
-        }
-        if (UnderWorldConfigHolder.get() != null && !UnderWorldConfigHolder.get().general.antiSpawnKillEnabled.get()) {
-            return;
         }
 
         ServerLevel level = player.serverLevel();
         Entity sourceEntity = event.getSource().getEntity();
         Entity directEntity = event.getSource().getDirectEntity();
         LivingEntity lastHurtMob = player.getLastHurtByMob();
+
+        // Always remove Smile after it kills a player in The Maze, regardless of antiSpawnKill config
+        boolean antiSpawnKill = UnderWorldConfigHolder.get() == null || UnderWorldConfigHolder.get().general.antiSpawnKillEnabled.get();
+        if (!antiSpawnKill) {
+            if (sourceEntity instanceof SmileEntity || directEntity instanceof SmileEntity || lastHurtMob instanceof SmileEntity
+                    || ModDimensions.isMaze(level)) {
+                discardMazeSmilesOnDeath(level, player, sourceEntity, directEntity, lastHurtMob);
+            }
+            return;
+        }
 
         boolean killedByUnderWorld = isUnderWorldEntity(sourceEntity)
                 || isUnderWorldEntity(directEntity)
@@ -447,6 +548,9 @@ public final class UnderWorldEventDirector {
                 );
                 if (entity instanceof TheTruthEntity) {
                     NetworkHandler.syncTruthHudToDimension(level, false, 0, 600);
+                }
+                if (entity instanceof SmileEntity && ModDimensions.isMaze(level)) {
+                    MAZE_SMILE_COOLDOWN_UNTIL_TICK.put(player.getUUID(), level.getGameTime() + 400L);
                 }
                 entity.discard();
             }
@@ -856,14 +960,21 @@ public final class UnderWorldEventDirector {
             return;
         }
 
+        long now = mazeLevel.getGameTime();
         for (ServerPlayer player : List.copyOf(mazeLevel.players())) {
             if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
                 continue;
             }
+            Long cooldownUntil = MAZE_SMILE_COOLDOWN_UNTIL_TICK.get(player.getUUID());
+            if (cooldownUntil != null && now < cooldownUntil) {
+                continue;
+            }
             AABB nearby = AABB.ofSize(player.position(), 96.0D, 32.0D, 96.0D);
             int existing = mazeLevel.getEntitiesOfClass(SmileEntity.class, nearby).size();
-            if (existing == 0 && mazeLevel.getRandom().nextFloat() < 0.55F) {
-                triggerSmileEncounter(mazeLevel, player);
+            if (existing == 0 && mazeLevel.getRandom().nextFloat() < 0.30F) {
+                if (triggerSmileEncounter(mazeLevel, player) != null) {
+                    MAZE_SMILE_COOLDOWN_UNTIL_TICK.put(player.getUUID(), now + 300L);
+                }
             }
         }
     }
@@ -1567,9 +1678,9 @@ public final class UnderWorldEventDirector {
 
     @Nullable
     public static SmileEntity triggerSmileEncounter(ServerLevel level, ServerPlayer player) {
-        BlockPos pos = findMazeCorridorSpotAround(level, player, 20, 34);
+        BlockPos pos = findMazeCorridorSpotAround(level, player, 24, 38);
         if (pos == null) {
-            pos = findSpawnPosAroundPlayer(level, player, 16, 26, true);
+            pos = findSpawnPosAroundPlayer(level, player, 20, 32, true);
         }
         if (pos == null) {
             return null;
@@ -1960,7 +2071,7 @@ public final class UnderWorldEventDirector {
         level.playSound(null, standPos, SoundEvents.STONE_PLACE, SoundSource.BLOCKS, 2.0F, 0.7F);
     }
 
-    private static void grantSpawnProtection(ServerPlayer player, int ticks) {
+    public static void grantSpawnProtection(ServerPlayer player, int ticks) {
         long until = player.serverLevel().getGameTime() + ticks;
         SPAWN_PROTECTION_UNTIL_TICK.put(player.getUUID(), until);
     }
@@ -1979,6 +2090,9 @@ public final class UnderWorldEventDirector {
     }
 
     private static boolean shouldVanishOnPlayerDeath(Entity entity, ServerPlayer victim, boolean killedByUnderWorld) {
+        if (entity instanceof SmileEntity) {
+            return killedByUnderWorld || ModDimensions.isMaze(victim.level());
+        }
         if (entity instanceof Mob mob && victim.equals(mob.getTarget())) {
             return true;
         }
