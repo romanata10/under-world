@@ -52,7 +52,11 @@ public class UnderWorldTitleScreen extends TitleScreen {
             "your lighter was taken for a reason",
             "eight seconds to break bedrock",
             "stand at 0, y, 0 for thirty seconds",
-            "freedom towers go up two hundred blocks"
+            "freedom towers go up two hundred blocks",
+            "jump off the pipes before he counts to one",
+            "drown in the wind ocean to hear the music",
+            "BETA_AI_TEST_01_VOID_UNDERINTERNET_404",
+            "the void project escaped in 2000"
     };
 
     private static final String[] SCENE_LABELS = {
@@ -66,7 +70,10 @@ public class UnderWorldTitleScreen extends TitleScreen {
             "SKY CITY // ALPHA SKYSCRAPERS & HUMANS",
             "OLD CITY // WOOL CARPET & SANDWORM",
             "UNDER VOID // CHECKERBOARD HALL",
-            "THE FREEDOM // MONOLITH HORIZON"
+            "THE FREEDOM // MONOLITH HORIZON",
+            "THE PIPES DREAMS // PIPE_MASTER_200",
+            "THE HALL // CLASSICAL ARCHES",
+            "BETA_AI_TEST_01 // THE OLDER MODELS"
     };
 
     private static final Random SCENE_RNG = new Random();
@@ -166,7 +173,7 @@ public class UnderWorldTitleScreen extends TitleScreen {
         }
 
         // Clean analog footer strings showing active scene
-        g.drawString(this.font, "Under World v2.5.0 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
+        g.drawString(this.font, "Under World v2.6.0 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
         String copy = "Minecraft 1.20.1 (Do not look away)";
         int cw = this.font.width(copy);
         g.drawString(this.font, copy, this.width - cw - 8, this.height - 14, 0xFF7A8494);
@@ -185,7 +192,10 @@ public class UnderWorldTitleScreen extends TitleScreen {
             case 7 -> renderSkyCityScene(g, ms, timeSec, horizonY);
             case 8 -> renderOldCityScene(g, ms, timeSec, horizonY);
             case 9 -> renderUnderVoidScene(g, ms, timeSec, horizonY);
-            default -> renderFreedomScene(g, ms, timeSec, horizonY);
+            case 10 -> renderFreedomScene(g, ms, timeSec, horizonY);
+            case 11 -> renderPipesDreamsScene(g, ms, timeSec, horizonY);
+            case 12 -> renderHallScene(g, ms, timeSec, horizonY);
+            default -> renderBetaAiScene(g, ms, timeSec, horizonY);
         }
     }
 
@@ -563,5 +573,77 @@ public class UnderWorldTitleScreen extends TitleScreen {
         g.fill(skyX - 18, 18, skyX + 18, horizonY + 14, 0xAA101218);
         g.fill(skyX - 10, 48, skyX - 4, 52, 0x44FFFFFF);
         g.fill(skyX + 4, 48, skyX + 10, 52, 0x44FFFFFF);
+    }
+
+    private void renderPipesDreamsScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        g.fill(0, 0, this.width, this.height, 0xFF040407);
+        int[] pipeColors = {0xFFD8242C, 0xFF20BC48, 0xFFE6C820, 0xFFE8EEF5, 0xFF2872EA};
+        for (int i = 0; i < 6; i++) {
+            int py = 36 + i * ((this.height - 56) / 6);
+            int shift = Math.round(Mth.sin(timeSec * 0.6F + i) * 24.0F);
+            int col = pipeColors[i % pipeColors.length];
+            g.fill(0, py, this.width, py + 12, col);
+            g.fill(0, py + 2, this.width, py + 4, 0x44FFFFFF);
+            int vx = Math.floorMod(i * 95 + shift + 40, Math.max(40, this.width - 20));
+            g.fill(vx, 0, vx + 14, this.height, pipeColors[(i + 2) % pipeColors.length]);
+            g.fill(vx + 3, 0, vx + 5, this.height, 0x44FFFFFF);
+        }
+        // pipe_master_200 silhouette reaching with his long red arm
+        int pmx = this.width / 2 + 88;
+        int pmy = horizonY - 24;
+        g.fill(pmx - 7, pmy - 36, pmx + 7, pmy - 22, 0xFF142A18); // head
+        g.fill(pmx - 4, pmy - 32, pmx - 1, pmy - 29, 0xFFFFFFFF);
+        g.fill(pmx + 1, pmy - 32, pmx + 4, pmy - 29, 0xFFFFFFFF);
+        g.fill(pmx - 7, pmy - 22, pmx + 7, pmy, 0xFF1E9B40);      // green body
+        g.fill(pmx - 14, pmy - 20, pmx - 7, pmy + 20, 0xFFE01E28); // long red arm
+        g.fill(pmx - 7, pmy, pmx - 1, pmy + 18, 0xFF2464E0);       // blue leg
+        g.fill(pmx + 1, pmy, pmx + 7, pmy + 18, 0xFF8824B8);       // purple leg
+    }
+
+    private void renderHallScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        g.fillGradient(0, 0, this.width, this.height, 0xFFEAF2FA, 0xFFFFFFFF);
+        int cx = this.width / 2;
+        // Perspective angled white vault & stepped side terraces
+        for (int i = 0; i < 6; i++) {
+            int inset = i * 32;
+            g.fill(inset, 12 + i * 6, inset + 12, this.height - 20, 0xFFDDE5EE);
+            g.fill(this.width - inset - 12, 12 + i * 6, this.width - inset, this.height - 20, 0xFFDDE5EE);
+        }
+        // Center vivid green lawn tapering to the infinite calm horizon
+        for (int y = horizonY - 8; y < this.height; y += 2) {
+            float t = (float) (y - (horizonY - 8)) / Math.max(1, this.height - (horizonY - 8));
+            int half = Math.max(4, Math.round(6 + t * 92));
+            g.fill(cx - half, y, cx + half, y + 2, 0xFF39C446);
+            g.fill(cx - half - 18, y, cx - half, y + 2, 0xFFE6ECF2);
+            g.fill(cx + half, y, cx + half + 18, y + 2, 0xFFE6ECF2);
+        }
+    }
+
+    private void renderBetaAiScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        // 90s CGI saturated blue sky & black floor with crisp white perspective grid
+        g.fillGradient(0, 0, this.width, horizonY, 0xFF1F4CE0, 0xFF568CFF);
+        g.fill(0, horizonY, this.width, this.height, 0xFF060609);
+        for (int y = horizonY; y < this.height; y += 10) {
+            g.fill(0, y, this.width, y + 1, 0xAAFFFFFF);
+        }
+        for (int x = 0; x < this.width; x += 28) {
+            g.fill(x, horizonY, x + 1, this.height, 0x88FFFFFF);
+        }
+        // Purple CGI sphere, yellow cube, cyan arch & older model disc
+        int sx = this.width / 4;
+        int sy = horizonY - 46;
+        g.fill(sx - 18, sy - 18, sx + 18, sy + 18, 0xFF8B2AD8);
+        g.fill(sx - 10, sy - 14, sx - 2, sy - 6, 0xFFBA68FF);
+        int qx = (this.width * 3) / 4;
+        g.fill(qx - 14, horizonY - 42, qx + 14, horizonY - 14, 0xFFE8C820);
+        // Floating white/black prototype older model
+        int ox = this.width / 2 + Math.round(Mth.sin(timeSec * 1.1F) * 26.0F);
+        int oy = horizonY - 38 + Math.round(Mth.cos(timeSec * 1.9F) * 6.0F);
+        g.fill(ox - 13, oy - 13, ox + 13, oy + 13, 0xFF121216);
+        g.fill(ox - 11, oy - 11, ox + 11, oy + 11, 0xFFF4F4F8);
+        g.fill(ox - 7, oy - 2, ox + 7, oy, 0xFFE02028);
+        g.fill(ox - 6, oy + 3, ox - 2, oy + 7, 0xFF20B8E8);
+        g.fill(ox + 2, oy + 3, ox + 6, oy + 7, 0xFFF0C820);
+        g.drawString(this.font, "BETA_AI_TEST_01_VOID_UNDERINTERNET_404", 8, 8, 0xFF7DF0FF);
     }
 }

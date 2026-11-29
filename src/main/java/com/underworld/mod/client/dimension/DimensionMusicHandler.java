@@ -83,6 +83,15 @@ public final class DimensionMusicHandler {
         if (ModDimensions.isFreedom(level)) {
             return createMusic(ModSounds.MUSIC_FREEDOM.get(), 40, 220);
         }
+        if (ModDimensions.isPipesDreams(level)) {
+            return createMusic(ModSounds.MUSIC_PIPES_DREAMS.get(), 40, 220);
+        }
+        if (ModDimensions.isHall(level)) {
+            return createMusic(ModSounds.MUSIC_THE_HALL.get(), 20, 120);
+        }
+        if (ModDimensions.isBetaAi(level)) {
+            return createMusic(ModSounds.MUSIC_BETA_AI.get(), 40, 220);
+        }
         if (level.dimension().equals(Level.OVERWORLD) && UnderWorldConfigHolder.isOverworldCustomMusicEnabled()) {
             return createMusic(ModSounds.MUSIC_OVERWORLD.get(), 120, 600);
         }

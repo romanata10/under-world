@@ -1,0 +1,28 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.7,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 15464447,
+    "fog_color": 15464447,
+    "water_color": 4159204,
+    "water_fog_color": 329011,
+    "music": {
+      "sound": "under_world:music_the_hall",
+      "min_delay": 20,
+      "max_delay": 140,
+      "replace_current_music": true
+    }
+  },
+  "spawners": {
+    "monster": [],
+    "creature": [],
+    "ambient": [],
+    "water_creature": [],
+    "water_ambient": [],
+    "misc": []
+  },
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

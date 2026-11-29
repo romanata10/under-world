@@ -505,5 +505,135 @@
         "stream": true
       }
     ]
+  },
+  "pipes_warp": {
+    "subtitle": "subtitles.under_world.pipes_warp",
+    "sounds": [
+      {
+        "name": "under_world:maze_portal",
+        "pitch": 0.78,
+        "volume": 0.95,
+        "stream": false
+      }
+    ]
+  },
+  "pipe_master_warn": {
+    "subtitle": "subtitles.under_world.pipe_master_warn",
+    "sounds": [
+      {
+        "name": "under_world:hands_glitch",
+        "pitch": 0.72,
+        "volume": 0.95,
+        "stream": false
+      }
+    ]
+  },
+  "pipe_master_grab": {
+    "subtitle": "subtitles.under_world.pipe_master_grab",
+    "sounds": [
+      {
+        "name": "under_world:the_sky_stomp",
+        "pitch": 1.25,
+        "volume": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "hall_warp": {
+    "subtitle": "subtitles.under_world.hall_warp",
+    "sounds": [
+      {
+        "name": "under_world:time_warp",
+        "pitch": 1.15,
+        "volume": 0.75,
+        "stream": false
+      }
+    ]
+  },
+  "beta_ai_warp": {
+    "subtitle": "subtitles.under_world.beta_ai_warp",
+    "sounds": [
+      {
+        "name": "under_world:xp_startup",
+        "pitch": 0.65,
+        "volume": 0.95,
+        "stream": false
+      }
+    ]
+  },
+  "restart_press": {
+    "subtitle": "subtitles.under_world.restart_press",
+    "sounds": [
+      {
+        "name": "under_world:xp_startup",
+        "pitch": 1.25,
+        "volume": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "older_model_code": {
+    "subtitle": "subtitles.under_world.older_model_code",
+    "sounds": [
+      {
+        "name": "under_world:clock_tick",
+        "pitch": 1.35,
+        "volume": 0.7,
+        "stream": false
+      }
+    ]
+  },
+  "vui_book_appear": {
+    "subtitle": "subtitles.under_world.vui_book_appear",
+    "sounds": [
+      {
+        "name": "under_world:the_ball_hum",
+        "pitch": 0.85,
+        "volume": 0.9,
+        "stream": false
+      }
+    ]
+  },
+  "music_pipes_dreams": {
+    "sounds": [
+      {
+        "name": "under_world:music_maze",
+        "pitch": 1.12,
+        "stream": true
+      }
+    ]
+  },
+  "music_the_hall": {
+    "sounds": [
+      {
+        "name": "minecraft:music/game/calm1",
+        "volume": 0.9,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/game/calm2",
+        "volume": 0.9,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/game/calm3",
+        "volume": 0.9,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/menu/menu1",
+        "volume": 0.9,
+        "stream": true
+      }
+    ]
+  },
+  "music_beta_ai": {
+    "sounds": [
+      {
+        "name": "under_world:music_xp",
+        "pitch": 0.78,
+        "stream": true
+      }
+    ]
   }
 }

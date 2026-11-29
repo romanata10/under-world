@@ -75,6 +75,20 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> MUSIC_UNDER_VOID = register("music_under_void");
     public static final RegistryObject<SoundEvent> MUSIC_FREEDOM = register("music_freedom");
 
+    // v2.6.0 sounds
+    public static final RegistryObject<SoundEvent> PIPES_WARP = register("pipes_warp");
+    public static final RegistryObject<SoundEvent> PIPE_MASTER_WARN = register("pipe_master_warn");
+    public static final RegistryObject<SoundEvent> PIPE_MASTER_GRAB = register("pipe_master_grab");
+    public static final RegistryObject<SoundEvent> HALL_WARP = register("hall_warp");
+    public static final RegistryObject<SoundEvent> BETA_AI_WARP = register("beta_ai_warp");
+    public static final RegistryObject<SoundEvent> RESTART_PRESS = register("restart_press");
+    public static final RegistryObject<SoundEvent> OLDER_MODEL_CODE = register("older_model_code");
+    public static final RegistryObject<SoundEvent> VUI_BOOK_APPEAR = register("vui_book_appear");
+
+    public static final RegistryObject<SoundEvent> MUSIC_PIPES_DREAMS = register("music_pipes_dreams");
+    public static final RegistryObject<SoundEvent> MUSIC_THE_HALL = register("music_the_hall");
+    public static final RegistryObject<SoundEvent> MUSIC_BETA_AI = register("music_beta_ai");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> register(String name) {

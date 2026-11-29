@@ -4,12 +4,15 @@ import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.config.UnderWorldConfigHolder;
 import com.underworld.mod.event.UnderWorldEventDirector;
 import com.underworld.mod.world.UnderWorldSavedData;
+import com.underworld.mod.world.dimension.BetaAiChunkGenerator;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
+import com.underworld.mod.world.dimension.HallChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
+import com.underworld.mod.world.dimension.PipesDreamsChunkGenerator;
 import com.underworld.mod.world.dimension.PlainsChunkGenerator;
 import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
@@ -18,6 +21,7 @@ import com.underworld.mod.world.dimension.WindOceanChunkGenerator;
 import com.underworld.mod.world.dimension.XpDesktopChunkGenerator;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -28,14 +32,20 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.dimension.DimensionType;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.portal.PortalInfo;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.ITeleporter;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
 public final class ModDimensions {
@@ -63,6 +73,12 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("under_void"));
     public static final ResourceKey<Level> THE_FREEDOM =
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_freedom"));
+    public static final ResourceKey<Level> THE_PIPES_DREAMS =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_pipes_dreams"));
+    public static final ResourceKey<Level> THE_HALL =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_hall"));
+    public static final ResourceKey<Level> BETA_AI =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("beta_ai_test_01_void_underinternet_404"));
 
     public static final ResourceKey<DimensionType> THE_FUN_WORLD_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_fun_world"));
@@ -88,6 +104,12 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("under_void"));
     public static final ResourceKey<DimensionType> THE_FREEDOM_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_freedom"));
+    public static final ResourceKey<DimensionType> THE_PIPES_DREAMS_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_pipes_dreams"));
+    public static final ResourceKey<DimensionType> THE_HALL_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_hall"));
+    public static final ResourceKey<DimensionType> BETA_AI_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("beta_ai_test_01_void_underinternet_404"));
 
     private ModDimensions() {}
 
@@ -137,6 +159,22 @@ public final class ModDimensions {
 
     public static boolean isFreedom(@Nullable Level level) {
         return level != null && level.dimension().equals(THE_FREEDOM);
+    }
+
+    public static boolean isPipesDreams(@Nullable Level level) {
+        return level != null && level.dimension().equals(THE_PIPES_DREAMS);
+    }
+
+    public static boolean isHall(@Nullable Level level) {
+        return level != null && level.dimension().equals(THE_HALL);
+    }
+
+    public static boolean isBetaAi(@Nullable Level level) {
+        return level != null && level.dimension().equals(BETA_AI);
+    }
+
+    public static boolean isAnyUnderWorldDimension(@Nullable Level level) {
+        return level != null && UnderWorldMod.MOD_ID.equals(level.dimension().location().getNamespace());
     }
 
     public static boolean sendToFunWorld(ServerPlayer player) {
@@ -450,6 +488,154 @@ public final class ModDimensions {
         return true;
     }
 
+    public static boolean sendToPipesDreams(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(THE_PIPES_DREAMS);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        BlockPos landPos = new BlockPos(PipesDreamsChunkGenerator.SPAWN_X, PipesDreamsChunkGenerator.SPAWN_Y, PipesDreamsChunkGenerator.SPAWN_Z);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, ModBlocks.PIPE_WHITE.get().defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(80);
+        player.changeDimension(dest, fixedTeleporter(new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -90.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.PIPES_WARP.get(), SoundSource.AMBIENT, 1.35F, 0.95F);
+        player.displayClientMessage(Component.translatable("message.under_world.pipes_dreams_entered"), true);
+        return true;
+    }
+
+    public static boolean sendToHall(ServerPlayer player, boolean confiscateInventory) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(THE_HALL);
+        if (dest == null || player.level() == dest) return false;
+        UnderWorldSavedData data = UnderWorldSavedData.get(server);
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            data.saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        if (confiscateInventory) {
+            List<CompoundTag> captured = new ArrayList<>();
+            int size = player.getInventory().getContainerSize();
+            for (int slot = 0; slot < size; slot++) {
+                ItemStack stack = player.getInventory().getItem(slot);
+                if (!stack.isEmpty()) {
+                    CompoundTag entry = stack.save(new CompoundTag());
+                    entry.putInt("HallSlot", slot);
+                    captured.add(entry);
+                    player.getInventory().setItem(slot, ItemStack.EMPTY);
+                }
+            }
+            if (!captured.isEmpty()) {
+                data.setConfiscatedHallItems(player.getUUID(), captured);
+            }
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+        }
+        data.setHallReturnTimer(player.getUUID(), 1200); // 1 minute = 1200 ticks
+
+        BlockPos landPos = new BlockPos(0, HallChunkGenerator.FLOOR_Y + 1, 0);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, ModBlocks.FUN_GRASS_BLOCK.get().defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setHealth(player.getMaxHealth());
+        player.setAirSupply(player.getMaxAirSupply());
+        player.clearFire();
+        player.setPortalCooldown(80);
+        player.changeDimension(dest, fixedTeleporter(new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -90.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.HALL_WARP.get(), SoundSource.AMBIENT, 1.3F, 1.0F);
+        player.displayClientMessage(Component.translatable("message.under_world.hall_entered"), false);
+        return true;
+    }
+
+    public static boolean returnFromHallToBed(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+        if (overworld == null) return false;
+        UnderWorldSavedData data = UnderWorldSavedData.get(server);
+        data.clearHallReturnTimer(player.getUUID());
+
+        BlockPos bedPos = player.getRespawnDimension().equals(Level.OVERWORLD) ? player.getRespawnPosition() : null;
+        BlockPos destPos = bedPos != null ? bedPos : overworld.getSharedSpawnPos();
+        overworld.getChunkAt(destPos);
+        if (bedPos != null) {
+            BlockPos bedside = findSafeStandNear(overworld, bedPos);
+            if (bedside != null) {
+                destPos = bedside;
+            } else if (!isSafeStandPos(overworld, destPos)) {
+                int hy = overworld.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, destPos).getY();
+                destPos = new BlockPos(destPos.getX(), Math.max(overworld.getMinBuildHeight() + 4, hy), destPos.getZ());
+            }
+        } else if (!isSafeStandPos(overworld, destPos)) {
+            int hy = overworld.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, destPos).getY();
+            destPos = new BlockPos(destPos.getX(), Math.max(overworld.getMinBuildHeight() + 4, hy), destPos.getZ());
+        }
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setHealth(player.getMaxHealth());
+        player.setAirSupply(player.getMaxAirSupply());
+        player.setPortalCooldown(120);
+        player.changeDimension(overworld, fixedTeleporter(
+                new Vec3(destPos.getX() + 0.5D, destPos.getY() + 0.1D, destPos.getZ() + 0.5D),
+                player.getYRot(), player.getXRot()));
+
+        restoreHallItems(player, data);
+        overworld.playSound(null, destPos, ModSounds.HALL_WARP.get(), SoundSource.AMBIENT, 1.15F, 1.15F);
+        player.displayClientMessage(Component.translatable("message.under_world.hall_returned"), false);
+        return true;
+    }
+
+    public static void restoreHallItems(ServerPlayer player, UnderWorldSavedData data) {
+        List<CompoundTag> captured = data.popConfiscatedHallItems(player.getUUID());
+        if (captured.isEmpty()) return;
+        for (CompoundTag entry : captured) {
+            int slot = entry.contains("HallSlot") ? entry.getInt("HallSlot") : -1;
+            ItemStack stack = ItemStack.of(entry);
+            if (stack.isEmpty()) continue;
+            if (slot >= 0 && slot < player.getInventory().getContainerSize()
+                    && player.getInventory().getItem(slot).isEmpty()) {
+                player.getInventory().setItem(slot, stack);
+            } else if (!player.getInventory().add(stack)) {
+                player.drop(stack, false);
+            }
+        }
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+    }
+
+    public static boolean sendToBetaAi(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(BETA_AI);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        BlockPos landPos = new BlockPos(8, BetaAiChunkGenerator.FLOOR_Y + 1, 8);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, Blocks.BLACK_CONCRETE.defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setHealth(player.getMaxHealth());
+        player.setAirSupply(player.getMaxAirSupply());
+        player.clearFire();
+        player.removeAllEffects();
+        player.setPortalCooldown(80);
+        player.changeDimension(dest, fixedTeleporter(new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -90.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.BETA_AI_WARP.get(), SoundSource.AMBIENT, 1.4F, 1.0F);
+        player.displayClientMessage(Component.translatable("message.under_world.beta_ai_entered"), false);
+        return true;
+    }
+
     public static boolean returnToOverworldFromNewDim(ServerPlayer player, String messageKey) {
         return returnToOverworldWithEffect(player, Component.translatable(messageKey),
                 ModSounds.XP_STARTUP.get(), 1.2F, 1.0F);
@@ -465,27 +651,185 @@ public final class ModDimensions {
         if (overworld == null || player.level() == overworld) {
             return false;
         }
+        boolean fromUnderVoid = isUnderVoid(player.level());
         UnderWorldSavedData data = UnderWorldSavedData.get(server);
         data.clearErrorReturnTimer(player.getUUID());
         BlockPos saved = data.getReturnPos(player.getUUID());
         BlockPos target = saved != null ? saved : overworld.getSharedSpawnPos();
-        overworld.getChunkAt(target);
 
-        BlockPos safeTarget = target;
-        if (!overworld.getBlockState(safeTarget).isAir()
-                || !overworld.getBlockState(safeTarget.above()).isAir()
-                || overworld.getBlockState(safeTarget.below()).isAir()
-                || safeTarget.getY() <= overworld.getMinBuildHeight() + 4) {
-            int hy = overworld.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, target).getY();
-            safeTarget = new BlockPos(target.getX(), Math.max(overworld.getMinBuildHeight() + 4, Math.min(overworld.getMaxBuildHeight() - 4, hy)), target.getZ());
-        }
+        BlockPos safeTarget = fromUnderVoid
+                ? findUnderVoidTopSurfaceExit(overworld, target)
+                : findOffsetPortalSafeExit(overworld, target);
 
         player.stopRiding();
         player.fallDistance = 0.0F;
+        player.setPortalCooldown(120);
         player.changeDimension(overworld, fixedTeleporter(new Vec3(safeTarget.getX() + 0.5D, safeTarget.getY(), safeTarget.getZ() + 0.5D), player.getYRot(), player.getXRot()));
         overworld.playSound(null, safeTarget, sound, SoundSource.AMBIENT, volume, pitch);
         player.displayClientMessage(message, false);
         return true;
+    }
+
+    /**
+     * When exiting Under Void back to the Overworld, always place the player on the
+     * very top Overworld surface (MOTION_BLOCKING_NO_LEAVES) 5-10 blocks away from the bedrock hole.
+     */
+    private static BlockPos findUnderVoidTopSurfaceExit(ServerLevel overworld, BlockPos holePos) {
+        int[] radii = {7, 8, 6, 9, 10, 5};
+        int[][] dirs = {{1, 0}, {0, 1}, {-1, 0}, {0, -1}, {1, 1}, {-1, 1}, {-1, -1}, {1, -1}};
+        BlockPos fallback = null;
+        for (int r : radii) {
+            for (int[] d : dirs) {
+                double len = Math.hypot(d[0], d[1]);
+                int cx = holePos.getX() + (int) Math.round(r * d[0] / len);
+                int cz = holePos.getZ() + (int) Math.round(r * d[1] / len);
+                BlockPos col = new BlockPos(cx, 64, cz);
+                overworld.getChunkAt(col);
+                int hy = overworld.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, col).getY();
+                hy = Math.max(overworld.getMinBuildHeight() + 8, Math.min(overworld.getMaxBuildHeight() - 4, hy));
+                BlockPos candidate = new BlockPos(cx, hy, cz);
+                if (fallback == null) {
+                    fallback = candidate;
+                }
+                if (isSafeStandPos(overworld, candidate) && hasNoNearbyPortal(overworld, candidate, 3)) {
+                    return candidate;
+                }
+            }
+        }
+        if (fallback == null) {
+            int hy = overworld.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, holePos.offset(7, 0, 0)).getY();
+            fallback = new BlockPos(holePos.getX() + 7, Math.max(overworld.getMinBuildHeight() + 8, hy), holePos.getZ());
+        }
+        ensureSafeSurfaceFloor(overworld, fallback);
+        return fallback;
+    }
+
+    /**
+     * When exiting any other dimension back to the Overworld, spawn ~10 blocks away from
+     * the saved entry portal so the player never lands right inside the portal trigger again.
+     */
+    private static BlockPos findOffsetPortalSafeExit(ServerLevel overworld, BlockPos entryPos) {
+        int[] radii = {10, 11, 9, 12, 8};
+        for (int r : radii) {
+            for (int step = 0; step < 16; step++) {
+                double angle = (Math.PI * 2.0D * step) / 16.0D;
+                int cx = entryPos.getX() + (int) Math.round(Math.cos(angle) * r);
+                int cz = entryPos.getZ() + (int) Math.round(Math.sin(angle) * r);
+                overworld.getChunkAt(new BlockPos(cx, Math.max(64, entryPos.getY()), cz));
+
+                // First try staying near the same elevation if entry was inside a building/cave
+                for (int dy = 0; dy <= 5; dy++) {
+                    int[] offsets = dy == 0 ? new int[]{0} : new int[]{dy, -dy};
+                    for (int off : offsets) {
+                        BlockPos local = new BlockPos(cx, entryPos.getY() + off, cz);
+                        if (local.getY() > overworld.getMinBuildHeight() + 4 && local.getY() < overworld.getMaxBuildHeight() - 4
+                                && isSafeStandPos(overworld, local)
+                                && hasNoNearbyPortal(overworld, local, 3)) {
+                            return local;
+                        }
+                    }
+                }
+
+                // Otherwise try top surface at this ~10-block offset
+                int hy = overworld.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, new BlockPos(cx, 64, cz)).getY();
+                hy = Math.max(overworld.getMinBuildHeight() + 4, Math.min(overworld.getMaxBuildHeight() - 4, hy));
+                BlockPos top = new BlockPos(cx, hy, cz);
+                if (isSafeStandPos(overworld, top) && hasNoNearbyPortal(overworld, top, 3)) {
+                    return top;
+                }
+            }
+        }
+        // Fallback: surface 10 blocks East of entry
+        BlockPos fbCol = new BlockPos(entryPos.getX() + 10, 64, entryPos.getZ());
+        overworld.getChunkAt(fbCol);
+        int hy = overworld.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fbCol).getY();
+        BlockPos fb = new BlockPos(fbCol.getX(), Math.max(overworld.getMinBuildHeight() + 6, hy), fbCol.getZ());
+        ensureSafeSurfaceFloor(overworld, fb);
+        return fb;
+    }
+
+    @Nullable
+    private static BlockPos findSafeStandNear(ServerLevel level, BlockPos center) {
+        if (isSafeStandPos(level, center)) {
+            return center;
+        }
+        for (int r = 1; r <= 3; r++) {
+            for (int dy = 0; dy <= 1; dy++) {
+                int[] yOffsets = dy == 0 ? new int[]{0} : new int[]{1, -1};
+                for (int yOff : yOffsets) {
+                    for (int dx = -r; dx <= r; dx++) {
+                        for (int dz = -r; dz <= r; dz++) {
+                            if (Math.abs(dx) != r && Math.abs(dz) != r) continue;
+                            BlockPos cand = center.offset(dx, yOff, dz);
+                            if (isSafeStandPos(level, cand)) {
+                                return cand;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static boolean isSafeStandPos(ServerLevel level, BlockPos pos) {
+        BlockState below = level.getBlockState(pos.below());
+        BlockState feet = level.getBlockState(pos);
+        BlockState head = level.getBlockState(pos.above());
+        if (below.isAir() || !below.getFluidState().isEmpty() || below.is(Blocks.LAVA) || below.is(Blocks.FIRE)) {
+            return false;
+        }
+        if (!below.isSolidRender(level, pos.below()) && below.getCollisionShape(level, pos.below()).isEmpty()) {
+            return false;
+        }
+        return feet.getCollisionShape(level, pos).isEmpty()
+                && feet.getFluidState().isEmpty()
+                && head.getCollisionShape(level, pos.above()).isEmpty()
+                && head.getFluidState().isEmpty();
+    }
+
+    private static boolean hasNoNearbyPortal(ServerLevel level, BlockPos pos, int radius) {
+        for (int dx = -radius; dx <= radius; dx++) {
+            for (int dy = -2; dy <= 2; dy++) {
+                for (int dz = -radius; dz <= radius; dz++) {
+                    Block block = level.getBlockState(pos.offset(dx, dy, dz)).getBlock();
+                    if (isPortalTriggerBlock(block)) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    private static boolean isPortalTriggerBlock(Block block) {
+        return block == ModBlocks.MAZE_PORTAL.get()
+                || block == ModBlocks.MAZE_TELEPORTER.get()
+                || block == ModBlocks.TIME_PORTAL.get()
+                || block == ModBlocks.PLAINS_PORTAL_GRASS.get()
+                || block == ModBlocks.WIND_TURBINE_PORTAL.get()
+                || block == ModBlocks.OIL_RIG_PORTAL.get()
+                || block == ModBlocks.CHROME_PORTAL.get()
+                || block == ModBlocks.BROWSER_EXIT_PORTAL.get()
+                || block == ModBlocks.SKY_CLOUD_PORTAL.get()
+                || block == ModBlocks.OLD_CITY_FUN_PORTAL.get()
+                || block == ModBlocks.FREEDOM_PORTAL.get()
+                || block == ModBlocks.PIPES_PORTAL.get()
+                || block == Blocks.NETHER_PORTAL
+                || block == Blocks.END_PORTAL;
+    }
+
+    private static void ensureSafeSurfaceFloor(ServerLevel level, BlockPos pos) {
+        BlockState below = level.getBlockState(pos.below());
+        if (below.isAir() || !below.getFluidState().isEmpty()) {
+            level.setBlock(pos.below(), Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+        }
+        if (!level.getBlockState(pos).isAir()) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        }
+        if (!level.getBlockState(pos.above()).isAir()) {
+            level.setBlock(pos.above(), Blocks.AIR.defaultBlockState(), 3);
+        }
     }
 
     private static void ensureClearStandArea(ServerLevel level, BlockPos pos, net.minecraft.world.level.block.state.BlockState floorBlock) {

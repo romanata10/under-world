@@ -9,6 +9,8 @@ import com.underworld.mod.entity.FriendEntity;
 import com.underworld.mod.entity.HandsEntity;
 import com.underworld.mod.entity.HumansEntity;
 import com.underworld.mod.entity.LivingPylonEntity;
+import com.underworld.mod.entity.OlderModelEntity;
+import com.underworld.mod.entity.PipeMasterEntity;
 import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
 import com.underworld.mod.entity.TheDotComEntity;
@@ -31,10 +33,12 @@ import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
+import com.underworld.mod.world.dimension.PipesDreamsChunkGenerator;
 import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
 import com.underworld.mod.world.dimension.UnderVoidChunkGenerator;
 import com.underworld.mod.world.dimension.WindOceanChunkGenerator;
+import com.underworld.mod.world.structure.StructureBuildUtil;
 import com.underworld.mod.world.structure.VoidShrinePiece;
 import com.underworld.mod.world.structure.lore.LoreStructureSpawner;
 import net.minecraft.ChatFormatting;
@@ -55,6 +59,8 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
@@ -65,6 +71,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
@@ -108,6 +115,8 @@ public final class UnderWorldEventDirector {
     private static final Map<UUID, BedrockMineSession> BEDROCK_MINE_SESSIONS = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> UNDER_VOID_CROSS_TICKS = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> UNDER_VOID_MOB_TTL = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> PIPE_MASTER_COUNTDOWNS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> PIPE_MASTER_COOLDOWN_UNTIL = new ConcurrentHashMap<>();
 
     private UnderWorldEventDirector() {}
 
@@ -166,6 +175,8 @@ public final class UnderWorldEventDirector {
         BEDROCK_MINE_SESSIONS.clear();
         UNDER_VOID_CROSS_TICKS.clear();
         UNDER_VOID_MOB_TTL.clear();
+        PIPE_MASTER_COUNTDOWNS.clear();
+        PIPE_MASTER_COOLDOWN_UNTIL.clear();
     }
 
     public static void handleBedrockMiningPacket(ServerPlayer player, BlockPos pos, int action) {
@@ -236,8 +247,8 @@ public final class UnderWorldEventDirector {
     @SubscribeEvent
     public static void onLivingHurt(final LivingHurtEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            if (ModDimensions.isError(player.level())) {
-                // The Error is a safe glitch anomaly dimension
+            if (ModDimensions.isError(player.level()) || ModDimensions.isHall(player.level())) {
+                // The Error and The Hall are safe non-lethal dimensions
                 event.setCanceled(true);
                 return;
             }
@@ -246,7 +257,48 @@ public final class UnderWorldEventDirector {
                 event.setCanceled(true);
                 return;
             }
+            // Drowning in The Wind Ocean -> confiscate items & warp to The Hall for 1 minute
+            if (ModDimensions.isWindOcean(player.level()) && !player.isCreative() && !player.isSpectator()) {
+                boolean isDrown = event.getSource().is(DamageTypes.DROWN)
+                        || (player.isInWater() && player.getAirSupply() <= -10);
+                if (isDrown && (player.getHealth() - event.getAmount() <= 2.5F)) {
+                    event.setCanceled(true);
+                    ModDimensions.sendToHall(player, true);
+                    return;
+                }
+            }
+            // Dying to Under World entities (or to any entity inside Under World dimensions) -> BETA_AI_TEST_01_VOID_UNDERINTERNET_404
+            if (!event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                    && !ModDimensions.isBetaAi(player.level())
+                    && !player.isCreative() && !player.isSpectator()
+                    && (player.getHealth() - event.getAmount() <= 0.0F)) {
+                if (shouldWarpToBetaAiOnDeath(player, event.getSource())) {
+                    event.setCanceled(true);
+                    ModDimensions.sendToBetaAi(player);
+                    return;
+                }
+            }
         }
+    }
+
+    private static boolean shouldWarpToBetaAiOnDeath(ServerPlayer player, DamageSource source) {
+        Entity src = source.getEntity();
+        Entity dir = source.getDirectEntity();
+        LivingEntity lastHurt = player.getLastHurtByMob();
+
+        boolean handsKick = src instanceof HandsEntity
+                && (UnderWorldConfigHolder.get() == null || UnderWorldConfigHolder.get().hands.handsKickOnKill.get());
+        boolean truthKick = src instanceof TheTruthEntity
+                && (UnderWorldConfigHolder.get() == null || UnderWorldConfigHolder.get().theTruth.theTruthKickOnKill.get());
+        if (handsKick || truthKick) {
+            return false;
+        }
+
+        if (isUnderWorldEntity(src) || isUnderWorldEntity(dir) || isUnderWorldEntity(lastHurt)) {
+            return true;
+        }
+        return ModDimensions.isAnyUnderWorldDimension(player.level())
+                && (src instanceof LivingEntity || dir instanceof LivingEntity || lastHurt != null);
     }
 
     @SubscribeEvent
@@ -270,6 +322,10 @@ public final class UnderWorldEventDirector {
         } else {
             OldCityFireGuard.restoreIgnitingItems(player);
         }
+        if (!ModDimensions.isHall(player.level())) {
+            data.clearHallReturnTimer(player.getUUID());
+            ModDimensions.restoreHallItems(player, data);
+        }
         syncTruthHudForPlayerDimension(player);
 
         if (player.isAlive() && data.hasPendingTruthPillar(player.getUUID())) {
@@ -290,6 +346,17 @@ public final class UnderWorldEventDirector {
             OldCityFireGuard.confiscateIgnitingItems(player);
         } else if (event.getFrom().equals(ModDimensions.OLD_CITY)) {
             OldCityFireGuard.restoreIgnitingItems(player);
+        }
+        if (event.getFrom().equals(ModDimensions.THE_HALL)) {
+            MinecraftServer server = player.getServer();
+            if (server != null) {
+                UnderWorldSavedData data = UnderWorldSavedData.get(server);
+                data.clearHallReturnTimer(player.getUUID());
+                ModDimensions.restoreHallItems(player, data);
+            }
+        }
+        if (event.getFrom().equals(ModDimensions.THE_PIPES_DREAMS)) {
+            PIPE_MASTER_COUNTDOWNS.remove(player.getUUID());
         }
         UNDER_VOID_CROSS_TICKS.remove(player.getUUID());
         syncTruthHudForPlayerDimension(player);
@@ -325,6 +392,20 @@ public final class UnderWorldEventDirector {
     public static void onLivingDeath(final LivingDeathEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.isCanceled()) {
             return;
+        }
+        if (!event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            if (ModDimensions.isWindOcean(player.level()) && !player.isCreative() && !player.isSpectator()
+                    && (event.getSource().is(DamageTypes.DROWN) || player.isInWater())) {
+                event.setCanceled(true);
+                ModDimensions.sendToHall(player, true);
+                return;
+            }
+            if (!ModDimensions.isBetaAi(player.level()) && !player.isCreative() && !player.isSpectator()
+                    && shouldWarpToBetaAiOnDeath(player, event.getSource())) {
+                event.setCanceled(true);
+                ModDimensions.sendToBetaAi(player);
+                return;
+            }
         }
         if (UnderWorldConfigHolder.get() != null && !UnderWorldConfigHolder.get().general.antiSpawnKillEnabled.get()) {
             return;
@@ -428,6 +509,10 @@ public final class UnderWorldEventDirector {
         tickOldCityDimension(server);
         tickUnderVoidDimension(server);
         tickFreedomDimension(server);
+        // v2.6.0 Dimension directors
+        tickPipesDreamsDimension(server);
+        tickHallDimension(server);
+        tickBetaAiDimension(server);
         if (server.getTickCount() % 80 == 0) {
             tickFunWorld(server);
             tickMaze(server);
@@ -524,6 +609,14 @@ public final class UnderWorldEventDirector {
         RandomSource random = overworld.getRandom();
         BlockPos playerPos = target.blockPosition();
         boolean seeSky = overworld.canSeeSky(playerPos);
+
+        // Rare lore book event: "the void project" / VUI (void under internet)
+        if (!data.hasVoidProjectBook(target.getUUID()) && random.nextDouble() < 0.014D) {
+            if (triggerVoidProjectBookEvent(server, target)) {
+                data.setEventCooldownTicks(4000 + random.nextInt(3600));
+                return;
+            }
+        }
 
         // Aquatic Demon Fish hunt when swimming or boating in water!
         boolean inWaterOrBoat = target.isInWaterOrBubble()
@@ -946,6 +1039,230 @@ public final class UnderWorldEventDirector {
                 }
             }
         }
+    }
+
+    private static void tickPipesDreamsDimension(MinecraftServer server) {
+        ServerLevel pipesLevel = server.getLevel(ModDimensions.THE_PIPES_DREAMS);
+        if (pipesLevel == null || pipesLevel.players().isEmpty()) {
+            return;
+        }
+        long now = pipesLevel.getGameTime();
+        for (ServerPlayer player : List.copyOf(pipesLevel.players())) {
+            if (!player.isAlive() || player.isSpectator()) {
+                continue;
+            }
+            // Falling off the pipes warps to either Sky City or The Fun World
+            if (!player.isOnPortalCooldown() && player.getY() < 14.0D) {
+                PIPE_MASTER_COUNTDOWNS.remove(player.getUUID());
+                player.setPortalCooldown(100);
+                player.fallDistance = 0.0F;
+                if (pipesLevel.getRandom().nextBoolean()) {
+                    ModDimensions.sendToSkyCity(player);
+                } else {
+                    ModDimensions.sendToFunWorld(player);
+                }
+                continue;
+            }
+            if (player.isCreative() || isSpawnProtected(player)) {
+                continue;
+            }
+
+            UUID pid = player.getUUID();
+            AABB box = AABB.ofSize(player.position(), 128.0D, 128.0D, 128.0D);
+            boolean hasBoss = !pipesLevel.getEntitiesOfClass(PipeMasterEntity.class, box).isEmpty();
+            if (hasBoss) {
+                PIPE_MASTER_COUNTDOWNS.remove(pid);
+                continue;
+            }
+
+            Integer rem = PIPE_MASTER_COUNTDOWNS.get(pid);
+            if (rem == null) {
+                long cdUntil = PIPE_MASTER_COOLDOWN_UNTIL.getOrDefault(pid, 0L);
+                if (now >= cdUntil && server.getTickCount() % 40 == 0 && pipesLevel.getRandom().nextFloat() < 0.45F) {
+                    startPipeMasterCountdown(player);
+                }
+            } else {
+                rem--;
+                if (rem <= 0) {
+                    PIPE_MASTER_COUNTDOWNS.remove(pid);
+                    PIPE_MASTER_COOLDOWN_UNTIL.put(pid, now + 2400L);
+                    spawnPipeMasterChaser(pipesLevel, player);
+                } else {
+                    PIPE_MASTER_COUNTDOWNS.put(pid, rem);
+                    if (rem % 20 == 0) {
+                        int sec = rem / 20;
+                        player.displayClientMessage(
+                                Component.literal("<pipe_master_200> " + sec + "...").withStyle(ChatFormatting.BLUE),
+                                false
+                        );
+                        pipesLevel.playSound(null, player.blockPosition(), ModSounds.PIPE_MASTER_WARN.get(),
+                                SoundSource.HOSTILE, 0.9F, 1.0F + (10 - sec) * 0.04F);
+                    }
+                }
+            }
+        }
+    }
+
+    public static void startPipeMasterCountdown(ServerPlayer player) {
+        PIPE_MASTER_COUNTDOWNS.put(player.getUUID(), 200);
+        player.displayClientMessage(
+                Component.literal("<pipe_master_200> ").withStyle(ChatFormatting.BLUE)
+                        .append(Component.translatable("message.under_world.pipe_master.warn_10s").withStyle(ChatFormatting.BLUE)),
+                false
+        );
+        player.serverLevel().playSound(null, player.blockPosition(), ModSounds.PIPE_MASTER_WARN.get(),
+                SoundSource.HOSTILE, 1.35F, 0.92F);
+    }
+
+    @Nullable
+    public static PipeMasterEntity spawnPipeMasterChaser(ServerLevel level, ServerPlayer player) {
+        BlockPos spawnPos = findPipeSpawnSpotAround(level, player);
+        if (spawnPos == null) {
+            spawnPos = player.blockPosition().offset(12, 1, 0);
+        }
+        PipeMasterEntity boss = ModEntities.PIPE_MASTER_200.get().create(level);
+        if (boss == null) {
+            return null;
+        }
+        boss.moveTo(spawnPos.getX() + 0.5D, spawnPos.getY(), spawnPos.getZ() + 0.5D,
+                level.getRandom().nextFloat() * 360.0F, 0.0F);
+        boss.finalizeSpawn(level, level.getCurrentDifficultyAt(spawnPos), MobSpawnType.EVENT, null, null);
+        boss.setTarget(player);
+        level.addFreshEntity(boss);
+
+        player.displayClientMessage(
+                Component.literal("<pipe_master_200> ").withStyle(ChatFormatting.RED)
+                        .append(Component.translatable("message.under_world.pipe_master.arrived").withStyle(ChatFormatting.RED, ChatFormatting.BOLD)),
+                false
+        );
+        level.playSound(null, spawnPos, ModSounds.PIPE_MASTER_WARN.get(), SoundSource.HOSTILE, 2.0F, 0.75F);
+        return boss;
+    }
+
+    @Nullable
+    private static BlockPos findPipeSpawnSpotAround(ServerLevel level, ServerPlayer player) {
+        RandomSource rng = level.getRandom();
+        for (int attempt = 0; attempt < 48; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0D;
+            double dist = 10.0D + rng.nextDouble() * 14.0D;
+            int tx = Mth.floor(player.getX() + Math.cos(ang) * dist);
+            int tz = Mth.floor(player.getZ() + Math.sin(ang) * dist);
+            int baseY = Mth.clamp(player.getBlockY(), 28, 160);
+            for (int dy = -6; dy <= 10; dy++) {
+                BlockPos p = new BlockPos(tx, baseY + dy, tz);
+                if (!level.getBlockState(p.below()).isAir()
+                        && level.getBlockState(p).isAir()
+                        && level.getBlockState(p.above()).isAir()
+                        && level.getBlockState(p.above(2)).isAir()) {
+                    return p;
+                }
+            }
+        }
+        return null;
+    }
+
+    private static void tickHallDimension(MinecraftServer server) {
+        ServerLevel hall = server.getLevel(ModDimensions.THE_HALL);
+        if (hall == null) {
+            return;
+        }
+        // Keep The Hall completely devoid of all entities
+        List<Entity> hallRemove = new ArrayList<>();
+        for (Entity ent : hall.getAllEntities()) {
+            if (!(ent instanceof ServerPlayer) && ent instanceof LivingEntity) {
+                hallRemove.add(ent);
+            }
+        }
+        for (Entity ent : hallRemove) {
+            ent.discard();
+        }
+        if (hall.players().isEmpty()) {
+            return;
+        }
+        UnderWorldSavedData data = UnderWorldSavedData.get(server);
+        for (ServerPlayer player : List.copyOf(hall.players())) {
+            player.fallDistance = 0.0F;
+            player.getFoodData().setFoodLevel(20);
+            if (player.getY() < 40.0D) {
+                player.teleportTo(hall, player.getX(), 65.0D, 0.5D, player.getYRot(), player.getXRot());
+            }
+            int remaining = data.getHallReturnTimer(player.getUUID());
+            if (remaining <= 0) {
+                remaining = 1200;
+                data.setHallReturnTimer(player.getUUID(), remaining);
+            }
+            remaining--;
+            if (remaining <= 0) {
+                ModDimensions.returnFromHallToBed(player);
+            } else {
+                data.setHallReturnTimer(player.getUUID(), remaining);
+                if (server.getTickCount() % 20 == 0) {
+                    int secLeft = (remaining + 19) / 20;
+                    player.displayClientMessage(
+                            Component.translatable("message.under_world.hall_timer", secLeft).withStyle(ChatFormatting.WHITE),
+                            true
+                    );
+                }
+            }
+        }
+    }
+
+    private static void tickBetaAiDimension(MinecraftServer server) {
+        ServerLevel betaAi = server.getLevel(ModDimensions.BETA_AI);
+        if (betaAi == null || betaAi.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(betaAi.players())) {
+            if (!player.isAlive() || player.isSpectator()) continue;
+            if (server.getTickCount() % 60 == 0) {
+                AABB nearby = AABB.ofSize(player.position(), 80.0D, 64.0D, 80.0D);
+                int count = betaAi.getEntitiesOfClass(OlderModelEntity.class, nearby).size();
+                if (count < 3) {
+                    triggerOlderModelEncounter(betaAi, player);
+                }
+            }
+        }
+    }
+
+    @Nullable
+    public static OlderModelEntity triggerOlderModelEncounter(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = findSpawnPosAroundPlayer(level, player, 12, 24, false);
+        if (pos == null) {
+            pos = new BlockPos(player.getBlockX() + 14, com.underworld.mod.world.dimension.BetaAiChunkGenerator.FLOOR_Y + 1, player.getBlockZ());
+        }
+        OlderModelEntity model = ModEntities.THE_OLDER_MODELS.get().create(level);
+        if (model == null) {
+            return null;
+        }
+        model.moveTo(pos.getX() + 0.5D, pos.getY() + 0.3D, pos.getZ() + 0.5D,
+                level.getRandom().nextFloat() * 360.0F, 0.0F);
+        model.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        level.addFreshEntity(model);
+        return model;
+    }
+
+    public static ItemStack createVoidProjectBook() {
+        return StructureBuildUtil.createLoreBook("void_project", "the void project", "VUI Archive", 4);
+    }
+
+    public static boolean triggerVoidProjectBookEvent(MinecraftServer server, ServerPlayer player) {
+        if (player == null || !player.isAlive()) {
+            return false;
+        }
+        UnderWorldSavedData data = UnderWorldSavedData.get(server);
+        data.markVoidProjectBook(player.getUUID());
+        ItemStack book = createVoidProjectBook();
+        if (!player.getInventory().add(book)) {
+            player.drop(book, false);
+        }
+        player.serverLevel().playSound(null, player.blockPosition(), ModSounds.VUI_BOOK_APPEAR.get(),
+                SoundSource.AMBIENT, 1.3F, 0.92F);
+        player.displayClientMessage(
+                Component.translatable("message.under_world.void_project_book_received")
+                        .withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.BOLD),
+                false
+        );
+        return true;
     }
 
     private static void spawnTransientUnderVoidMob(ServerLevel level, ServerPlayer player) {

@@ -39,6 +39,9 @@ public class UnderWorldSavedData extends SavedData {
     private final Set<UUID> pendingTruthPillars = new HashSet<>();
     private final Set<String> spawnedLoreStructures = new HashSet<>();
     private final Map<UUID, List<ItemStack>> confiscatedOldCityItems = new HashMap<>();
+    private final Map<UUID, Integer> hallReturnTimers = new HashMap<>();
+    private final Map<UUID, List<CompoundTag>> confiscatedHallItems = new HashMap<>();
+    private final Set<UUID> voidProjectBookPlayers = new HashSet<>();
 
     public UnderWorldSavedData() {}
 
@@ -132,6 +135,45 @@ public class UnderWorldSavedData extends SavedData {
                 }
             }
         }
+        if (tag.contains("HallReturnTimers", Tag.TAG_COMPOUND)) {
+            CompoundTag hallTimers = tag.getCompound("HallReturnTimers");
+            for (String key : hallTimers.getAllKeys()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    int ticks = hallTimers.getInt(key);
+                    if (ticks > 0) {
+                        data.hallReturnTimers.put(uuid, ticks);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
+        if (tag.contains("ConfiscatedHallItems", Tag.TAG_COMPOUND)) {
+            CompoundTag hallItems = tag.getCompound("ConfiscatedHallItems");
+            for (String key : hallItems.getAllKeys()) {
+                try {
+                    UUID uuid = UUID.fromString(key);
+                    ListTag itemList = hallItems.getList(key, Tag.TAG_COMPOUND);
+                    List<CompoundTag> entries = new ArrayList<>();
+                    for (int i = 0; i < itemList.size(); i++) {
+                        entries.add(itemList.getCompound(i).copy());
+                    }
+                    if (!entries.isEmpty()) {
+                        data.confiscatedHallItems.put(uuid, entries);
+                    }
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
+        if (tag.contains("VoidProjectBookPlayers", Tag.TAG_LIST)) {
+            ListTag bookList = tag.getList("VoidProjectBookPlayers", Tag.TAG_STRING);
+            for (int i = 0; i < bookList.size(); i++) {
+                try {
+                    data.voidProjectBookPlayers.add(UUID.fromString(bookList.getString(i)));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
         return data;
     }
 
@@ -195,6 +237,34 @@ public class UnderWorldSavedData extends SavedData {
             }
         }
         tag.put("ConfiscatedOldCityItems", confiscated);
+
+        CompoundTag hallTimers = new CompoundTag();
+        for (Map.Entry<UUID, Integer> entry : this.hallReturnTimers.entrySet()) {
+            if (entry.getValue() > 0) {
+                hallTimers.putInt(entry.getKey().toString(), entry.getValue());
+            }
+        }
+        tag.put("HallReturnTimers", hallTimers);
+
+        CompoundTag hallItems = new CompoundTag();
+        for (Map.Entry<UUID, List<CompoundTag>> entry : this.confiscatedHallItems.entrySet()) {
+            List<CompoundTag> list = entry.getValue();
+            if (list == null || list.isEmpty()) continue;
+            ListTag itemList = new ListTag();
+            for (CompoundTag c : list) {
+                itemList.add(c.copy());
+            }
+            if (!itemList.isEmpty()) {
+                hallItems.put(entry.getKey().toString(), itemList);
+            }
+        }
+        tag.put("ConfiscatedHallItems", hallItems);
+
+        ListTag bookList = new ListTag();
+        for (UUID uuid : this.voidProjectBookPlayers) {
+            bookList.add(StringTag.valueOf(uuid.toString()));
+        }
+        tag.put("VoidProjectBookPlayers", bookList);
         return tag;
     }
 
@@ -358,5 +428,52 @@ public class UnderWorldSavedData extends SavedData {
             return removed;
         }
         return List.of();
+    }
+
+    public void setHallReturnTimer(UUID playerId, int ticks) {
+        if (ticks <= 0) {
+            this.hallReturnTimers.remove(playerId);
+        } else {
+            this.hallReturnTimers.put(playerId, ticks);
+        }
+        setDirty();
+    }
+
+    public int getHallReturnTimer(UUID playerId) {
+        return this.hallReturnTimers.getOrDefault(playerId, 0);
+    }
+
+    public void clearHallReturnTimer(UUID playerId) {
+        if (this.hallReturnTimers.remove(playerId) != null) {
+            setDirty();
+        }
+    }
+
+    public void setConfiscatedHallItems(UUID playerId, List<CompoundTag> slotEntries) {
+        if (slotEntries.isEmpty()) {
+            this.confiscatedHallItems.remove(playerId);
+        } else {
+            this.confiscatedHallItems.put(playerId, new ArrayList<>(slotEntries));
+        }
+        setDirty();
+    }
+
+    public List<CompoundTag> popConfiscatedHallItems(UUID playerId) {
+        List<CompoundTag> removed = this.confiscatedHallItems.remove(playerId);
+        if (removed != null && !removed.isEmpty()) {
+            setDirty();
+            return removed;
+        }
+        return List.of();
+    }
+
+    public boolean hasVoidProjectBook(UUID playerId) {
+        return this.voidProjectBookPlayers.contains(playerId);
+    }
+
+    public void markVoidProjectBook(UUID playerId) {
+        if (this.voidProjectBookPlayers.add(playerId)) {
+            setDirty();
+        }
     }
 }

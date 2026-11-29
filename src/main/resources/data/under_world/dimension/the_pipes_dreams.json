@@ -1,0 +1,10 @@
+{
+  "type": "under_world:the_pipes_dreams",
+  "generator": {
+    "type": "under_world:the_pipes_dreams",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:pipes_dreams_void"
+    }
+  }
+}

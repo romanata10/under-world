@@ -1,0 +1,23 @@
+{
+  "format_version": "1.8.0",
+  "animations": {
+    "animation.the_older_models.float": {
+      "loop": true,
+      "animation_length": 3.2,
+      "bones": {
+        "disc": {
+          "position": [
+            0,
+            "math.sin(query.anim_time * 112.5) * 2.2",
+            0
+          ],
+          "rotation": [
+            "math.sin(query.anim_time * 112.5) * 4",
+            "query.anim_time * 18",
+            "math.cos(query.anim_time * 225) * 5"
+          ]
+        }
+      }
+    }
+  }
+}

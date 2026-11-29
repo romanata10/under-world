@@ -403,5 +403,67 @@ public final class ModBlocks {
                     .lightLevel(s -> 12)
                     .sound(SoundType.GLASS)));
 
+    // v2.6.0 blocks: The Pipes Dreams, Maze False Ceiling, BETA AI Restart Button
+    public static final RegistryObject<Block> PIPE_RED = BLOCKS.register("pipe_red",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.5F, 8.0F)
+                    .lightLevel(s -> 4)
+                    .sound(SoundType.METAL)));
+
+    public static final RegistryObject<Block> PIPE_GREEN = BLOCKS.register("pipe_green",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GREEN)
+                    .strength(2.5F, 8.0F)
+                    .lightLevel(s -> 4)
+                    .sound(SoundType.METAL)));
+
+    public static final RegistryObject<Block> PIPE_YELLOW = BLOCKS.register("pipe_yellow",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .strength(2.5F, 8.0F)
+                    .lightLevel(s -> 4)
+                    .sound(SoundType.METAL)));
+
+    public static final RegistryObject<Block> PIPE_WHITE = BLOCKS.register("pipe_white",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(2.5F, 8.0F)
+                    .lightLevel(s -> 5)
+                    .sound(SoundType.METAL)));
+
+    public static final RegistryObject<Block> PIPE_BLUE = BLOCKS.register("pipe_blue",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .strength(2.5F, 8.0F)
+                    .lightLevel(s -> 4)
+                    .sound(SoundType.METAL)));
+
+    public static final RegistryObject<Block> MAZE_FALSE_CEILING = BLOCKS.register("maze_false_ceiling",
+            () -> new com.underworld.mod.block.MazeFalseCeilingBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_GRAY)
+                    .noCollission()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> PIPES_PORTAL = BLOCKS.register("pipes_portal",
+            () -> new com.underworld.mod.block.PipesPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_MAGENTA)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 13)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> THE_RESTART_BUTTON = BLOCKS.register("the_restart_button",
+            () -> new com.underworld.mod.block.RestartButtonBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_GREEN)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 15)
+                    .sound(SoundType.AMETHYST)));
+
     private ModBlocks() {}
 }

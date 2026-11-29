@@ -71,7 +71,9 @@ public final class UnderWorldCommands {
                 .then(buildSpawnNode("wind_turbine_stalker", ModEntities.WIND_TURBINE_STALKER, false))
                 .then(buildSpawnNode("the_dot_com", ModEntities.THE_DOT_COM, false))
                 .then(buildSpawnNode("humans", ModEntities.HUMANS, false))
-                .then(buildSpawnNode("wool_sandworm", ModEntities.WOOL_SANDWORM, false));
+                .then(buildSpawnNode("wool_sandworm", ModEntities.WOOL_SANDWORM, false))
+                .then(buildSpawnNode("pipe_master_200", ModEntities.PIPE_MASTER_200, false))
+                .then(buildSpawnNode("the_older_models", ModEntities.THE_OLDER_MODELS, false));
 
         // /underworld trigger <event> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> triggerCmd = Commands.literal("trigger")
@@ -136,7 +138,15 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("welcome_to_the_hell")
                         .executes(ctx -> executeTriggerWelcomeToTheHell(ctx.getSource(), ctx.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeTriggerWelcomeToTheHell(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
+                                .executes(ctx -> executeTriggerWelcomeToTheHell(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("pipe_master_countdown")
+                        .executes(ctx -> executeTriggerPipeMaster(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerPipeMaster(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("void_project_book")
+                        .executes(ctx -> executeTriggerVoidProjectBook(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerVoidProjectBook(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
 
         // /underworld tp <overworld|fun_world|maze|the_error|the_time|the_plains|the_wind_ocean|the_xp|the_browser> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> tpCmd = Commands.literal("tp")
@@ -191,7 +201,19 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("the_freedom")
                         .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_freedom"))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_freedom"))));
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_freedom"))))
+                .then(Commands.literal("the_pipes_dreams")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_pipes_dreams"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_pipes_dreams"))))
+                .then(Commands.literal("the_hall")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_hall"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_hall"))))
+                .then(Commands.literal("beta_ai_test_01_void_underinternet_404")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "beta_ai_test_01_void_underinternet_404"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "beta_ai_test_01_void_underinternet_404"))));
 
         // /underworld structure <name> [<player>] (all classic + lore + v2.4.0 structures)
         LiteralArgumentBuilder<CommandSourceStack> structureCmd = Commands.literal("structure")
@@ -283,6 +305,9 @@ public final class UnderWorldCommands {
             }
         } else {
             pos = UnderWorldEventDirector.findSpawnPosAroundPlayer(level, target, minDist, maxDist, allowCave);
+        }
+        if (pos == null && (type == ModEntities.PIPE_MASTER_200.get() || ModDimensions.isPipesDreams(level))) {
+            pos = target.blockPosition().offset(8, 1, 0);
         }
         if (pos == null) {
             source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
@@ -476,6 +501,18 @@ public final class UnderWorldCommands {
         return 1;
     }
 
+    private static int executeTriggerPipeMaster(CommandSourceStack source, ServerPlayer target) {
+        UnderWorldEventDirector.startPipeMasterCountdown(target);
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.pipe_master", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerVoidProjectBook(CommandSourceStack source, ServerPlayer target) {
+        UnderWorldEventDirector.triggerVoidProjectBookEvent(source.getServer(), target);
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.void_project_book", target.getName()), true);
+        return 1;
+    }
+
     private static int executeRandomLoreStructure(CommandSourceStack source, ServerPlayer target) {
         String id = LoreStructureSpawner.LORE_STRUCTURE_IDS[
                 target.serverLevel().getRandom().nextInt(LoreStructureSpawner.LORE_STRUCTURE_IDS.length)
@@ -497,6 +534,9 @@ public final class UnderWorldCommands {
             case "old_city" -> ModDimensions.sendToOldCity(target);
             case "under_void" -> ModDimensions.sendToUnderVoid(target);
             case "the_freedom" -> ModDimensions.sendToFreedom(target);
+            case "the_pipes_dreams" -> ModDimensions.sendToPipesDreams(target);
+            case "the_hall" -> ModDimensions.sendToHall(target, false);
+            case "beta_ai_test_01_void_underinternet_404" -> ModDimensions.sendToBetaAi(target);
             default -> ModDimensions.returnToOverworld(target);
         };
         if (!ok) {
