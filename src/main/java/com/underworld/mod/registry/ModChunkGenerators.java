@@ -4,10 +4,14 @@ import com.mojang.serialization.Codec;
 import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
+import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
+import com.underworld.mod.world.dimension.OldCityChunkGenerator;
 import com.underworld.mod.world.dimension.PlainsChunkGenerator;
+import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
+import com.underworld.mod.world.dimension.UnderVoidChunkGenerator;
 import com.underworld.mod.world.dimension.WindOceanChunkGenerator;
 import com.underworld.mod.world.dimension.XpDesktopChunkGenerator;
 import net.minecraft.core.registries.Registries;
@@ -42,6 +46,18 @@ public final class ModChunkGenerators {
 
     public static final RegistryObject<Codec<BrowserChunkGenerator>> THE_BROWSER =
             CHUNK_GENERATORS.register("the_browser", () -> BrowserChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<SkyCityChunkGenerator>> SKY_CITY =
+            CHUNK_GENERATORS.register("sky_city", () -> SkyCityChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<OldCityChunkGenerator>> OLD_CITY =
+            CHUNK_GENERATORS.register("old_city", () -> OldCityChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<UnderVoidChunkGenerator>> UNDER_VOID =
+            CHUNK_GENERATORS.register("under_void", () -> UnderVoidChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<FreedomChunkGenerator>> THE_FREEDOM =
+            CHUNK_GENERATORS.register("the_freedom", () -> FreedomChunkGenerator.CODEC);
 
     private ModChunkGenerators() {}
 }

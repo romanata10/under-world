@@ -7,6 +7,7 @@ import com.underworld.mod.entity.DemonFishEntity;
 import com.underworld.mod.entity.EyesOfFunEntity;
 import com.underworld.mod.entity.FriendEntity;
 import com.underworld.mod.entity.HandsEntity;
+import com.underworld.mod.entity.HumansEntity;
 import com.underworld.mod.entity.LivingPylonEntity;
 import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
@@ -16,6 +17,8 @@ import com.underworld.mod.entity.TheSkyEntity;
 import com.underworld.mod.entity.TheTruthEntity;
 import com.underworld.mod.entity.TreeMimicEntity;
 import com.underworld.mod.entity.WindTurbineStalkerEntity;
+import com.underworld.mod.entity.WoolSandwormEntity;
+import com.underworld.mod.network.BedrockMiningPacket;
 import com.underworld.mod.network.NetworkHandler;
 import com.underworld.mod.registry.ModBlocks;
 import com.underworld.mod.registry.ModDimensions;
@@ -25,8 +28,12 @@ import com.underworld.mod.world.FunWorldTimeManager;
 import com.underworld.mod.world.UnderWorldSavedData;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
+import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
+import com.underworld.mod.world.dimension.OldCityChunkGenerator;
+import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
+import com.underworld.mod.world.dimension.UnderVoidChunkGenerator;
 import com.underworld.mod.world.dimension.WindOceanChunkGenerator;
 import com.underworld.mod.world.structure.VoidShrinePiece;
 import com.underworld.mod.world.structure.lore.LoreStructureSpawner;
@@ -58,6 +65,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
@@ -68,6 +76,8 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.server.ServerStartingEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -95,8 +105,13 @@ public final class UnderWorldEventDirector {
     private static final List<PendingKick> PENDING_KICKS = new ArrayList<>();
     private static final Map<UUID, Long> SPAWN_PROTECTION_UNTIL_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> BED_WARP_ROLLS = new ConcurrentHashMap<>();
+    private static final Map<UUID, BedrockMineSession> BEDROCK_MINE_SESSIONS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> UNDER_VOID_CROSS_TICKS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> UNDER_VOID_MOB_TTL = new ConcurrentHashMap<>();
 
     private UnderWorldEventDirector() {}
+
+    private record BedrockMineSession(BlockPos pos, long startTick) {}
 
     private static final class ScheduledAction {
         int ticksRemaining;
@@ -148,6 +163,74 @@ public final class UnderWorldEventDirector {
         }
         SPAWN_PROTECTION_UNTIL_TICK.clear();
         BED_WARP_ROLLS.clear();
+        BEDROCK_MINE_SESSIONS.clear();
+        UNDER_VOID_CROSS_TICKS.clear();
+        UNDER_VOID_MOB_TTL.clear();
+    }
+
+    public static void handleBedrockMiningPacket(ServerPlayer player, BlockPos pos, int action) {
+        UUID pid = player.getUUID();
+        if (action == BedrockMiningPacket.ACTION_ABORT) {
+            BEDROCK_MINE_SESSIONS.remove(pid);
+            return;
+        }
+        if (player.isCreative() || player.isSpectator()) {
+            BEDROCK_MINE_SESSIONS.remove(pid);
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        if (!level.dimension().equals(Level.OVERWORLD)) {
+            BEDROCK_MINE_SESSIONS.remove(pid);
+            return;
+        }
+        if (player.distanceToSqr(Vec3.atCenterOf(pos)) > 64.0D) {
+            return;
+        }
+        if (!level.getBlockState(pos).is(Blocks.BEDROCK) || !player.getMainHandItem().is(Items.DIAMOND_PICKAXE)) {
+            BEDROCK_MINE_SESSIONS.remove(pid);
+            return;
+        }
+        if (action == BedrockMiningPacket.ACTION_START) {
+            BEDROCK_MINE_SESSIONS.put(pid, new BedrockMineSession(pos.immutable(), level.getGameTime()));
+        } else if (action == BedrockMiningPacket.ACTION_COMPLETE) {
+            BedrockMineSession session = BEDROCK_MINE_SESSIONS.get(pid);
+            if (session != null && session.pos().equals(pos)
+                    && (level.getGameTime() - session.startTick()) >= 145L) {
+                BEDROCK_MINE_SESSIONS.remove(pid);
+                level.destroyBlock(pos, false, player);
+                level.playSound(null, pos, SoundEvents.STONE_BREAK, SoundSource.BLOCKS, 1.4F, 0.65F);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBlockBreak(final BlockEvent.BreakEvent event) {
+        if (event.getPlayer() != null && ModDimensions.isUnderVoid(event.getPlayer().level())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onBlockPlace(final BlockEvent.EntityPlaceEvent event) {
+        if (event.getLevel() instanceof Level level && ModDimensions.isOldCity(level)) {
+            if (event.getPlacedBlock().is(Blocks.FIRE)
+                    || event.getPlacedBlock().is(Blocks.SOUL_FIRE)
+                    || event.getPlacedBlock().is(Blocks.LAVA)
+                    || event.getPlacedBlock().is(Blocks.CAMPFIRE)
+                    || event.getPlacedBlock().is(Blocks.SOUL_CAMPFIRE)) {
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRightClickBlock(final PlayerInteractEvent.RightClickBlock event) {
+        if (ModDimensions.isOldCity(event.getLevel()) && OldCityFireGuard.isIgnitingItem(event.getItemStack())) {
+            event.setCanceled(true);
+            if (event.getEntity() instanceof ServerPlayer sp) {
+                OldCityFireGuard.confiscateIgnitingItems(sp);
+            }
+        }
     }
 
     @SubscribeEvent
@@ -182,6 +265,11 @@ public final class UnderWorldEventDirector {
         if (ModDimensions.isFunWorld(player.level())) {
             FunWorldTimeManager.syncToPlayer(player);
         }
+        if (ModDimensions.isOldCity(player.level())) {
+            OldCityFireGuard.confiscateIgnitingItems(player);
+        } else {
+            OldCityFireGuard.restoreIgnitingItems(player);
+        }
         syncTruthHudForPlayerDimension(player);
 
         if (player.isAlive() && data.hasPendingTruthPillar(player.getUUID())) {
@@ -198,6 +286,12 @@ public final class UnderWorldEventDirector {
         if (event.getTo().equals(ModDimensions.THE_FUN_WORLD)) {
             FunWorldTimeManager.syncToPlayer(player);
         }
+        if (event.getTo().equals(ModDimensions.OLD_CITY)) {
+            OldCityFireGuard.confiscateIgnitingItems(player);
+        } else if (event.getFrom().equals(ModDimensions.OLD_CITY)) {
+            OldCityFireGuard.restoreIgnitingItems(player);
+        }
+        UNDER_VOID_CROSS_TICKS.remove(player.getUUID());
         syncTruthHudForPlayerDimension(player);
     }
 
@@ -212,6 +306,11 @@ public final class UnderWorldEventDirector {
         }
         if (ModDimensions.isFunWorld(player.level())) {
             FunWorldTimeManager.syncToPlayer(player);
+        }
+        if (ModDimensions.isOldCity(player.level())) {
+            OldCityFireGuard.confiscateIgnitingItems(player);
+        } else {
+            OldCityFireGuard.restoreIgnitingItems(player);
         }
         syncTruthHudForPlayerDimension(player);
 
@@ -323,6 +422,12 @@ public final class UnderWorldEventDirector {
         if (server.getTickCount() % 20 == 0) {
             tickBrowserDimension(server);
         }
+        // v2.5.0 Dimension directors & Overworld under-bedrock void portal
+        tickOverworldUnderBedrockVoid(overworld);
+        tickSkyCityDimension(server);
+        tickOldCityDimension(server);
+        tickUnderVoidDimension(server);
+        tickFreedomDimension(server);
         if (server.getTickCount() % 80 == 0) {
             tickFunWorld(server);
             tickMaze(server);
@@ -704,6 +809,212 @@ public final class UnderWorldEventDirector {
         }
     }
 
+    private static void tickOverworldUnderBedrockVoid(ServerLevel overworld) {
+        int minY = overworld.getMinBuildHeight();
+        for (ServerPlayer player : List.copyOf(overworld.players())) {
+            if (!player.isSpectator() && player.isAlive() && !player.isOnPortalCooldown()
+                    && player.getY() < (minY - 1.5D)) {
+                player.setPortalCooldown(100);
+                player.fallDistance = 0.0F;
+                ModDimensions.sendToUnderVoid(player);
+            }
+        }
+    }
+
+    private static void tickSkyCityDimension(MinecraftServer server) {
+        ServerLevel skyCity = server.getLevel(ModDimensions.SKY_CITY);
+        if (skyCity == null || skyCity.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(skyCity.players())) {
+            // Falling below the sky islands sends players to Old City
+            if (!player.isSpectator() && player.isAlive() && !player.isOnPortalCooldown() && player.getY() < 24.0D) {
+                player.setPortalCooldown(100);
+                player.fallDistance = 0.0F;
+                ModDimensions.sendToOldCity(player);
+                continue;
+            }
+            if (server.getTickCount() % 60 == 0 && player.isAlive()) {
+                AABB nearby = AABB.ofSize(player.position(), 88.0D, 64.0D, 88.0D);
+                int count = skyCity.getEntitiesOfClass(HumansEntity.class, nearby).size();
+                if (count < 8) {
+                    triggerHumansEncounter(skyCity, player);
+                }
+            }
+        }
+    }
+
+    private static void tickOldCityDimension(MinecraftServer server) {
+        ServerLevel oldCity = server.getLevel(ModDimensions.OLD_CITY);
+        if (oldCity == null || oldCity.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(oldCity.players())) {
+            // Keep fire-starting items confiscated while inside the wool city
+            if (server.getTickCount() % 40 == 0) {
+                OldCityFireGuard.confiscateIgnitingItems(player);
+                BlockPos pp = player.blockPosition();
+                for (int dx = -4; dx <= 4; dx++) {
+                    for (int dz = -4; dz <= 4; dz++) {
+                        for (int dy = -2; dy <= 3; dy++) {
+                            BlockPos check = pp.offset(dx, dy, dz);
+                            if (oldCity.getBlockState(check).is(Blocks.FIRE) || oldCity.getBlockState(check).is(Blocks.SOUL_FIRE)) {
+                                oldCity.setBlock(check, Blocks.AIR.defaultBlockState(), 3);
+                            }
+                        }
+                    }
+                }
+            }
+            if (server.getTickCount() % 100 == 0 && !player.isCreative() && !player.isSpectator() && player.isAlive() && !isSpawnProtected(player)) {
+                AABB nearby = AABB.ofSize(player.position(), 110.0D, 48.0D, 110.0D);
+                int worms = oldCity.getEntitiesOfClass(WoolSandwormEntity.class, nearby).size();
+                if (worms < 2 && oldCity.getRandom().nextFloat() < 0.65F) {
+                    triggerWoolSandwormEncounter(oldCity, player);
+                }
+            }
+        }
+    }
+
+    private static void tickUnderVoidDimension(MinecraftServer server) {
+        ServerLevel underVoid = server.getLevel(ModDimensions.UNDER_VOID);
+        if (underVoid == null) {
+            return;
+        }
+
+        // Tick down rapidly disappearing entities inside Under Void
+        Iterator<Map.Entry<UUID, Integer>> it = UNDER_VOID_MOB_TTL.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Integer> entry = it.next();
+            int nextTtl = entry.getValue() - 1;
+            Entity ent = underVoid.getEntity(entry.getKey());
+            if (ent == null || !ent.isAlive() || nextTtl <= 0) {
+                if (ent != null && ent.isAlive()) {
+                    underVoid.sendParticles(ParticleTypes.LARGE_SMOKE, ent.getX(), ent.getY() + 1.0D, ent.getZ(),
+                            6, 0.4D, 0.5D, 0.4D, 0.02D);
+                    ent.discard();
+                }
+                it.remove();
+            } else {
+                entry.setValue(nextTtl);
+            }
+        }
+
+        if (underVoid.players().isEmpty()) {
+            return;
+        }
+
+        // Visual beacon particles around center cross (0, 65..70, 0)
+        if (server.getTickCount() % 10 == 0) {
+            underVoid.sendParticles(ParticleTypes.END_ROD, 0.5D, UnderVoidChunkGenerator.FLOOR_Y + 3.5D, 0.5D,
+                    6, 1.4D, 2.0D, 1.4D, 0.01D);
+        }
+
+        for (ServerPlayer player : List.copyOf(underVoid.players())) {
+            player.fallDistance = 0.0F;
+            UUID pid = player.getUUID();
+
+            // 1. Center cross extraction check: stand near (0, y, 0) for 30 seconds (600 ticks)
+            double dx = player.getX() - 0.5D;
+            double dz = player.getZ() - 0.5D;
+            if ((dx * dx + dz * dz) <= 4.5D * 4.5D && player.getY() >= 63.0D && player.getY() <= 76.0D) {
+                int hold = UNDER_VOID_CROSS_TICKS.getOrDefault(pid, 0) + 1;
+                if (hold >= 600) {
+                    UNDER_VOID_CROSS_TICKS.remove(pid);
+                    ModDimensions.returnToOverworldFromNewDim(player, "message.under_world.under_void_escape");
+                    continue;
+                } else {
+                    UNDER_VOID_CROSS_TICKS.put(pid, hold);
+                    if (hold % 20 == 1 || hold % 20 == 0) {
+                        int secLeft = Math.max(1, (600 - hold + 19) / 20);
+                        player.displayClientMessage(
+                                Component.translatable("message.under_world.under_void_cross_timer", secLeft)
+                                        .withStyle(ChatFormatting.WHITE),
+                                true
+                        );
+                    }
+                }
+            } else {
+                UNDER_VOID_CROSS_TICKS.remove(pid);
+            }
+
+            // 2. Rapidly spawn and quickly vanish all Under World entities around the player
+            if (server.getTickCount() % 12 == 0 && player.isAlive() && !player.isSpectator()) {
+                AABB nearby = AABB.ofSize(player.position(), 56.0D, 24.0D, 56.0D);
+                int activeModMobs = underVoid.getEntities(player, nearby, UnderWorldEventDirector::isUnderWorldEntity).size();
+                if (activeModMobs < 10) {
+                    spawnTransientUnderVoidMob(underVoid, player);
+                }
+            }
+        }
+    }
+
+    private static void spawnTransientUnderVoidMob(ServerLevel level, ServerPlayer player) {
+        RandomSource rng = level.getRandom();
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0D;
+            double dist = 7.0D + rng.nextDouble() * 16.0D;
+            int tx = Mth.floor(player.getX() + Math.cos(ang) * dist);
+            int tz = Mth.floor(player.getZ() + Math.sin(ang) * dist);
+            if (UnderVoidChunkGenerator.isPillarColumn(tx, tz)) continue;
+
+            EntityType<?>[] pool = {
+                    ModEntities.FRIEND.get(),
+                    ModEntities.HANDS.get(),
+                    ModEntities.TREE_MIMIC.get(),
+                    ModEntities.EYES_OF_FUN.get(),
+                    ModEntities.SMILE.get(),
+                    ModEntities.CLOCK.get(),
+                    ModEntities.THE_MIMIC.get(),
+                    ModEntities.DEMON_FISH.get(),
+                    ModEntities.THE_BALL.get(),
+                    ModEntities.LIVING_PYLON.get(),
+                    ModEntities.WIND_TURBINE_STALKER.get(),
+                    ModEntities.THE_DOT_COM.get(),
+                    ModEntities.HUMANS.get(),
+                    ModEntities.WOOL_SANDWORM.get()
+            };
+            EntityType<?> chosen = pool[rng.nextInt(pool.length)];
+            Entity ent = chosen.create(level);
+            if (ent instanceof Mob mob) {
+                BlockPos pos = new BlockPos(tx, UnderVoidChunkGenerator.FLOOR_Y + 1, tz);
+                float yaw = (float) (Mth.atan2(player.getZ() - (tz + 0.5D), player.getX() - (tx + 0.5D)) * (180.0D / Math.PI)) - 90.0F;
+                mob.moveTo(tx + 0.5D, UnderVoidChunkGenerator.FLOOR_Y + 1.0D, tz + 0.5D, yaw, 0.0F);
+                mob.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+                level.addFreshEntity(mob);
+                UNDER_VOID_MOB_TTL.put(mob.getUUID(), 18 + rng.nextInt(26));
+                return;
+            }
+        }
+    }
+
+    private static void tickFreedomDimension(MinecraftServer server) {
+        if (server.getTickCount() % 60 != 0) {
+            return;
+        }
+        ServerLevel freedom = server.getLevel(ModDimensions.THE_FREEDOM);
+        if (freedom == null || freedom.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(freedom.players())) {
+            if (!player.isAlive() || player.isSpectator()) continue;
+            AABB box = AABB.ofSize(player.position(), 220.0D, 256.0D, 220.0D);
+            List<TheSkyEntity> skies = freedom.getEntitiesOfClass(TheSkyEntity.class, box);
+            if (skies.isEmpty()) {
+                double ang = freedom.getRandom().nextDouble() * Math.PI * 2.0D;
+                double dist = 48.0D + freedom.getRandom().nextDouble() * 34.0D;
+                int tx = Mth.floor(player.getX() + Math.cos(ang) * dist);
+                int tz = Mth.floor(player.getZ() + Math.sin(ang) * dist);
+                TheSkyEntity sky = ModEntities.THE_SKY.get().create(freedom);
+                if (sky != null) {
+                    sky.moveTo(tx + 0.5D, FreedomChunkGenerator.FLOOR_Y + 1.0D, tz + 0.5D, 0.0F, 0.0F);
+                    sky.finalizeSpawn(freedom, freedom.getCurrentDifficultyAt(new BlockPos(tx, FreedomChunkGenerator.FLOOR_Y + 1, tz)),
+                            MobSpawnType.EVENT, null, null);
+                    freedom.addFreshEntity(sky);
+                }
+            }
+        }
+    }
+
     private static void tickXpDimension(MinecraftServer server) {
         if (server.getTickCount() % 5 != 0) {
             return;
@@ -1062,6 +1373,64 @@ public final class UnderWorldEventDirector {
         level.addFreshEntity(ball);
         level.playSound(null, pos, ModSounds.THE_BALL_HUM.get(), SoundSource.AMBIENT, 1.3F, 0.85F);
         return ball;
+    }
+
+    @Nullable
+    public static HumansEntity triggerHumansEncounter(ServerLevel level, ServerPlayer player) {
+        RandomSource rng = level.getRandom();
+        BlockPos pos = null;
+        if (ModDimensions.isSkyCity(level)) {
+            for (int attempt = 0; attempt < 28; attempt++) {
+                double ang = rng.nextDouble() * Math.PI * 2.0D;
+                double dist = 8.0D + rng.nextDouble() * 34.0D;
+                int tx = Mth.floor(player.getX() + Math.cos(ang) * dist);
+                int tz = Mth.floor(player.getZ() + Math.sin(ang) * dist);
+                int topY = SkyCityChunkGenerator.getIslandTopY(tx, tz);
+                if (topY >= 0) {
+                    BlockPos cand = new BlockPos(tx, topY + 1, tz);
+                    if (level.getBlockState(cand).isAir() && level.getBlockState(cand.above()).isAir()) {
+                        pos = cand;
+                        break;
+                    }
+                }
+            }
+        }
+        if (pos == null) {
+            pos = findSpawnPosAroundPlayer(level, player, 10, 26, false);
+        }
+        if (pos == null) {
+            return null;
+        }
+        HumansEntity human = ModEntities.HUMANS.get().create(level);
+        if (human == null) {
+            return null;
+        }
+        human.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, rng.nextFloat() * 360.0F, 0.0F);
+        human.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        level.addFreshEntity(human);
+        return human;
+    }
+
+    @Nullable
+    public static WoolSandwormEntity triggerWoolSandwormEncounter(ServerLevel level, ServerPlayer player) {
+        RandomSource rng = level.getRandom();
+        double ang = rng.nextDouble() * Math.PI * 2.0D;
+        double dist = 16.0D + rng.nextDouble() * 18.0D;
+        int tx = Mth.floor(player.getX() + Math.cos(ang) * dist);
+        int tz = Mth.floor(player.getZ() + Math.sin(ang) * dist);
+        int groundY = ModDimensions.isOldCity(level)
+                ? OldCityChunkGenerator.FLOOR_Y + 1
+                : level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
+        BlockPos pos = new BlockPos(tx, groundY, tz);
+
+        WoolSandwormEntity worm = ModEntities.WOOL_SANDWORM.get().create(level);
+        if (worm == null) {
+            return null;
+        }
+        worm.moveTo(pos.getX() + 0.5D, groundY - 3.6D, pos.getZ() + 0.5D, rng.nextFloat() * 360.0F, 0.0F);
+        worm.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        level.addFreshEntity(worm);
+        return worm;
     }
 
     @Nullable
@@ -1438,7 +1807,8 @@ public final class UnderWorldEventDirector {
                 || !level.getEntitiesOfClass(TheBallEntity.class, box).isEmpty()
                 || !level.getEntitiesOfClass(LivingPylonEntity.class, box).isEmpty()
                 || !level.getEntitiesOfClass(WindTurbineStalkerEntity.class, box).isEmpty()
-                || !level.getEntitiesOfClass(TheDotComEntity.class, box).isEmpty();
+                || !level.getEntitiesOfClass(TheDotComEntity.class, box).isEmpty()
+                || !level.getEntitiesOfClass(WoolSandwormEntity.class, box).isEmpty();
     }
 
     @Nullable

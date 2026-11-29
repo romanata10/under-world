@@ -403,5 +403,107 @@
         "stream": true
       }
     ]
+  },
+  "sky_city_warp": {
+    "subtitle": "subtitles.under_world.sky_city_warp",
+    "sounds": [
+      {
+        "name": "under_world:turbine_whoosh",
+        "pitch": 1.15,
+        "volume": 0.9,
+        "stream": false
+      }
+    ]
+  },
+  "old_city_warp": {
+    "subtitle": "subtitles.under_world.old_city_warp",
+    "sounds": [
+      {
+        "name": "under_world:time_warp",
+        "pitch": 0.85,
+        "volume": 0.95,
+        "stream": false
+      }
+    ]
+  },
+  "under_void_warp": {
+    "subtitle": "subtitles.under_world.under_void_warp",
+    "sounds": [
+      {
+        "name": "under_world:error_warp",
+        "pitch": 0.7,
+        "volume": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "freedom_warp": {
+    "subtitle": "subtitles.under_world.freedom_warp",
+    "sounds": [
+      {
+        "name": "under_world:the_ball_hum",
+        "pitch": 1.1,
+        "volume": 0.95,
+        "stream": false
+      }
+    ]
+  },
+  "sandworm_burrow": {
+    "subtitle": "subtitles.under_world.sandworm_burrow",
+    "sounds": [
+      {
+        "name": "under_world:hands_burrow",
+        "pitch": 0.72,
+        "volume": 0.95,
+        "stream": false
+      }
+    ]
+  },
+  "sandworm_lunge": {
+    "subtitle": "subtitles.under_world.sandworm_lunge",
+    "sounds": [
+      {
+        "name": "under_world:smile_roar",
+        "pitch": 0.85,
+        "volume": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "music_sky_city": {
+    "sounds": [
+      {
+        "name": "under_world:music_plains",
+        "pitch": 1.08,
+        "stream": true
+      }
+    ]
+  },
+  "music_old_city": {
+    "sounds": [
+      {
+        "name": "under_world:music_fun_world",
+        "pitch": 0.92,
+        "stream": true
+      }
+    ]
+  },
+  "music_under_void": {
+    "sounds": [
+      {
+        "name": "under_world:music_maze",
+        "pitch": 0.82,
+        "stream": true
+      }
+    ]
+  },
+  "music_freedom": {
+    "sounds": [
+      {
+        "name": "under_world:music_wind_ocean",
+        "pitch": 0.9,
+        "stream": true
+      }
+    ]
   }
 }

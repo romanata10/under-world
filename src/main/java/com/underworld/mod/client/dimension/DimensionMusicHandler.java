@@ -71,6 +71,18 @@ public final class DimensionMusicHandler {
         if (ModDimensions.isBrowser(level)) {
             return createMusic(ModSounds.MUSIC_BROWSER.get(), 40, 220);
         }
+        if (ModDimensions.isSkyCity(level)) {
+            return createMusic(ModSounds.MUSIC_SKY_CITY.get(), 40, 220);
+        }
+        if (ModDimensions.isOldCity(level)) {
+            return createMusic(ModSounds.MUSIC_OLD_CITY.get(), 40, 220);
+        }
+        if (ModDimensions.isUnderVoid(level)) {
+            return createMusic(ModSounds.MUSIC_UNDER_VOID.get(), 40, 220);
+        }
+        if (ModDimensions.isFreedom(level)) {
+            return createMusic(ModSounds.MUSIC_FREEDOM.get(), 40, 220);
+        }
         if (level.dimension().equals(Level.OVERWORLD) && UnderWorldConfigHolder.isOverworldCustomMusicEnabled()) {
             return createMusic(ModSounds.MUSIC_OVERWORLD.get(), 120, 600);
         }

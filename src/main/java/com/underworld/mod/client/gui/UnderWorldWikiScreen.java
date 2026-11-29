@@ -40,7 +40,7 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("entity.wind_turbine_stalker", 0xFFB8D4E8),
                     new WikiEntry("entity.the_dot_com", 0xFFFF2233)
             },
-            // 1: All 8 Dimensions
+            // 1: All 12 Dimensions
             {
                     new WikiEntry("dim.fun_world", 0xFF6CE63E),
                     new WikiEntry("dim.maze", 0xFFB83030),
@@ -49,7 +49,11 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("dim.plains", 0xFFA5B8A0),
                     new WikiEntry("dim.wind_ocean", 0xFF7BA2B8),
                     new WikiEntry("dim.xp", 0xFF3A8EFF),
-                    new WikiEntry("dim.browser", 0xFF4CD6FF)
+                    new WikiEntry("dim.browser", 0xFF4CD6FF),
+                    new WikiEntry("dim.sky_city", 0xFF8CD6FF),
+                    new WikiEntry("dim.old_city", 0xFFE89860),
+                    new WikiEntry("dim.under_void", 0xFFB8C0CC),
+                    new WikiEntry("dim.freedom", 0xFFE2E6EC)
             },
             // 2: Blocks, Items & Effects
             {

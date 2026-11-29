@@ -65,6 +65,12 @@ public final class ModItems {
     public static final RegistryObject<Item> THE_DOT_COM_SPAWN_EGG = ITEMS.register("the_dot_com_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.THE_DOT_COM, 0x3CE04A, 0xDE121C, new Item.Properties()));
 
+    public static final RegistryObject<Item> HUMANS_SPAWN_EGG = ITEMS.register("humans_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.HUMANS, 0x3C6CC4, 0xC89668, new Item.Properties()));
+
+    public static final RegistryObject<Item> WOOL_SANDWORM_SPAWN_EGG = ITEMS.register("wool_sandworm_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.WOOL_SANDWORM, 0xD8D4CE, 0xB82020, new Item.Properties()));
+
     // Fun World & Maze block items
     public static final RegistryObject<Item> FUN_GRASS_BLOCK = blockItem("fun_grass_block", ModBlocks.FUN_GRASS_BLOCK);
     public static final RegistryObject<Item> FUN_DIRT = blockItem("fun_dirt", ModBlocks.FUN_DIRT);
@@ -116,6 +122,16 @@ public final class ModItems {
     public static final RegistryObject<Item> COMPUTER = ITEMS.register("computer",
             () -> new BlockItem(ModBlocks.COMPUTER.get(), new Item.Properties().stacksTo(16)));
 
+    // v2.5.0 block items
+    public static final RegistryObject<Item> SKY_CLOUD_PORTAL = blockItem("sky_cloud_portal", ModBlocks.SKY_CLOUD_PORTAL);
+    public static final RegistryObject<Item> OLD_CITY_FUN_PORTAL = blockItem("old_city_fun_portal", ModBlocks.OLD_CITY_FUN_PORTAL);
+    public static final RegistryObject<Item> VOID_FLOOR = blockItem("void_floor", ModBlocks.VOID_FLOOR);
+    public static final RegistryObject<Item> VOID_CEILING_WHITE = blockItem("void_ceiling_white", ModBlocks.VOID_CEILING_WHITE);
+    public static final RegistryObject<Item> VOID_CEILING_DARK = blockItem("void_ceiling_dark", ModBlocks.VOID_CEILING_DARK);
+    public static final RegistryObject<Item> VOID_PILLAR = blockItem("void_pillar", ModBlocks.VOID_PILLAR);
+    public static final RegistryObject<Item> VOID_CROSS_BLOCK = blockItem("void_cross_block", ModBlocks.VOID_CROSS_BLOCK);
+    public static final RegistryObject<Item> FREEDOM_PORTAL = blockItem("freedom_portal", ModBlocks.FREEDOM_PORTAL);
+
     public static final RegistryObject<CreativeModeTab> UNDER_WORLD_TAB = CREATIVE_TABS.register("under_world",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.under_world"))
@@ -135,6 +151,17 @@ public final class ModItems {
                         output.accept(LIVING_PYLON_SPAWN_EGG.get());
                         output.accept(WIND_TURBINE_STALKER_SPAWN_EGG.get());
                         output.accept(THE_DOT_COM_SPAWN_EGG.get());
+                        output.accept(HUMANS_SPAWN_EGG.get());
+                        output.accept(WOOL_SANDWORM_SPAWN_EGG.get());
+
+                        output.accept(SKY_CLOUD_PORTAL.get());
+                        output.accept(OLD_CITY_FUN_PORTAL.get());
+                        output.accept(VOID_FLOOR.get());
+                        output.accept(VOID_CEILING_WHITE.get());
+                        output.accept(VOID_CEILING_DARK.get());
+                        output.accept(VOID_PILLAR.get());
+                        output.accept(VOID_CROSS_BLOCK.get());
+                        output.accept(FREEDOM_PORTAL.get());
 
                         output.accept(COMPUTER.get());
                         output.accept(PLAINS_GRASS_BLOCK.get());
@@ -208,6 +235,8 @@ public final class ModItems {
             event.accept(LIVING_PYLON_SPAWN_EGG.get());
             event.accept(WIND_TURBINE_STALKER_SPAWN_EGG.get());
             event.accept(THE_DOT_COM_SPAWN_EGG.get());
+            event.accept(HUMANS_SPAWN_EGG.get());
+            event.accept(WOOL_SANDWORM_SPAWN_EGG.get());
         }
     }
 }

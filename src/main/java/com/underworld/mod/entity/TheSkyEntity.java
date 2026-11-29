@@ -1,6 +1,7 @@
 package com.underworld.mod.entity;
 
 import com.underworld.mod.config.UnderWorldConfigHolder;
+import com.underworld.mod.registry.ModDimensions;
 import com.underworld.mod.registry.ModSounds;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -48,6 +49,10 @@ public class TheSkyEntity extends PathfinderMob implements GeoEntity {
     private int lifetimeTicks = 0;
     private boolean roared = false;
     private boolean stompHitApplied = false;
+    private int freedomPhaseTicks = 0;
+    private boolean freedomApproaching = false;
+    private float freedomWanderAngle = 0.0F;
+    private int freedomWarpCooldown = 0;
 
     public TheSkyEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -157,6 +162,11 @@ public class TheSkyEntity extends PathfinderMob implements GeoEntity {
             serverLevel.playSound(null, this.blockPosition(), ModSounds.THE_SKY_ROAR.get(), SoundSource.AMBIENT, 8.0F, 0.85F);
         }
 
+        if (ModDimensions.isFreedom(serverLevel)) {
+            tickFreedomBehavior(serverLevel);
+            return;
+        }
+
         int state = this.getSkyState();
         if (state == STATE_STANDING) {
             this.lifetimeTicks++;
@@ -210,6 +220,70 @@ public class TheSkyEntity extends PathfinderMob implements GeoEntity {
             this.stateTicks--;
             if (this.stateTicks <= 0) {
                 this.discard();
+            }
+        }
+    }
+
+    private void tickFreedomBehavior(ServerLevel serverLevel) {
+        if (this.freedomWarpCooldown > 0) {
+            this.freedomWarpCooldown--;
+        }
+        Player nearest = serverLevel.getNearestPlayer(this, 180.0D);
+        if (this.freedomPhaseTicks <= 0) {
+            this.freedomPhaseTicks = 80 + this.random.nextInt(100);
+            this.freedomApproaching = nearest != null && this.random.nextFloat() < 0.55F;
+            this.freedomWanderAngle = this.random.nextFloat() * Mth.TWO_PI;
+        } else {
+            this.freedomPhaseTicks--;
+        }
+
+        double speed = this.freedomApproaching ? 0.34D : 0.22D;
+        double vx;
+        double vz;
+        if (this.freedomApproaching && nearest != null) {
+            double dx = nearest.getX() - this.getX();
+            double dz = nearest.getZ() - this.getZ();
+            double dist = Math.max(0.1D, Math.hypot(dx, dz));
+            vx = (dx / dist) * speed;
+            vz = (dz / dist) * speed;
+            float targetYaw = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+            this.setYRot(targetYaw);
+            this.yHeadRot = targetYaw;
+            this.yBodyRot = targetYaw;
+        } else {
+            vx = Math.cos(this.freedomWanderAngle) * speed;
+            vz = Math.sin(this.freedomWanderAngle) * speed;
+            float targetYaw = (float) (Mth.atan2(vz, vx) * (180.0D / Math.PI)) - 90.0F;
+            this.setYRot(targetYaw);
+            this.yHeadRot = targetYaw;
+            this.yBodyRot = targetYaw;
+        }
+
+        this.setPos(this.getX() + vx, 33.0D, this.getZ() + vz);
+
+        if (this.tickCount % 70 == 0) {
+            serverLevel.playSound(null, this.blockPosition(), ModSounds.THE_SKY_STOMP.get(), SoundSource.AMBIENT, 5.0F, 0.78F);
+        }
+
+        if (this.freedomWarpCooldown <= 0) {
+            List<ServerPlayer> touched = serverLevel.getPlayers(p -> {
+                if (p.isSpectator() || !p.isAlive() || p.isOnPortalCooldown()) return false;
+                double dx = p.getX() - this.getX();
+                double dz = p.getZ() - this.getZ();
+                return (dx * dx + dz * dz) <= 7.5D * 7.5D && p.getY() >= this.getY() - 6.0D && p.getY() <= this.getY() + 92.0D;
+            });
+            if (!touched.isEmpty()) {
+                this.freedomWarpCooldown = 60;
+                for (ServerPlayer sp : touched) {
+                    sp.setPortalCooldown(100);
+                    serverLevel.playSound(null, sp.blockPosition(), ModSounds.FREEDOM_WARP.get(), SoundSource.AMBIENT, 1.8F, 0.95F);
+                    boolean toSkyCity = this.random.nextBoolean();
+                    if (toSkyCity) {
+                        ModDimensions.sendToSkyCity(sp);
+                    } else {
+                        ModDimensions.returnToOverworldFromNewDim(sp, "message.under_world.freedom_escape");
+                    }
+                }
             }
         }
     }

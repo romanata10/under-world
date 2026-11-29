@@ -47,7 +47,12 @@ public class UnderWorldTitleScreen extends TitleScreen {
             "http://the-MinECRaT-fREe-downladn.com/",
             "no one else is on this server",
             "it wears Misha's skin now",
-            "check the void shrine before dusk"
+            "check the void shrine before dusk",
+            "don't fall below the sky islands",
+            "your lighter was taken for a reason",
+            "eight seconds to break bedrock",
+            "stand at 0, y, 0 for thirty seconds",
+            "freedom towers go up two hundred blocks"
     };
 
     private static final String[] SCENE_LABELS = {
@@ -57,7 +62,11 @@ public class UnderWorldTitleScreen extends TitleScreen {
             "THE FUN WORLD & MAZE // SMILE",
             "THE TIME // ENDLESS CLOCKS",
             "THE ERROR // THE TRUTH & BALL",
-            "OVERWORLD NIGHT // HANDS & FRIEND"
+            "OVERWORLD NIGHT // HANDS & FRIEND",
+            "SKY CITY // ALPHA SKYSCRAPERS & HUMANS",
+            "OLD CITY // WOOL CARPET & SANDWORM",
+            "UNDER VOID // CHECKERBOARD HALL",
+            "THE FREEDOM // MONOLITH HORIZON"
     };
 
     private static final Random SCENE_RNG = new Random();
@@ -157,7 +166,7 @@ public class UnderWorldTitleScreen extends TitleScreen {
         }
 
         // Clean analog footer strings showing active scene
-        g.drawString(this.font, "Under World v2.4.1 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
+        g.drawString(this.font, "Under World v2.5.0 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
         String copy = "Minecraft 1.20.1 (Do not look away)";
         int cw = this.font.width(copy);
         g.drawString(this.font, copy, this.width - cw - 8, this.height - 14, 0xFF7A8494);
@@ -172,7 +181,11 @@ public class UnderWorldTitleScreen extends TitleScreen {
             case 3 -> renderFunMazeScene(g, ms, timeSec, horizonY);
             case 4 -> renderTimeClocksScene(g, ms, timeSec, horizonY);
             case 5 -> renderErrorTruthScene(g, ms, timeSec, horizonY);
-            default -> renderNightCaveScene(g, ms, timeSec, horizonY);
+            case 6 -> renderNightCaveScene(g, ms, timeSec, horizonY);
+            case 7 -> renderSkyCityScene(g, ms, timeSec, horizonY);
+            case 8 -> renderOldCityScene(g, ms, timeSec, horizonY);
+            case 9 -> renderUnderVoidScene(g, ms, timeSec, horizonY);
+            default -> renderFreedomScene(g, ms, timeSec, horizonY);
         }
     }
 
@@ -413,5 +426,142 @@ public class UnderWorldTitleScreen extends TitleScreen {
         } else if (((int) (timeSec * 2.0F)) % 2 == 0) {
             g.fill(cx - 1, hubY - 6, cx + 1, hubY - 4, 0xFFFF2438);
         }
+    }
+
+    private void renderSkyCityScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        // Alpha bright blue open sky gradient
+        g.fillGradient(0, 0, this.width, this.height, 0xFF5FA6F5, 0xFFAEE0FF);
+        // Floating Alpha islands with stone skyscrapers and glass grids
+        int[] islandX = {this.width / 5, this.width / 2, (this.width * 4) / 5};
+        int[] islandY = {horizonY - 10, horizonY + 18, horizonY - 28};
+        int[] islandW = {76, 112, 82};
+        for (int i = 0; i < 3; i++) {
+            int bob = Math.round(Mth.sin(timeSec * 0.9F + i * 1.6F) * 3.0F);
+            int ix = islandX[i];
+            int iy = islandY[i] + bob;
+            int iw = islandW[i];
+            // Tapered stone island underside
+            g.fill(ix - iw / 2, iy, ix + iw / 2, iy + 5, 0xFF39C932);
+            g.fill(ix - iw / 2, iy + 5, ix + iw / 2, iy + 12, 0xFF6B4C32);
+            g.fill(ix - iw / 3, iy + 12, ix + iw / 3, iy + 22, 0xFF686D75);
+            g.fill(ix - iw / 5, iy + 22, ix + iw / 5, iy + 32, 0xFF535860);
+            // Stone brick skyscrapers + glass rows
+            int bW = (i == 1) ? 32 : 24;
+            int bH = (i == 1) ? 94 : (i == 0 ? 72 : 84);
+            int bx = ix - bW / 2 - (i == 1 ? 18 : 0);
+            g.fill(bx, iy - bH, bx + bW, iy, 0xFF7D828A);
+            for (int wy = iy - bH + 6; wy < iy - 8; wy += 10) {
+                g.fill(bx + 3, wy, bx + bW - 3, wy + 5, 0xFFBCE6FF);
+            }
+            if (i == 1) {
+                int bx2 = ix + 14;
+                g.fill(bx2, iy - 68, bx2 + 24, iy, 0xFF6C7179);
+                for (int wy = iy - 62; wy < iy - 8; wy += 10) {
+                    g.fill(bx2 + 3, wy, bx2 + 21, wy + 5, 0xFFBCE6FF);
+                }
+            }
+        }
+        // Wandering Humans silhouettes with twitching limbs
+        for (int h = 0; h < 2; h++) {
+            int hx = this.width / 2 + (h == 0 ? -36 : 38) + Math.round(Mth.sin(timeSec + h * 2.0F) * 8.0F);
+            int hy = horizonY + 18;
+            int twitch = ((ms / 180L + h) % 6L == 0L) ? 4 : 0;
+            g.fill(hx - 2, hy - 14, hx + 2, hy - 4, 0xFF2882A4); // Steve shirt
+            g.fill(hx - 2, hy - 4, hx + 2, hy, 0xFF2F3268); // jeans
+            g.fill(hx - 2 + twitch / 2, hy - 19, hx + 2 + twitch / 2, hy - 14, 0xFFC5936F); // head
+            g.fill(hx - 4, hy - 14 - twitch, hx - 2, hy - 6 - twitch, 0xFFC5936F);
+        }
+    }
+
+    private void renderOldCityScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        // Pastel toy-carpet wool city sky and vivid wool play-mat terrain
+        g.fillGradient(0, 0, this.width, horizonY, 0xFFB8CDE0, 0xFFE3ECF2);
+        g.fillGradient(0, horizonY, this.width, this.height, 0xFF7AD42D, 0xFF53A821);
+        // Perspective wool road + dashed white wool markings + roundabout
+        for (int y = horizonY; y < this.height; y += 3) {
+            float t = (float) (y - horizonY) / Math.max(1, this.height - horizonY);
+            int rw = Math.round(16 + t * 88);
+            int cx = this.width / 2;
+            g.fill(cx - rw, y, cx + rw, y + 3, 0xFF474C52);
+            if (((y / 8) & 1) == 0) {
+                g.fill(cx - 2, y, cx + 2, y + 3, 0xFFF2F2F2);
+            }
+        }
+        // Wool houses (red firehouse + white/red hospital + blue station)
+        int h1x = Math.max(40, this.width / 5);
+        g.fill(h1x - 22, horizonY - 30, h1x + 22, horizonY + 4, 0xFFC82828);
+        g.fill(h1x - 25, horizonY - 40, h1x + 25, horizonY - 30, 0xFFE67824);
+        g.fill(h1x - 14, horizonY - 20, h1x - 6, horizonY - 12, 0xFF59C2D8);
+
+        int h2x = Math.min(this.width - 42, (this.width * 4) / 5);
+        g.fill(h2x - 24, horizonY - 34, h2x + 24, horizonY + 4, 0xFFF2F4F7);
+        g.fill(h2x - 26, horizonY - 44, h2x + 26, horizonY - 34, 0xFF55A8E0);
+        g.fill(h2x - 2, horizonY - 26, h2x + 2, horizonY - 14, 0xFFD62424);
+        g.fill(h2x - 6, horizonY - 22, h2x + 6, horizonY - 18, 0xFFD62424);
+
+        // Erupting Wool Sandworm from center carpet
+        float surge = Math.max(0.0F, Mth.sin(timeSec * 1.8F));
+        int wy = horizonY + 18 - Math.round(surge * 54.0F);
+        int wx = this.width / 2;
+        if (wy < horizonY + 14) {
+            g.fill(wx - 11, wy, wx + 11, horizonY + 16, 0xFFD7D2C8);
+            g.fill(wx - 8, wy - 6, wx + 8, wy + 2, 0xFF281214);
+            g.fill(wx - 6, wy - 4, wx - 3, wy - 1, 0xFFFFFFFF);
+            g.fill(wx + 3, wy - 4, wx + 6, wy - 1, 0xFFFFFFFF);
+        }
+    }
+
+    private void renderUnderVoidScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        // Dense misty grey corridor with 2x2 checkerboard ceiling and foggy pillars
+        g.fillGradient(0, 0, this.width, this.height, 0xFFA2A7B0, 0xFFC5C9D0);
+        // Perspective checkerboard ceiling
+        int ceilBot = (int) (this.height * 0.34F);
+        for (int y = 0; y < ceilBot; y += 6) {
+            int row = y / 6;
+            for (int x = 0; x < this.width; x += 18) {
+                boolean dark = (((x / 18) + row) & 1) == 0;
+                g.fill(x, y, x + 18, y + 6, dark ? 0x55363940 : 0x55EAEDF2);
+            }
+        }
+        // Foggy concrete floor
+        g.fillGradient(0, horizonY - 10, this.width, this.height, 0xFF8C9098, 0xFF666A72);
+        // Repeating mist pillars
+        for (int i = 0; i < 6; i++) {
+            int px = (i * this.width) / 5 + 16;
+            int pw = (i % 2 == 0) ? 18 : 10;
+            g.fill(px - pw / 2, ceilBot - 12, px + pw / 2, horizonY + 10, i % 2 == 0 ? 0xAA787D86 : 0x66989CA4);
+        }
+        // Luminous white cross at world center
+        int cx = this.width / 2;
+        int cy = horizonY - 22;
+        g.fill(cx - 2, cy - 28, cx + 2, horizonY + 6, 0xEEFFFFFF);
+        g.fill(cx - 14, cy - 16, cx + 14, cy - 12, 0xEEFFFFFF);
+        // Flickering mod entity silhouettes appearing & vanishing in fog
+        if (((ms / 240L) % 3L) != 0L) {
+            int ex = (int) ((ms / 7L) % Math.max(1, this.width - 80)) + 40;
+            g.fill(ex - 6, horizonY - 40, ex + 6, horizonY + 4, 0x5508090C);
+            g.fill(ex - 3, horizonY - 35, ex - 1, horizonY - 33, 0xAAFFFFFF);
+            g.fill(ex + 1, horizonY - 35, ex + 3, horizonY - 33, 0xAAFFFFFF);
+        }
+    }
+
+    private void renderFreedomScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        // Bleached white-grey mist horizon with massive varied monolith pillars
+        g.fillGradient(0, 0, this.width, horizonY, 0xFFD9DFE6, 0xFFE9EDF2);
+        g.fillGradient(0, horizonY, this.width, this.height, 0xFFB8BDC4, 0xFF9EA4AC);
+        // Randomized grey & white monolith towers (varying widths & heights)
+        int[] tx = {24, 68, 128, 185, 248, 316, 386, 442};
+        int[] tw = {18, 42, 12, 54, 24, 38, 14, 46};
+        int[] th = {96, 154, 64, 184, 118, 168, 82, 142};
+        for (int i = 0; i < tx.length; i++) {
+            int scaledX = (tx[i] * this.width) / 480;
+            int col = (i % 3 == 0) ? 0xFFDFE3E8 : (i % 3 == 1 ? 0xFFA5AAB2 : 0xFF838890);
+            g.fill(scaledX, Math.max(12, horizonY - th[i]), scaledX + tw[i], horizonY + 12, col);
+        }
+        // Mobile The Sky silhouette striding slowly across the towers
+        int skyX = this.width / 2 + Math.round(Mth.sin(timeSec * 0.45F) * 65.0F);
+        g.fill(skyX - 18, 18, skyX + 18, horizonY + 14, 0xAA101218);
+        g.fill(skyX - 10, 48, skyX - 4, 52, 0x44FFFFFF);
+        g.fill(skyX + 4, 48, skyX + 10, 52, 0x44FFFFFF);
     }
 }

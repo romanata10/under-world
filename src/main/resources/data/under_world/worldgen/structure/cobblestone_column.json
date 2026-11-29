@@ -1,0 +1,7 @@
+{
+  "type": "under_world:cobblestone_column",
+  "biomes": "#under_world:has_structure/cobblestone_column",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "beard_thin"
+}

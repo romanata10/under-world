@@ -173,6 +173,12 @@ public class PlainsChunkGenerator extends ChunkGenerator {
         }
 
         // Abandoned houses & apartment blocks periodically along the road
+        // Plus one guaranteed abandoned sky-portal house near spawn at (28, pathZ + 11)
+        int nearHouseX = 28;
+        int nearHouseZ = getPathZ(nearHouseX) + 11;
+        if (nearHouseX + 4 >= minX && nearHouseX - 4 < minX + 16 && nearHouseZ + 4 >= minZ && nearHouseZ - 4 < minZ + 16) {
+            placeAbandonedHouseInChunk(chunk, minX, minZ, new BlockPos(nearHouseX, getSurfaceY(nearHouseX, nearHouseZ), nearHouseZ), rng);
+        }
         if (Math.floorMod(cx, 5) == 3 && Math.floorMod(cx, 32) != 26) {
             int bx = minX + 8;
             int side = (Math.floorMod(cx / 5, 2) == 0) ? 14 : -14;
@@ -231,10 +237,18 @@ public class PlainsChunkGenerator extends ChunkGenerator {
         BlockState wall = Blocks.COBBLESTONE.defaultBlockState();
         BlockState pillar = Blocks.OAK_LOG.defaultBlockState();
         BlockState floor = Blocks.SPRUCE_PLANKS.defaultBlockState();
+        BlockState skyPortal = ModBlocks.SKY_CLOUD_PORTAL.get().defaultBlockState();
         for (int dx = -4; dx <= 4; dx++) {
             for (int dz = -4; dz <= 4; dz++) {
-                setInChunk(chunk, minX, minZ, base.getX() + dx, base.getY(), base.getZ() + dz, floor);
-                setInChunk(chunk, minX, minZ, base.getX() + dx, base.getY() - 1, base.getZ() + dz, Blocks.DIRT.defaultBlockState());
+                boolean isPortalHole = (dx >= 0 && dx <= 1 && dz >= 0 && dz <= 1);
+                if (isPortalHole) {
+                    setInChunk(chunk, minX, minZ, base.getX() + dx, base.getY(), base.getZ() + dz, skyPortal);
+                    setInChunk(chunk, minX, minZ, base.getX() + dx, base.getY() - 1, base.getZ() + dz, skyPortal);
+                    setInChunk(chunk, minX, minZ, base.getX() + dx, base.getY() - 2, base.getZ() + dz, Blocks.WHITE_WOOL.defaultBlockState());
+                } else {
+                    setInChunk(chunk, minX, minZ, base.getX() + dx, base.getY(), base.getZ() + dz, floor);
+                    setInChunk(chunk, minX, minZ, base.getX() + dx, base.getY() - 1, base.getZ() + dz, Blocks.DIRT.defaultBlockState());
+                }
                 for (int dy = 1; dy <= 5; dy++) {
                     boolean isEdge = Math.abs(dx) == 4 || Math.abs(dz) == 4;
                     if (dy == 5) {

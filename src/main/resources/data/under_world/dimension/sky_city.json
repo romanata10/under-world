@@ -1,0 +1,10 @@
+{
+  "type": "under_world:sky_city",
+  "generator": {
+    "type": "under_world:sky_city",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:sky_city_islands"
+    }
+  }
+}

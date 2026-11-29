@@ -1,0 +1,14 @@
+{
+  "structures": [
+    {
+      "structure": "under_world:cobblestone_column",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 24,
+    "separation": 10,
+    "salt": 54902187
+  }
+}

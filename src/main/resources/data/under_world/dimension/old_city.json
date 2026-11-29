@@ -1,0 +1,10 @@
+{
+  "type": "under_world:old_city",
+  "generator": {
+    "type": "under_world:old_city",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:old_city_wool"
+    }
+  }
+}
