@@ -123,8 +123,16 @@ public final class UnderWorldConfigHolder {
             c.loverGamesEnabled.set(fzzyConfig.loverGames.loverGamesEnabled.get());
             c.loverGamesSpawnChance.set(fzzyConfig.loverGames.loverGamesSpawnChance.get());
 
+            c.theInfectedEnabled.set(fzzyConfig.theInfected.theInfectedEnabled.get());
+            c.theInfectedSpawnChance.set(fzzyConfig.theInfected.theInfectedSpawnChance.get());
+
+            c.caveGiantSpiderEnabled.set(fzzyConfig.caveGiantSpider.caveGiantSpiderEnabled.get());
+            c.caveGiantSpiderSpawnChance.set(fzzyConfig.caveGiantSpider.caveGiantSpiderSpawnChance.get());
+
             c.funWorldEnabled.set(fzzyConfig.dimensions.funWorldEnabled.get());
             c.funWorldTimeSpeedMultiplier.set(fzzyConfig.dimensions.funWorldTimeSpeedMultiplier.get());
+            c.coralReefEnabled.set(fzzyConfig.dimensions.coralReefEnabled.get());
+            c.coralReefTimeSpeedMultiplier.set(fzzyConfig.dimensions.coralReefTimeSpeedMultiplier.get());
             c.eyesOfFunEnabled.set(fzzyConfig.dimensions.eyesOfFunEnabled.get());
             c.eyesOfFunInstantKill.set(fzzyConfig.dimensions.eyesOfFunInstantKill.get());
             c.mazeEnabled.set(fzzyConfig.dimensions.mazeEnabled.get());
@@ -221,8 +229,16 @@ public final class UnderWorldConfigHolder {
             fzzyConfig.loverGames.loverGamesEnabled.trySet(c.loverGamesEnabled.get());
             fzzyConfig.loverGames.loverGamesSpawnChance.trySet(c.loverGamesSpawnChance.get());
 
+            fzzyConfig.theInfected.theInfectedEnabled.trySet(c.theInfectedEnabled.get());
+            fzzyConfig.theInfected.theInfectedSpawnChance.trySet(c.theInfectedSpawnChance.get());
+
+            fzzyConfig.caveGiantSpider.caveGiantSpiderEnabled.trySet(c.caveGiantSpiderEnabled.get());
+            fzzyConfig.caveGiantSpider.caveGiantSpiderSpawnChance.trySet(c.caveGiantSpiderSpawnChance.get());
+
             fzzyConfig.dimensions.funWorldEnabled.trySet(c.funWorldEnabled.get());
             fzzyConfig.dimensions.funWorldTimeSpeedMultiplier.trySet(c.funWorldTimeSpeedMultiplier.get());
+            fzzyConfig.dimensions.coralReefEnabled.trySet(c.coralReefEnabled.get());
+            fzzyConfig.dimensions.coralReefTimeSpeedMultiplier.trySet(c.coralReefTimeSpeedMultiplier.get());
             fzzyConfig.dimensions.eyesOfFunEnabled.trySet(c.eyesOfFunEnabled.get());
             fzzyConfig.dimensions.eyesOfFunInstantKill.trySet(c.eyesOfFunInstantKill.get());
             fzzyConfig.dimensions.mazeEnabled.trySet(c.mazeEnabled.get());
@@ -335,5 +351,29 @@ public final class UnderWorldConfigHolder {
 
     public static double getLoverGamesSpawnChance() {
         return fzzyConfig == null ? 0.35D : fzzyConfig.loverGames.loverGamesSpawnChance.get();
+    }
+
+    public static boolean isTheInfectedEnabled() {
+        return fzzyConfig == null || fzzyConfig.theInfected.theInfectedEnabled.get();
+    }
+
+    public static double getTheInfectedSpawnChance() {
+        return fzzyConfig == null ? 0.055D : fzzyConfig.theInfected.theInfectedSpawnChance.get();
+    }
+
+    public static boolean isCaveGiantSpiderEnabled() {
+        return fzzyConfig == null || fzzyConfig.caveGiantSpider.caveGiantSpiderEnabled.get();
+    }
+
+    public static double getCaveGiantSpiderSpawnChance() {
+        return fzzyConfig == null ? 0.08D : fzzyConfig.caveGiantSpider.caveGiantSpiderSpawnChance.get();
+    }
+
+    public static boolean isCoralReefEnabled() {
+        return fzzyConfig == null || fzzyConfig.dimensions.coralReefEnabled.get();
+    }
+
+    public static int getCoralReefTimeSpeedMultiplier() {
+        return fzzyConfig == null ? 2 : fzzyConfig.dimensions.coralReefTimeSpeedMultiplier.get();
     }
 }

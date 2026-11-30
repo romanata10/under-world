@@ -4,7 +4,9 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.underworld.mod.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
@@ -12,7 +14,9 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -110,6 +114,13 @@ public class WindOceanChunkGenerator extends ChunkGenerator {
             placeOilRigInChunk(chunk, minX, minZ, new BlockPos(rigSectorX * 16 + 8, SEA_LEVEL, rigSectorZ * 16 + 8));
         }
 
+        // Underwater Coral Hill + Abandoned Air-Filled Ruin with Coral Reef Portal around (72, 72) + every 32 chunks
+        int reefSectorX = Math.floorDiv(cx, 32) * 32 + 4;
+        int reefSectorZ = Math.floorDiv(cz, 32) * 32 + 4;
+        if (Math.abs(cx - reefSectorX) <= 2 && Math.abs(cz - reefSectorZ) <= 2) {
+            placeCoralHillAndRuinInChunk(chunk, minX, minZ, reefSectorX * 16 + 8, reefSectorZ * 16 + 8);
+        }
+
         // Do not obstruct spawn boat landing (chunk 0, 0)
         if (cx == 0 && cz == 0) {
             return;
@@ -119,12 +130,186 @@ public class WindOceanChunkGenerator extends ChunkGenerator {
         for (int tcx = cx - 1; tcx <= cx + 1; tcx++) {
             for (int tcz = cz - 1; tcz <= cz + 1; tcz++) {
                 if (Math.floorMod(tcx, 3) == 1 && Math.floorMod(tcz, 3) == 1
-                        && !(Math.abs(tcx - rigSectorX) <= 1 && Math.abs(tcz - rigSectorZ) <= 1)) {
+                        && !(Math.abs(tcx - rigSectorX) <= 1 && Math.abs(tcz - rigSectorZ) <= 1)
+                        && !(Math.abs(tcx - reefSectorX) <= 2 && Math.abs(tcz - reefSectorZ) <= 2)) {
                     placeOffshoreTurbineInChunk(chunk, minX, minZ,
                             new BlockPos(tcx * 16 + 8, SEA_LEVEL, tcz * 16 + 8), tcx, tcz);
                 }
             }
         }
+    }
+
+    private static void placeCoralHillAndRuinInChunk(ChunkAccess chunk, int minX, int minZ, int centerX, int centerZ) {
+        final int peakY = 50;
+        final int outerRadius = 29;
+        final int plateauRadius = 12;
+
+        BlockState deepslate = Blocks.DEEPSLATE.defaultBlockState();
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState limestone = ModBlocks.CORAL_LIMESTONE.get().defaultBlockState();
+        BlockState glowCoral = ModBlocks.GLOW_CORAL_BLOCK.get().defaultBlockState();
+        BlockState crimsonCoral = ModBlocks.CRIMSON_CORAL_BLOCK.get().defaultBlockState();
+        BlockState abyssCoral = ModBlocks.ABYSS_CORAL_BLOCK.get().defaultBlockState();
+        BlockState tubePlant = ModBlocks.CORAL_TUBE_PLANT.get().defaultBlockState();
+        BlockState anemone = ModBlocks.REEF_ANEMONE.get().defaultBlockState();
+        BlockState kelpPlant = ModBlocks.ABYSSAL_KELP_PLANT.get().defaultBlockState();
+
+        // 1. Massive underwater hill rising from the abyss (-52) up to a coral-covered summit plateau (Y=50)
+        for (int lx = 0; lx < 16; lx++) {
+            int wx = minX + lx;
+            int dx = wx - centerX;
+            if (Math.abs(dx) > outerRadius) continue;
+
+            for (int lz = 0; lz < 16; lz++) {
+                int wz = minZ + lz;
+                int dz = wz - centerZ;
+                if (Math.abs(dz) > outerRadius) continue;
+
+                double dist = Math.hypot(dx, dz);
+                if (dist > outerRadius) continue;
+
+                int topY;
+                if (dist <= plateauRadius) {
+                    topY = peakY;
+                } else {
+                    double t = (dist - plateauRadius) / (outerRadius - plateauRadius);
+                    double smooth = 1.0D - (t * t * (3.0D - 2.0D * t));
+                    double wobble = Math.sin(wx * 0.25D) * Math.cos(wz * 0.25D) * 2.5D;
+                    topY = (int) Math.round(ABYSS_FLOOR + (peakY - ABYSS_FLOOR) * smooth + wobble * (1.0D - t * 0.5D));
+                    topY = Mth.clamp(topY, ABYSS_FLOOR + 1, peakY);
+                }
+
+                long h = hash2(wx * 31 + 3, wz * 17 + 9);
+                for (int y = ABYSS_FLOOR + 1; y <= topY; y++) {
+                    BlockState fill;
+                    if (y < topY - 4) {
+                        fill = y < 0 ? deepslate : stone;
+                    } else if (y < topY) {
+                        fill = limestone;
+                    } else if (topY >= 36) {
+                        int pick = (int) Math.floorMod(h, 7);
+                        fill = switch (pick) {
+                            case 0, 1 -> limestone;
+                            case 2 -> glowCoral;
+                            case 3 -> crimsonCoral;
+                            case 4 -> abyssCoral;
+                            case 5 -> Blocks.BRAIN_CORAL_BLOCK.defaultBlockState();
+                            default -> Blocks.TUBE_CORAL_BLOCK.defaultBlockState();
+                        };
+                    } else {
+                        fill = stone;
+                    }
+                    chunk.setBlockState(new BlockPos(lx, y, lz), fill, false);
+                }
+
+                // Grow colorful coral spires and waterlogged plants around the ruin (dist >= 6)
+                if (dist >= 6.0D && topY >= 36 && topY < SEA_LEVEL - 3) {
+                    int spireRoll = (int) Math.floorMod(h >> 4, 29);
+                    if (spireRoll == 0) {
+                        int sh = 3 + (int) Math.floorMod(h >> 9, 6);
+                        BlockState body = switch ((int) Math.floorMod(h >> 12, 3)) {
+                            case 0 -> crimsonCoral;
+                            case 1 -> abyssCoral;
+                            default -> glowCoral;
+                        };
+                        for (int dy = 1; dy <= sh && topY + dy <= SEA_LEVEL - 3; dy++) {
+                            chunk.setBlockState(new BlockPos(lx, topY + dy, lz),
+                                    dy == sh ? glowCoral : body, false);
+                        }
+                    } else {
+                        int plantRoll = (int) Math.floorMod(h >> 6, 13);
+                        BlockPos plantPos = new BlockPos(lx, topY + 1, lz);
+                        if (plantRoll <= 1) chunk.setBlockState(plantPos, tubePlant, false);
+                        else if (plantRoll == 2) chunk.setBlockState(plantPos, anemone, false);
+                        else if (plantRoll == 3) chunk.setBlockState(plantPos, kelpPlant, false);
+                    }
+                }
+            }
+        }
+
+        // 2. Small abandoned sealed building on top of the hill with DRY AIR inside + Coral Reef Portal!
+        // Footprint: dx in [-4..4], dz in [-4..4], floor Y = 50, air interior Y = 51..54, roof Y = 55
+        BlockState mossyBrick = Blocks.MOSSY_STONE_BRICKS.defaultBlockState();
+        BlockState crackedBrick = Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
+        BlockState prismarine = Blocks.DARK_PRISMARINE.defaultBlockState();
+        BlockState glass = Blocks.GLASS.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                int wx = centerX + dx;
+                int wz = centerZ + dz;
+                long bh = hash2(wx * 7, wz * 13);
+
+                // Solid floor at Y = 50
+                setInChunk(chunk, minX, minZ, wx, peakY, wz,
+                        (Math.abs(dx) == 4 || Math.abs(dz) == 4) ? prismarine : limestone);
+
+                // Clear airtight interior Y = 51..54
+                for (int dy = peakY + 1; dy <= peakY + 4; dy++) {
+                    boolean isWall = Math.abs(dx) == 4 || Math.abs(dz) == 4;
+                    if (!isWall) {
+                        setInChunk(chunk, minX, minZ, wx, dy, wz, air);
+                        continue;
+                    }
+                    // Corners
+                    if (Math.abs(dx) == 4 && Math.abs(dz) == 4) {
+                        setInChunk(chunk, minX, minZ, wx, dy, wz, prismarine);
+                        continue;
+                    }
+                    // Sealed glass viewing windows on North, South, East walls
+                    boolean isWindow = (dy == peakY + 2 || dy == peakY + 3)
+                            && ((Math.abs(dz) == 4 && Math.abs(dx) <= 1)
+                            || (dx == 4 && Math.abs(dz) <= 1));
+                    if (isWindow) {
+                        setInChunk(chunk, minX, minZ, wx, dy, wz, glass);
+                    } else if (dx == -4 && dz == 0 && (dy == peakY + 1 || dy == peakY + 2)) {
+                        // Doorway placeholder — oak door will keep the water out!
+                        setInChunk(chunk, minX, minZ, wx, dy, wz, air);
+                    } else {
+                        setInChunk(chunk, minX, minZ, wx, dy, wz,
+                                Math.floorMod(bh + dy, 3) == 0 ? crackedBrick : mossyBrick);
+                    }
+                }
+
+                // Roof at Y = 55 with slight ruined overhang + glowing coral beacon on top
+                BlockState roofBlock = Math.floorMod(bh, 4) == 0 ? crackedBrick : mossyBrick;
+                setInChunk(chunk, minX, minZ, wx, peakY + 5, wz, roofBlock);
+            }
+        }
+
+        // Oak door on West wall (dx = -4, dz = 0, Y = 51..52) sealing the dry room from the ocean
+        setInChunk(chunk, minX, minZ, centerX - 4, peakY + 1, centerZ,
+                Blocks.OAK_DOOR.defaultBlockState()
+                        .setValue(DoorBlock.FACING, Direction.EAST)
+                        .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+        setInChunk(chunk, minX, minZ, centerX - 4, peakY + 2, centerZ,
+                Blocks.OAK_DOOR.defaultBlockState()
+                        .setValue(DoorBlock.FACING, Direction.EAST)
+                        .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+
+        // Beacon sea lantern outside the entrance & lantern inside so players notice the reef ruin from afar
+        setInChunk(chunk, minX, minZ, centerX - 5, peakY + 3, centerZ, Blocks.SEA_LANTERN.defaultBlockState());
+        setInChunk(chunk, minX, minZ, centerX, peakY + 6, centerZ, glowCoral);
+        setInChunk(chunk, minX, minZ, centerX, peakY + 7, centerZ, Blocks.SEA_LANTERN.defaultBlockState());
+        setInChunk(chunk, minX, minZ, centerX - 2, peakY + 1, centerZ - 2, Blocks.LANTERN.defaultBlockState());
+
+        // Coral Reef Portal frame & active portal inside the air-filled building (East side, dx = +2)
+        for (int dz = -2; dz <= 2; dz++) {
+            for (int dy = peakY + 1; dy <= peakY + 4; dy++) {
+                boolean border = Math.abs(dz) == 2 || dy == peakY + 4;
+                setInChunk(chunk, minX, minZ, centerX + 2, dy, centerZ + dz,
+                        border ? glowCoral : ModBlocks.CORAL_REEF_PORTAL.get().defaultBlockState());
+            }
+        }
+    }
+
+    private static long hash2(int x, int z) {
+        long h = x * 341873128712L + z * 132897987541L;
+        h ^= (h >>> 33);
+        h *= 0xff51afd7ed558ccdL;
+        h ^= (h >>> 33);
+        return h;
     }
 
     private static void placeOffshoreTurbineInChunk(ChunkAccess chunk, int minX, int minZ, BlockPos waterCenter, int tcx, int tcz) {

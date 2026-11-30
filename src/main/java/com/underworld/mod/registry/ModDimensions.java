@@ -7,6 +7,7 @@ import com.underworld.mod.world.UnderWorldSavedData;
 import com.underworld.mod.world.dimension.BetaAiChunkGenerator;
 import com.underworld.mod.world.dimension.BrickWorldChunkGenerator;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
+import com.underworld.mod.world.dimension.CoralReefChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
@@ -93,6 +94,8 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_void"));
     public static final ResourceKey<Level> THE_OTHER_BRICK_WORLD =
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_other_brick_world"));
+    public static final ResourceKey<Level> THE_CORAL_REEF =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_coral_reef"));
 
     public static final ResourceKey<DimensionType> THE_FUN_WORLD_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_fun_world"));
@@ -128,6 +131,8 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_void"));
     public static final ResourceKey<DimensionType> THE_OTHER_BRICK_WORLD_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_other_brick_world"));
+    public static final ResourceKey<DimensionType> THE_CORAL_REEF_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_coral_reef"));
 
     private ModDimensions() {}
 
@@ -197,6 +202,10 @@ public final class ModDimensions {
 
     public static boolean isOtherBrickWorld(@Nullable Level level) {
         return level != null && level.dimension().equals(THE_OTHER_BRICK_WORLD);
+    }
+
+    public static boolean isCoralReef(@Nullable Level level) {
+        return level != null && level.dimension().equals(THE_CORAL_REEF);
     }
 
     public static boolean isAnyUnderWorldDimension(@Nullable Level level) {
@@ -746,6 +755,79 @@ public final class ModDimensions {
         return true;
     }
 
+    public static boolean sendToCoralReef(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(THE_CORAL_REEF);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+
+        int spawnX = 8;
+        int spawnZ = 8;
+        int floorY = CoralReefChunkGenerator.getFloorY(spawnX, spawnZ);
+        int waterSpawnY = Math.min(CoralReefChunkGenerator.SEA_LEVEL - 4, floorY + 5);
+        BlockPos landPos = new BlockPos(spawnX, waterSpawnY, spawnZ);
+        dest.getChunkAt(landPos);
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(80);
+        player.setAirSupply(player.getMaxAirSupply());
+        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                net.minecraft.world.effect.MobEffects.WATER_BREATHING, 300, 0, false, false, true));
+        player.changeDimension(dest, fixedTeleporter(
+                new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -90.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.CORAL_REEF_WARP.get(), SoundSource.AMBIENT, 1.35F, 1.05F);
+        player.displayClientMessage(Component.translatable("message.under_world.coral_reef_entered"), true);
+        return true;
+    }
+
+    /**
+     * Triggered when a player dies to a DemonFish inside The Coral Reef: cancels death,
+     * preserves ALL player inventory/resources/experience, restores health, and returns them to The Wind Ocean.
+     */
+    public static boolean returnFromCoralReefToWindOcean(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved()) return false;
+        ServerLevel windOcean = server.getLevel(THE_WIND_OCEAN);
+        if (windOcean == null || player.level() == windOcean) return false;
+
+        BlockPos boatPos = new BlockPos(8, WindOceanChunkGenerator.SEA_LEVEL, 8);
+        windOcean.getChunkAt(boatPos);
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setHealth(player.getMaxHealth());
+        player.setAirSupply(player.getMaxAirSupply());
+        player.clearFire();
+        player.setPortalCooldown(100);
+
+        Entity moved = player.changeDimension(windOcean, fixedTeleporter(
+                new Vec3(boatPos.getX() + 0.5D, WindOceanChunkGenerator.SEA_LEVEL + 0.85D, boatPos.getZ() + 0.5D),
+                -90.0F, 0.0F));
+        if (moved instanceof ServerPlayer destPlayer) {
+            java.util.UUID pid = destPlayer.getUUID();
+            UnderWorldEventDirector.schedule(2, () -> {
+                ServerPlayer p = server.getPlayerList().getPlayer(pid);
+                if (p != null && p.isAlive() && p.level() == windOcean) {
+                    Boat boat = EntityType.BOAT.create(windOcean);
+                    if (boat != null) {
+                        boat.setVariant(Boat.Type.OAK);
+                        boat.moveTo(p.getX(), WindOceanChunkGenerator.SEA_LEVEL + 0.25D, p.getZ(), p.getYRot(), 0.0F);
+                        windOcean.addFreshEntity(boat);
+                        p.startRiding(boat, true);
+                    }
+                    windOcean.playSound(null, p.blockPosition(), ModSounds.CORAL_REEF_WARP.get(),
+                            SoundSource.AMBIENT, 1.3F, 0.85F);
+                    p.displayClientMessage(Component.translatable("message.under_world.coral_reef_returned"), false);
+                }
+            });
+        }
+        return true;
+    }
+
     public static boolean sendToRandomDimension(ServerPlayer player) {
         ResourceKey<Level> current = player.level().dimension();
         List<Function<ServerPlayer, Boolean>> pool = new ArrayList<>();
@@ -764,6 +846,7 @@ public final class ModDimensions {
         if (!current.equals(THE_PIPES_DREAMS)) pool.add(ModDimensions::sendToPipesDreams);
         if (!current.equals(THE_VOID)) pool.add(ModDimensions::sendToTheVoid);
         if (!current.equals(THE_OTHER_BRICK_WORLD)) pool.add(ModDimensions::sendToOtherBrickWorld);
+        if (!current.equals(THE_CORAL_REEF)) pool.add(ModDimensions::sendToCoralReef);
         if (pool.isEmpty()) {
             return false;
         }
@@ -952,6 +1035,7 @@ public final class ModDimensions {
                 || block == ModBlocks.PIPES_PORTAL.get()
                 || block == ModBlocks.THE_VOID_EXIT_PORTAL.get()
                 || block == ModBlocks.BRICK_WORLD_EXIT_PORTAL.get()
+                || block == ModBlocks.CORAL_REEF_PORTAL.get()
                 || block == Blocks.NETHER_PORTAL
                 || block == Blocks.END_PORTAL;
     }

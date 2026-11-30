@@ -15,6 +15,8 @@ public class ServerLevelMixin {
         ServerLevel self = (ServerLevel) (Object) this;
         if (ModDimensions.isFunWorld(self)) {
             FunWorldTimeManager.registerFunWorldData(self.getLevelData());
+        } else if (ModDimensions.isCoralReef(self)) {
+            com.underworld.mod.world.CoralReefTimeManager.registerCoralReefData(self.getLevelData());
         }
     }
 }

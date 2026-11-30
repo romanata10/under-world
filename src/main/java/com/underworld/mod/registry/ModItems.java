@@ -83,6 +83,15 @@ public final class ModItems {
     public static final RegistryObject<Item> LOVER_GAMES_SPAWN_EGG = ITEMS.register("lover_games_1337_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.LOVER_GAMES, 0xE8C838, 0x161620, new Item.Properties()));
 
+    public static final RegistryObject<Item> THE_INFECTED_SPAWN_EGG = ITEMS.register("the_infected_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.THE_INFECTED, 0xEBECEF, 0x1E8F2E, new Item.Properties()));
+
+    public static final RegistryObject<Item> CAVE_GIANT_SPIDER_SPAWN_EGG = ITEMS.register("cave_giant_spider_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.CAVE_GIANT_SPIDER, 0x0B0B10, 0xDC4878, new Item.Properties()));
+
+    public static final RegistryObject<Item> DISTORTED_SPIDER_EYE = ITEMS.register("distorted_spider_eye",
+            () -> new com.underworld.mod.item.DistortedSpiderEyeItem(new Item.Properties().stacksTo(16)));
+
     // Fun World & Maze block items
     public static final RegistryObject<Item> FUN_GRASS_BLOCK = blockItem("fun_grass_block", ModBlocks.FUN_GRASS_BLOCK);
     public static final RegistryObject<Item> FUN_DIRT = blockItem("fun_dirt", ModBlocks.FUN_DIRT);
@@ -167,6 +176,16 @@ public final class ModItems {
     public static final RegistryObject<Item> BRICK_STUD_WHITE = blockItem("brick_stud_white", ModBlocks.BRICK_STUD_WHITE);
     public static final RegistryObject<Item> BRICK_STUD_BLACK = blockItem("brick_stud_black", ModBlocks.BRICK_STUD_BLACK);
 
+    // v2.8.0 Coral Reef block items
+    public static final RegistryObject<Item> CORAL_LIMESTONE = blockItem("coral_limestone", ModBlocks.CORAL_LIMESTONE);
+    public static final RegistryObject<Item> GLOW_CORAL_BLOCK = blockItem("glow_coral_block", ModBlocks.GLOW_CORAL_BLOCK);
+    public static final RegistryObject<Item> CRIMSON_CORAL_BLOCK = blockItem("crimson_coral_block", ModBlocks.CRIMSON_CORAL_BLOCK);
+    public static final RegistryObject<Item> ABYSS_CORAL_BLOCK = blockItem("abyss_coral_block", ModBlocks.ABYSS_CORAL_BLOCK);
+    public static final RegistryObject<Item> CORAL_TUBE_PLANT = blockItem("coral_tube_plant", ModBlocks.CORAL_TUBE_PLANT);
+    public static final RegistryObject<Item> REEF_ANEMONE = blockItem("reef_anemone", ModBlocks.REEF_ANEMONE);
+    public static final RegistryObject<Item> ABYSSAL_KELP_PLANT = blockItem("abyssal_kelp_plant", ModBlocks.ABYSSAL_KELP_PLANT);
+    public static final RegistryObject<Item> CORAL_REEF_PORTAL = blockItem("coral_reef_portal", ModBlocks.CORAL_REEF_PORTAL);
+
     public static final RegistryObject<CreativeModeTab> UNDER_WORLD_TAB = CREATIVE_TABS.register("under_world",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.under_world"))
@@ -192,6 +211,18 @@ public final class ModItems {
                         output.accept(THE_OLDER_MODELS_SPAWN_EGG.get());
                         output.accept(THE_CUBE_SPAWN_EGG.get());
                         output.accept(LOVER_GAMES_SPAWN_EGG.get());
+                        output.accept(THE_INFECTED_SPAWN_EGG.get());
+                        output.accept(CAVE_GIANT_SPIDER_SPAWN_EGG.get());
+                        output.accept(DISTORTED_SPIDER_EYE.get());
+
+                        output.accept(CORAL_LIMESTONE.get());
+                        output.accept(GLOW_CORAL_BLOCK.get());
+                        output.accept(CRIMSON_CORAL_BLOCK.get());
+                        output.accept(ABYSS_CORAL_BLOCK.get());
+                        output.accept(CORAL_TUBE_PLANT.get());
+                        output.accept(REEF_ANEMONE.get());
+                        output.accept(ABYSSAL_KELP_PLANT.get());
+                        output.accept(CORAL_REEF_PORTAL.get());
 
                         output.accept(THE_VOID_EXIT_PORTAL.get());
                         output.accept(BRICK_WORLD_EXIT_PORTAL.get());
@@ -301,6 +332,8 @@ public final class ModItems {
             event.accept(THE_OLDER_MODELS_SPAWN_EGG.get());
             event.accept(THE_CUBE_SPAWN_EGG.get());
             event.accept(LOVER_GAMES_SPAWN_EGG.get());
+            event.accept(THE_INFECTED_SPAWN_EGG.get());
+            event.accept(CAVE_GIANT_SPIDER_SPAWN_EGG.get());
         }
     }
 }

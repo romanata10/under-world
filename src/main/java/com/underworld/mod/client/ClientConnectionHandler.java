@@ -11,5 +11,6 @@ public final class ClientConnectionHandler {
     public static void onClientLogout(final ClientPlayerNetworkEvent.LoggingOut event) {
         ClientTruthHudState.reset();
         ClientFunWorldTimeHandler.reset();
+        ClientCoralReefTimeHandler.reset();
     }
 }

@@ -27,6 +27,8 @@ public class UnderWorldConfig extends Config {
     public TheBallSection theBall = new TheBallSection();
     public TheCubeSection theCube = new TheCubeSection();
     public LoverGamesSection loverGames = new LoverGamesSection();
+    public TheInfectedSection theInfected = new TheInfectedSection();
+    public CaveGiantSpiderSection caveGiantSpider = new CaveGiantSpiderSection();
     public DimensionsSection dimensions = new DimensionsSection();
 
     public UnderWorldConfig() {
@@ -234,12 +236,34 @@ public class UnderWorldConfig extends Config {
         public ValidatedDouble loverGamesSpawnChance = new ValidatedDouble(0.35D, 1.0D, 0.0D);
     }
 
+    public static class TheInfectedSection extends ConfigSection {
+        @Comment("Enables surface sightings of The Infected (saveli_muzikant) in the Overworld.")
+        public ValidatedBoolean theInfectedEnabled = new ValidatedBoolean(true);
+
+        @Comment("Chance per Overworld surface event check for The Infected to appear.")
+        public ValidatedDouble theInfectedSpawnChance = new ValidatedDouble(0.055D, 1.0D, 0.0D);
+    }
+
+    public static class CaveGiantSpiderSection extends ConfigSection {
+        @Comment("Enables disguised Cave Giant Spider spawns inside dark Overworld caves.")
+        public ValidatedBoolean caveGiantSpiderEnabled = new ValidatedBoolean(true);
+
+        @Comment("Chance per Overworld cave event check for a Cave Giant Spider to spawn.")
+        public ValidatedDouble caveGiantSpiderSpawnChance = new ValidatedDouble(0.08D, 1.0D, 0.0D);
+    }
+
     public static class DimensionsSection extends ConfigSection {
         @Comment("Enables warping players to The Fun World via Void Shrines or friend encounters.")
         public ValidatedBoolean funWorldEnabled = new ValidatedBoolean(true);
 
         @Comment("Day/night cycle speed multiplier inside The Fun World (4 = 4x faster than Overworld).")
         public ValidatedInt funWorldTimeSpeedMultiplier = new ValidatedInt(4, 12, 1);
+
+        @Comment("Enables The Coral Reef dimension reachable from the underwater ruin in The Wind Ocean.")
+        public ValidatedBoolean coralReefEnabled = new ValidatedBoolean(true);
+
+        @Comment("Day/night cycle speed multiplier inside The Coral Reef (2 = 2x faster than Overworld).")
+        public ValidatedInt coralReefTimeSpeedMultiplier = new ValidatedInt(2, 12, 1);
 
         @Comment("Allows Eyes of Fun to manifest during nightfall inside The Fun World.")
         public ValidatedBoolean eyesOfFunEnabled = new ValidatedBoolean(true);

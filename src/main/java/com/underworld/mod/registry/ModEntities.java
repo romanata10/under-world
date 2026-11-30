@@ -2,6 +2,7 @@ package com.underworld.mod.registry;
 
 import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.entity.ClockEntity;
+import com.underworld.mod.entity.CaveGiantSpiderEntity;
 import com.underworld.mod.entity.DemonFishEntity;
 import com.underworld.mod.entity.EyesOfFunEntity;
 import com.underworld.mod.entity.FriendEntity;
@@ -15,6 +16,7 @@ import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
 import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
+import com.underworld.mod.entity.TheInfectedEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
 import com.underworld.mod.entity.TheTruthEntity;
@@ -164,6 +166,20 @@ public final class ModEntities {
                     .updateInterval(1)
                     .build(UnderWorldMod.id("lover_games_1337").toString()));
 
+    public static final RegistryObject<EntityType<TheInfectedEntity>> THE_INFECTED = ENTITIES.register("the_infected",
+            () -> EntityType.Builder.of(TheInfectedEntity::new, MobCategory.CREATURE)
+                    .sized(0.65F, 2.15F)
+                    .clientTrackingRange(20)
+                    .updateInterval(1)
+                    .build(UnderWorldMod.id("the_infected").toString()));
+
+    public static final RegistryObject<EntityType<CaveGiantSpiderEntity>> CAVE_GIANT_SPIDER = ENTITIES.register("cave_giant_spider",
+            () -> EntityType.Builder.of(CaveGiantSpiderEntity::new, MobCategory.MONSTER)
+                    .sized(1.65F, 2.45F)
+                    .clientTrackingRange(20)
+                    .updateInterval(1)
+                    .build(UnderWorldMod.id("cave_giant_spider").toString()));
+
     private ModEntities() {}
 
     public static void registerAttributes(final EntityAttributeCreationEvent event) {
@@ -187,5 +203,7 @@ public final class ModEntities {
         event.put(THE_OLDER_MODELS.get(), OlderModelEntity.createAttributes().build());
         event.put(THE_CUBE.get(), TheCubeEntity.createAttributes().build());
         event.put(LOVER_GAMES.get(), LoverGamesEntity.createAttributes().build());
+        event.put(THE_INFECTED.get(), TheInfectedEntity.createAttributes().build());
+        event.put(CAVE_GIANT_SPIDER.get(), CaveGiantSpiderEntity.createAttributes().build());
     }
 }

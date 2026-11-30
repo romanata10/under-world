@@ -3,6 +3,7 @@ package com.underworld.mod.event;
 import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.config.UnderWorldConfigHolder;
 import com.underworld.mod.entity.ClockEntity;
+import com.underworld.mod.entity.CaveGiantSpiderEntity;
 import com.underworld.mod.entity.DemonFishEntity;
 import com.underworld.mod.entity.EyesOfFunEntity;
 import com.underworld.mod.entity.FriendEntity;
@@ -16,6 +17,7 @@ import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
 import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
+import com.underworld.mod.entity.TheInfectedEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
 import com.underworld.mod.entity.TheTruthEntity;
@@ -28,9 +30,11 @@ import com.underworld.mod.registry.ModBlocks;
 import com.underworld.mod.registry.ModDimensions;
 import com.underworld.mod.registry.ModEntities;
 import com.underworld.mod.registry.ModSounds;
+import com.underworld.mod.world.CoralReefTimeManager;
 import com.underworld.mod.world.FunWorldTimeManager;
 import com.underworld.mod.world.UnderWorldSavedData;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
+import com.underworld.mod.world.dimension.CoralReefChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
@@ -162,11 +166,13 @@ public final class UnderWorldEventDirector {
     @SubscribeEvent
     public static void onServerStarting(final ServerStartingEvent event) {
         FunWorldTimeManager.bindServer(event.getServer());
+        CoralReefTimeManager.bindServer(event.getServer());
     }
 
     @SubscribeEvent
     public static void onServerStopped(final ServerStoppedEvent event) {
         FunWorldTimeManager.unbindServer();
+        CoralReefTimeManager.unbindServer();
         synchronized (SCHEDULED_ACTIONS) {
             SCHEDULED_ACTIONS.clear();
         }
@@ -276,6 +282,11 @@ public final class UnderWorldEventDirector {
                     && !ModDimensions.isBetaAi(player.level())
                     && !player.isCreative() && !player.isSpectator()
                     && (player.getHealth() - event.getAmount() <= 0.0F)) {
+                if (isCoralReefDemonFishKill(player, event.getSource())) {
+                    event.setCanceled(true);
+                    ModDimensions.returnFromCoralReefToWindOcean(player);
+                    return;
+                }
                 if (shouldWarpToBetaAiOnDeath(player, event.getSource())) {
                     event.setCanceled(true);
                     discardAttackersOnBetaAiWarp(player.serverLevel(), player, event.getSource());
@@ -286,6 +297,17 @@ public final class UnderWorldEventDirector {
         }
     }
 
+    private static boolean isCoralReefDemonFishKill(ServerPlayer player, DamageSource source) {
+        if (!ModDimensions.isCoralReef(player.level()) || player.isCreative() || player.isSpectator()) {
+            return false;
+        }
+        Entity src = source.getEntity();
+        Entity dir = source.getDirectEntity();
+        return src instanceof DemonFishEntity
+                || dir instanceof DemonFishEntity
+                || player.getLastHurtByMob() instanceof DemonFishEntity;
+    }
+
     private static boolean shouldWarpToBetaAiOnDeath(ServerPlayer player, DamageSource source) {
         if (!ModDimensions.isAnyUnderWorldDimension(player.level())) {
             return false;
@@ -293,6 +315,9 @@ public final class UnderWorldEventDirector {
         Entity src = source.getEntity();
         Entity dir = source.getDirectEntity();
 
+        if (isCoralReefDemonFishKill(player, source)) {
+            return false;
+        }
         boolean handsKick = src instanceof HandsEntity
                 && (UnderWorldConfigHolder.get() == null || UnderWorldConfigHolder.get().hands.handsKickOnKill.get());
         boolean truthKick = src instanceof TheTruthEntity
@@ -318,7 +343,7 @@ public final class UnderWorldEventDirector {
 
         AABB radiusBox = AABB.ofSize(victim.position(), 64.0D, 48.0D, 64.0D);
         for (Entity nearby : originLevel.getEntities(victim, radiusBox, UnderWorldEventDirector::isUnderWorldEntity)) {
-            if (nearby instanceof FriendEntity || nearby instanceof OlderModelEntity || nearby instanceof HumansEntity) {
+            if (nearby instanceof FriendEntity || nearby instanceof TheInfectedEntity || nearby instanceof OlderModelEntity || nearby instanceof HumansEntity) {
                 continue;
             }
             if (nearby instanceof SmileEntity
@@ -397,6 +422,8 @@ public final class UnderWorldEventDirector {
         }
         if (ModDimensions.isFunWorld(player.level())) {
             FunWorldTimeManager.syncToPlayer(player);
+        } else if (ModDimensions.isCoralReef(player.level())) {
+            CoralReefTimeManager.syncToPlayer(player);
         }
         if (ModDimensions.isOldCity(player.level())) {
             OldCityFireGuard.confiscateIgnitingItems(player);
@@ -422,6 +449,8 @@ public final class UnderWorldEventDirector {
         }
         if (event.getTo().equals(ModDimensions.THE_FUN_WORLD)) {
             FunWorldTimeManager.syncToPlayer(player);
+        } else if (event.getTo().equals(ModDimensions.THE_CORAL_REEF)) {
+            CoralReefTimeManager.syncToPlayer(player);
         }
         if (event.getTo().equals(ModDimensions.OLD_CITY)) {
             OldCityFireGuard.confiscateIgnitingItems(player);
@@ -474,6 +503,8 @@ public final class UnderWorldEventDirector {
         }
         if (ModDimensions.isFunWorld(player.level())) {
             FunWorldTimeManager.syncToPlayer(player);
+        } else if (ModDimensions.isCoralReef(player.level())) {
+            CoralReefTimeManager.syncToPlayer(player);
         }
         if (ModDimensions.isOldCity(player.level())) {
             OldCityFireGuard.confiscateIgnitingItems(player);
@@ -499,6 +530,11 @@ public final class UnderWorldEventDirector {
                     && (event.getSource().is(DamageTypes.DROWN) || player.isInWater())) {
                 event.setCanceled(true);
                 ModDimensions.sendToHall(player, true);
+                return;
+            }
+            if (isCoralReefDemonFishKill(player, event.getSource())) {
+                event.setCanceled(true);
+                ModDimensions.returnFromCoralReefToWindOcean(player);
                 return;
             }
             if (!ModDimensions.isBetaAi(player.level()) && !player.isCreative() && !player.isSpectator()
@@ -585,8 +621,9 @@ public final class UnderWorldEventDirector {
             return;
         }
 
-        // Advance accelerated Fun World day/night clock independently of the Overworld
+        // Advance accelerated Fun World & Coral Reef day/night clocks independently of the Overworld
         FunWorldTimeManager.tickServer(server);
+        CoralReefTimeManager.tickServer(server);
 
         ServerLevel overworld = server.getLevel(Level.OVERWORLD);
         if (overworld == null) {
@@ -633,6 +670,7 @@ public final class UnderWorldEventDirector {
             tickMaze(server);
             tickPlainsDimension(server);
             tickWindOceanDimension(server);
+            tickCoralReefDimension(server);
         }
 
         if (!UnderWorldConfigHolder.isModEnabled() || data.areEventsPaused()) {
@@ -761,21 +799,36 @@ public final class UnderWorldEventDirector {
             }
         }
 
-        // Cave encounter: Hands
+        // Cave encounters: Hands or Cave Giant Spider
         if (!seeSky && target.getY() < 48.0D
-                && overworld.getMaxLocalRawBrightness(playerPos) <= 6
-                && UnderWorldConfigHolder.get().hands.handsEnabled.get()) {
-            double chance = UnderWorldConfigHolder.get().hands.handsCaveSpawnChance.get() * 0.20D;
-            if (random.nextDouble() < chance) {
-                if (triggerHandsEncounter(overworld, target) != null) {
-                    data.setEventCooldownTicks(3600 + random.nextInt(3600));
+                && overworld.getMaxLocalRawBrightness(playerPos) <= 6) {
+            if (UnderWorldConfigHolder.isCaveGiantSpiderEnabled()
+                    && random.nextDouble() < UnderWorldConfigHolder.getCaveGiantSpiderSpawnChance()) {
+                if (triggerCaveGiantSpiderEncounter(overworld, target) != null) {
+                    data.setEventCooldownTicks(3000 + random.nextInt(2600));
                     return;
+                }
+            }
+            if (UnderWorldConfigHolder.get().hands.handsEnabled.get()) {
+                double chance = UnderWorldConfigHolder.get().hands.handsCaveSpawnChance.get() * 0.20D;
+                if (random.nextDouble() < chance) {
+                    if (triggerHandsEncounter(overworld, target) != null) {
+                        data.setEventCooldownTicks(3600 + random.nextInt(3600));
+                        return;
+                    }
                 }
             }
         }
 
-        // Surface encounters: Hands Mimic, The Sky, Tree?, Clock, The Mimic, The Ball, The Cube
+        // Surface encounters: The Infected (saveli_muzikant), Hands Mimic, The Sky, Tree?, Clock, The Mimic, The Ball, The Cube
         if (seeSky) {
+            if (UnderWorldConfigHolder.isTheInfectedEnabled()
+                    && random.nextDouble() < UnderWorldConfigHolder.getTheInfectedSpawnChance()) {
+                if (triggerTheInfectedEncounter(overworld, target) != null) {
+                    data.setEventCooldownTicks(3600 + random.nextInt(3600));
+                    return;
+                }
+            }
             if (UnderWorldConfigHolder.get().hands.handsEnabled.get()
                     && UnderWorldConfigHolder.getHandsMimicChance() > 0.0D) {
                 double mimicHandsChance = UnderWorldConfigHolder.getHandsMimicChance() * 0.08D;
@@ -1043,6 +1096,62 @@ public final class UnderWorldEventDirector {
                 triggerWindTurbineEncounter(ocean, player, false);
             }
         }
+    }
+
+    private static void tickCoralReefDimension(MinecraftServer server) {
+        ServerLevel reef = server.getLevel(ModDimensions.THE_CORAL_REEF);
+        if (reef == null || reef.players().isEmpty()) {
+            return;
+        }
+        long dayTime = reef.getDayTime() % 24000L;
+        boolean isNight = dayTime >= 13000L && dayTime < 23500L;
+        if (!isNight) {
+            // Despawn nighttime DemonFish calmly when dawn breaks
+            for (DemonFishEntity fish : reef.getEntities(ModEntities.DEMON_FISH.get(), Entity::isAlive)) {
+                reef.sendParticles(ParticleTypes.BUBBLE, fish.getX(), fish.getY() + 0.5D, fish.getZ(), 10, 0.4D, 0.3D, 0.4D, 0.04D);
+                fish.discard();
+            }
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(reef.players())) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
+                continue;
+            }
+            AABB nearby = AABB.ofSize(player.position(), 64.0D, 48.0D, 64.0D);
+            int existing = reef.getEntitiesOfClass(DemonFishEntity.class, nearby).size();
+            if (existing < 3 && reef.getRandom().nextFloat() < 0.72F) {
+                triggerCoralReefDemonFishSpawn(reef, player);
+            }
+        }
+    }
+
+    @Nullable
+    private static DemonFishEntity triggerCoralReefDemonFishSpawn(ServerLevel reef, ServerPlayer player) {
+        RandomSource rng = reef.getRandom();
+        for (int attempt = 0; attempt < 24; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0D;
+            double dist = 12.0D + rng.nextDouble() * 14.0D;
+            int tx = Mth.floor(player.getX() + Math.cos(ang) * dist);
+            int tz = Mth.floor(player.getZ() + Math.sin(ang) * dist);
+            int floorY = CoralReefChunkGenerator.getFloorY(tx, tz);
+            int minWaterY = Math.min(CoralReefChunkGenerator.SEA_LEVEL - 2, floorY + 2);
+            int maxWaterY = CoralReefChunkGenerator.SEA_LEVEL - 1;
+            if (minWaterY > maxWaterY) continue;
+            int ty = Mth.clamp(player.getBlockY(), minWaterY, maxWaterY);
+            BlockPos pos = new BlockPos(tx, ty, tz);
+            if (reef.getFluidState(pos).is(FluidTags.WATER)) {
+                DemonFishEntity fish = ModEntities.DEMON_FISH.get().create(reef);
+                if (fish != null) {
+                    fish.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, rng.nextFloat() * 360.0F, 0.0F);
+                    fish.finalizeSpawn(reef, reef.getCurrentDifficultyAt(pos), MobSpawnType.NATURAL, null, null);
+                    fish.setTarget(player);
+                    reef.addFreshEntity(fish);
+                    reef.playSound(null, pos, ModSounds.DEMON_FISH_AMBUSH.get(), SoundSource.HOSTILE, 1.35F, 0.85F);
+                    return fish;
+                }
+            }
+        }
+        return null;
     }
 
     private static void tickOverworldUnderBedrockVoid(ServerLevel overworld) {
@@ -1763,6 +1872,67 @@ public final class UnderWorldEventDirector {
     }
 
     @Nullable
+    public static TheInfectedEntity triggerTheInfectedEncounter(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = findAheadSurfacePos(level, player, 12, 22);
+        if (pos == null) {
+            pos = findSpawnPosAroundPlayer(level, player, 12, 24, false);
+        }
+        if (pos == null) {
+            return null;
+        }
+        TheInfectedEntity infected = ModEntities.THE_INFECTED.get().create(level);
+        if (infected == null) {
+            return null;
+        }
+        double dx = player.getX() - (pos.getX() + 0.5D);
+        double dz = player.getZ() - (pos.getZ() + 0.5D);
+        float yaw = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+        infected.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);
+        infected.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        level.addFreshEntity(infected);
+        return infected;
+    }
+
+    @Nullable
+    public static CaveGiantSpiderEntity triggerCaveGiantSpiderEncounter(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = findSpawnPosAroundPlayer(level, player, 9, 20, true);
+        if (pos == null) {
+            return null;
+        }
+        CaveGiantSpiderEntity spider = ModEntities.CAVE_GIANT_SPIDER.get().create(level);
+        if (spider == null) {
+            return null;
+        }
+        spider.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D,
+                level.getRandom().nextFloat() * 360.0F, 0.0F);
+        spider.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        level.addFreshEntity(spider);
+        return spider;
+    }
+
+    @Nullable
+    private static BlockPos findAheadSurfacePos(ServerLevel level, ServerPlayer player, int minDist, int maxDist) {
+        double baseYaw = Math.toRadians(player.getYRot());
+        double[] angleOffsets = {0.0D, 0.35D, -0.35D, 0.75D, -0.75D};
+        for (int dist = minDist; dist <= maxDist; dist += 3) {
+            for (double off : angleOffsets) {
+                double ang = baseYaw + off;
+                int tx = Mth.floor(player.getX() - Math.sin(ang) * dist);
+                int tz = Mth.floor(player.getZ() + Math.cos(ang) * dist);
+                int hy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, tx, tz);
+                if (hy > level.getMinBuildHeight() + 2 && hy < level.getMaxBuildHeight() - 3) {
+                    BlockPos cand = new BlockPos(tx, hy, tz);
+                    if (level.getBlockState(cand).isAir() && level.getBlockState(cand.above()).isAir()
+                            && level.getFluidState(cand.below()).isEmpty()) {
+                        return cand;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
     public static TreeMimicEntity triggerTreeEncounter(ServerLevel level, ServerPlayer player) {
         BlockPos pos = findSpawnPosAroundPlayer(level, player,
                 UnderWorldConfigHolder.getSpawnMinDistance(),
@@ -2239,7 +2409,7 @@ public final class UnderWorldEventDirector {
         if (entity instanceof Mob mob && victim.equals(mob.getTarget())) {
             return true;
         }
-        if (entity instanceof FriendEntity) {
+        if (entity instanceof FriendEntity || entity instanceof TheInfectedEntity) {
             return false;
         }
         if (!killedByUnderWorld) {
@@ -2254,7 +2424,7 @@ public final class UnderWorldEventDirector {
     private static void discardNearbyHostileUnderWorld(ServerLevel level, ServerPlayer player, double radius) {
         AABB box = AABB.ofSize(player.position(), radius * 2.0D, 32.0D, radius * 2.0D);
         for (Entity nearby : level.getEntities(player, box, UnderWorldEventDirector::isUnderWorldEntity)) {
-            if (nearby instanceof FriendEntity) {
+            if (nearby instanceof FriendEntity || nearby instanceof TheInfectedEntity) {
                 continue;
             }
             if (nearby instanceof TreeMimicEntity tree && !tree.isAwakened()) {
@@ -2384,7 +2554,9 @@ public final class UnderWorldEventDirector {
                 || !level.getEntitiesOfClass(TheDotComEntity.class, box).isEmpty()
                 || !level.getEntitiesOfClass(WoolSandwormEntity.class, box).isEmpty()
                 || !level.getEntitiesOfClass(TheCubeEntity.class, box).isEmpty()
-                || !level.getEntitiesOfClass(LoverGamesEntity.class, box).isEmpty();
+                || !level.getEntitiesOfClass(LoverGamesEntity.class, box).isEmpty()
+                || !level.getEntitiesOfClass(TheInfectedEntity.class, box).isEmpty()
+                || !level.getEntitiesOfClass(CaveGiantSpiderEntity.class, box).isEmpty();
     }
 
     @Nullable

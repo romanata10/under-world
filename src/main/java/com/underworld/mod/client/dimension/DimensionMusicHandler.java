@@ -98,6 +98,9 @@ public final class DimensionMusicHandler {
         if (ModDimensions.isOtherBrickWorld(level)) {
             return createMusic(ModSounds.MUSIC_BRICK_WORLD.get(), 40, 200);
         }
+        if (ModDimensions.isCoralReef(level)) {
+            return createMusic(ModSounds.MUSIC_CORAL_REEF.get(), 40, 220);
+        }
         if (level.dimension().equals(Level.OVERWORLD) && UnderWorldConfigHolder.isOverworldCustomMusicEnabled()) {
             return createMusic(ModSounds.MUSIC_OVERWORLD.get(), 120, 600);
         }

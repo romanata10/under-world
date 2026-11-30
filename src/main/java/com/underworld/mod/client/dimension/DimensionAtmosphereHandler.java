@@ -96,6 +96,11 @@ public final class DimensionAtmosphereHandler {
             event.setRed(0.76F);
             event.setGreen(0.88F);
             event.setBlue(0.99F);
+        } else if (ModDimensions.isCoralReef(level)) {
+            float night = CoralReefDimensionEffects.getNightFactor(level, (float) event.getPartialTick());
+            event.setRed(Mth.lerp(night, 0.34F, 0.015F));
+            event.setGreen(Mth.lerp(night, 0.78F, 0.045F));
+            event.setBlue(Mth.lerp(night, 0.90F, 0.11F));
         }
     }
 
@@ -176,6 +181,11 @@ public final class DimensionAtmosphereHandler {
         } else if (ModDimensions.isOtherBrickWorld(level)) {
             event.setNearPlaneDistance(52.0F);
             event.setFarPlaneDistance(196.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isCoralReef(level)) {
+            float night = CoralReefDimensionEffects.getNightFactor(level, (float) event.getPartialTick());
+            event.setNearPlaneDistance(Mth.lerp(night, 24.0F, 4.0F));
+            event.setFarPlaneDistance(Mth.lerp(night, 120.0F, 42.0F));
             event.setCanceled(true);
         }
     }

@@ -58,6 +58,14 @@ public final class NetworkHandler {
                 BedrockMiningPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_SERVER)
         );
+        CHANNEL.registerMessage(
+                packetId++,
+                CoralReefTimeSyncPacket.class,
+                CoralReefTimeSyncPacket::encode,
+                CoralReefTimeSyncPacket::decode,
+                CoralReefTimeSyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT)
+        );
     }
 
     public static void sendBedrockMining(BlockPos pos, int action) {
@@ -82,6 +90,13 @@ public final class NetworkHandler {
         CHANNEL.send(
                 PacketDistributor.PLAYER.with(() -> player),
                 new FunWorldTimeSyncPacket(dayTime, speedMultiplier)
+        );
+    }
+
+    public static void syncCoralReefTimeToPlayer(ServerPlayer player, long dayTime, int speedMultiplier) {
+        CHANNEL.send(
+                PacketDistributor.PLAYER.with(() -> player),
+                new CoralReefTimeSyncPacket(dayTime, speedMultiplier)
         );
     }
 

@@ -5,6 +5,7 @@ import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
 import com.underworld.mod.world.dimension.BetaAiChunkGenerator;
 import com.underworld.mod.world.dimension.BrickWorldChunkGenerator;
+import com.underworld.mod.world.dimension.CoralReefChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
@@ -78,6 +79,9 @@ public final class ModChunkGenerators {
 
     public static final RegistryObject<Codec<BrickWorldChunkGenerator>> THE_OTHER_BRICK_WORLD =
             CHUNK_GENERATORS.register("the_other_brick_world", () -> BrickWorldChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<CoralReefChunkGenerator>> THE_CORAL_REEF =
+            CHUNK_GENERATORS.register("the_coral_reef", () -> CoralReefChunkGenerator.CODEC);
 
     private ModChunkGenerators() {}
 }
