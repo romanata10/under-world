@@ -25,7 +25,7 @@ public class DistortedSpiderEyeItem extends Item {
     @Override
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (!level.isClientSide) {
-            level.playSound(null, entity.blockPosition(), SoundEvents.AMETHYST_CLUSTER_CHIME,
+            level.playSound(null, entity.blockPosition(), SoundEvents.AMETHYST_BLOCK_CHIME,
                     SoundSource.PLAYERS, 0.85F, 1.35F);
         }
         return super.finishUsingItem(stack, level, entity);

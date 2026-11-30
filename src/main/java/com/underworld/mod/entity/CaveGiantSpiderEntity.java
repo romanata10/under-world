@@ -352,7 +352,7 @@ public class CaveGiantSpiderEntity extends Monster implements GeoEntity {
             if (level.isEmptyBlock(pos) && !level.getBlockState(pos.below()).isAir()
                     && !level.getBlockState(pos.below()).is(Blocks.COBWEB)) {
                 level.setBlock(pos, Blocks.COBWEB.defaultBlockState(), 3);
-                level.playSound(null, pos, SoundEvents.COBWEB_PLACE, SoundSource.HOSTILE, 0.45F, 0.85F);
+                level.playSound(null, pos, SoundEvents.WOOL_PLACE, SoundSource.HOSTILE, 0.45F, 0.85F);
                 return;
             }
         }
