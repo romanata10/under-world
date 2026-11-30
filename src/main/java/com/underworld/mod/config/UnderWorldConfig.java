@@ -29,6 +29,8 @@ public class UnderWorldConfig extends Config {
     public LoverGamesSection loverGames = new LoverGamesSection();
     public TheInfectedSection theInfected = new TheInfectedSection();
     public CaveGiantSpiderSection caveGiantSpider = new CaveGiantSpiderSection();
+    public VoidPlayerSection voidPlayer = new VoidPlayerSection();
+    public TheJoySection theJoy = new TheJoySection();
     public DimensionsSection dimensions = new DimensionsSection();
 
     public UnderWorldConfig() {
@@ -250,6 +252,28 @@ public class UnderWorldConfig extends Config {
 
         @Comment("Chance per Overworld cave event check for a Cave Giant Spider to spawn.")
         public ValidatedDouble caveGiantSpiderSpawnChance = new ValidatedDouble(0.08D, 1.0D, 0.0D);
+    }
+
+    public static class VoidPlayerSection extends ConfigSection {
+        @Comment("Enables Void Player encounters inside Voidcraft.")
+        public ValidatedBoolean voidPlayerEnabled = new ValidatedBoolean(true);
+
+        @Comment("Chance per Voidcraft check for Void Player to appear disguised as Steve.")
+        public ValidatedDouble voidPlayerSpawnChance = new ValidatedDouble(0.32D, 1.0D, 0.0D);
+
+        @Comment("Disconnects caught victims from the world and teleports them to the Nether upon rejoining.")
+        public ValidatedBoolean voidPlayerKickOnKill = new ValidatedBoolean(true);
+    }
+
+    public static class TheJoySection extends ConfigSection {
+        @Comment("Enables The Joy encounters inside The Playground.")
+        public ValidatedBoolean theJoyEnabled = new ValidatedBoolean(true);
+
+        @Comment("Chance per Playground check for The Joy to spawn.")
+        public ValidatedDouble theJoySpawnChance = new ValidatedDouble(0.28D, 1.0D, 0.0D);
+
+        @Comment("Duration in ticks of the lethal Joy status effect (320 = 16 seconds).")
+        public ValidatedInt joyDurationTicks = new ValidatedInt(320, 1200, 100);
     }
 
     public static class DimensionsSection extends ConfigSection {

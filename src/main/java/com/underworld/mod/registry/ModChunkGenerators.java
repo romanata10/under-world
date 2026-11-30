@@ -10,14 +10,17 @@ import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
 import com.underworld.mod.world.dimension.HallChunkGenerator;
+import com.underworld.mod.world.dimension.InfiniteCavesChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
 import com.underworld.mod.world.dimension.PipesDreamsChunkGenerator;
 import com.underworld.mod.world.dimension.PlainsChunkGenerator;
+import com.underworld.mod.world.dimension.PlaygroundChunkGenerator;
 import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
 import com.underworld.mod.world.dimension.TheVoidChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
 import com.underworld.mod.world.dimension.UnderVoidChunkGenerator;
+import com.underworld.mod.world.dimension.VoidcraftChunkGenerator;
 import com.underworld.mod.world.dimension.WindOceanChunkGenerator;
 import com.underworld.mod.world.dimension.XpDesktopChunkGenerator;
 import net.minecraft.core.registries.Registries;
@@ -82,6 +85,15 @@ public final class ModChunkGenerators {
 
     public static final RegistryObject<Codec<CoralReefChunkGenerator>> THE_CORAL_REEF =
             CHUNK_GENERATORS.register("the_coral_reef", () -> CoralReefChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<InfiniteCavesChunkGenerator>> INFINITE_CAVES =
+            CHUNK_GENERATORS.register("infinite_caves", () -> InfiniteCavesChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<VoidcraftChunkGenerator>> VOIDCRAFT =
+            CHUNK_GENERATORS.register("voidcraft", () -> VoidcraftChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<PlaygroundChunkGenerator>> THE_PLAYGROUND =
+            CHUNK_GENERATORS.register("the_playground", () -> PlaygroundChunkGenerator.CODEC);
 
     private ModChunkGenerators() {}
 }

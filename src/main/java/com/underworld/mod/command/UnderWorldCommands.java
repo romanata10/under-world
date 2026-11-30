@@ -18,10 +18,12 @@ import com.underworld.mod.entity.TheBallEntity;
 import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
 import com.underworld.mod.entity.TheInfectedEntity;
+import com.underworld.mod.entity.TheJoyEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
 import com.underworld.mod.entity.TheTruthEntity;
 import com.underworld.mod.entity.TreeMimicEntity;
+import com.underworld.mod.entity.VoidPlayerEntity;
 import com.underworld.mod.entity.WindTurbineStalkerEntity;
 import com.underworld.mod.entity.WoolSandwormEntity;
 import com.underworld.mod.event.UnderWorldEventDirector;
@@ -81,7 +83,9 @@ public final class UnderWorldCommands {
                 .then(buildSpawnNode("the_cube", ModEntities.THE_CUBE, true))
                 .then(buildSpawnNode("lover_games_1337", ModEntities.LOVER_GAMES, false))
                 .then(buildSpawnNode("the_infected", ModEntities.THE_INFECTED, false))
-                .then(buildSpawnNode("cave_giant_spider", ModEntities.CAVE_GIANT_SPIDER, true));
+                .then(buildSpawnNode("cave_giant_spider", ModEntities.CAVE_GIANT_SPIDER, true))
+                .then(buildSpawnNode("void_player", ModEntities.VOID_PLAYER, true))
+                .then(buildSpawnNode("the_joy", ModEntities.THE_JOY, false));
 
         // /underworld trigger <event> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> triggerCmd = Commands.literal("trigger")
@@ -174,7 +178,15 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("cave_giant_spider")
                         .executes(ctx -> executeTriggerCaveGiantSpider(ctx.getSource(), ctx.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeTriggerCaveGiantSpider(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
+                                .executes(ctx -> executeTriggerCaveGiantSpider(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("void_player")
+                        .executes(ctx -> executeTriggerVoidPlayer(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerVoidPlayer(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("the_joy")
+                        .executes(ctx -> executeTriggerTheJoy(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerTheJoy(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
 
         // /underworld tp <overworld|fun_world|maze|the_error|the_time|the_plains|the_wind_ocean|the_xp|the_browser> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> tpCmd = Commands.literal("tp")
@@ -253,12 +265,25 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("the_coral_reef")
                         .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_coral_reef"))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_coral_reef"))));
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_coral_reef"))))
+                .then(Commands.literal("infinite_caves")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "infinite_caves"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "infinite_caves"))))
+                .then(Commands.literal("voidcraft")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "voidcraft"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "voidcraft"))))
+                .then(Commands.literal("the_playground")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_playground"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_playground"))));
 
-        // /underworld structure <name> [<player>] (all classic + lore + v2.4.0 structures)
+        // /underworld structure <name> [<player>] (all classic + lore + v2.4.0 + v2.9.0 structures)
         LiteralArgumentBuilder<CommandSourceStack> structureCmd = Commands.literal("structure")
                 .then(buildStructureNode("void_shrine"))
                 .then(buildStructureNode("broken_shaft"))
+                .then(buildStructureNode("cave_entrance_shaft"))
                 .then(buildStructureNode("fountain"))
                 .then(buildStructureNode("glitch_cluster"))
                 .then(buildStructureNode("elongated_tree"))
@@ -603,6 +628,26 @@ public final class UnderWorldCommands {
         return 1;
     }
 
+    private static int executeTriggerVoidPlayer(CommandSourceStack source, ServerPlayer target) {
+        VoidPlayerEntity entity = UnderWorldEventDirector.triggerVoidPlayerEncounter(target.serverLevel(), target);
+        if (entity == null) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.void_player", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerTheJoy(CommandSourceStack source, ServerPlayer target) {
+        TheJoyEntity entity = UnderWorldEventDirector.triggerTheJoyEncounter(target.serverLevel(), target);
+        if (entity == null) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.the_joy", target.getName()), true);
+        return 1;
+    }
+
     private static int executeRandomLoreStructure(CommandSourceStack source, ServerPlayer target) {
         String id = LoreStructureSpawner.LORE_STRUCTURE_IDS[
                 target.serverLevel().getRandom().nextInt(LoreStructureSpawner.LORE_STRUCTURE_IDS.length)
@@ -630,6 +675,9 @@ public final class UnderWorldCommands {
             case "the_void" -> ModDimensions.sendToTheVoid(target);
             case "the_other_brick_world" -> ModDimensions.sendToOtherBrickWorld(target);
             case "the_coral_reef" -> ModDimensions.sendToCoralReef(target);
+            case "infinite_caves" -> ModDimensions.sendToInfiniteCaves(target);
+            case "voidcraft" -> ModDimensions.sendToVoidcraft(target);
+            case "the_playground" -> ModDimensions.sendToThePlayground(target);
             default -> ModDimensions.returnToOverworld(target);
         };
         if (!ok) {
@@ -642,7 +690,7 @@ public final class UnderWorldCommands {
 
     private static int executeStructure(CommandSourceStack source, ServerPlayer target, String type) {
         ServerLevel level = target.serverLevel();
-        boolean underground = "broken_shaft".equals(type);
+        boolean underground = "broken_shaft".equals(type) || "cave_entrance_shaft".equals(type);
         int minDist = UnderWorldConfigHolder.getSpawnMinDistance();
         int maxDist = UnderWorldConfigHolder.getSpawnMaxDistance();
         BlockPos pos = UnderWorldEventDirector.findSpawnPosAroundPlayer(level, target, minDist, maxDist, underground);

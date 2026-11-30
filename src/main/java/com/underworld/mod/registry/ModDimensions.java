@@ -12,14 +12,17 @@ import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
 import com.underworld.mod.world.dimension.HallChunkGenerator;
+import com.underworld.mod.world.dimension.InfiniteCavesChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
 import com.underworld.mod.world.dimension.PipesDreamsChunkGenerator;
 import com.underworld.mod.world.dimension.PlainsChunkGenerator;
+import com.underworld.mod.world.dimension.PlaygroundChunkGenerator;
 import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
 import com.underworld.mod.world.dimension.TheVoidChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
 import com.underworld.mod.world.dimension.UnderVoidChunkGenerator;
+import com.underworld.mod.world.dimension.VoidcraftChunkGenerator;
 import com.underworld.mod.world.dimension.WindOceanChunkGenerator;
 import com.underworld.mod.world.dimension.XpDesktopChunkGenerator;
 import com.underworld.mod.world.structure.StructureBuildUtil;
@@ -96,6 +99,12 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_other_brick_world"));
     public static final ResourceKey<Level> THE_CORAL_REEF =
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_coral_reef"));
+    public static final ResourceKey<Level> INFINITE_CAVES =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("infinite_caves"));
+    public static final ResourceKey<Level> VOIDCRAFT =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("voidcraft"));
+    public static final ResourceKey<Level> THE_PLAYGROUND =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_playground"));
 
     public static final ResourceKey<DimensionType> THE_FUN_WORLD_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_fun_world"));
@@ -133,6 +142,12 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_other_brick_world"));
     public static final ResourceKey<DimensionType> THE_CORAL_REEF_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_coral_reef"));
+    public static final ResourceKey<DimensionType> INFINITE_CAVES_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("infinite_caves"));
+    public static final ResourceKey<DimensionType> VOIDCRAFT_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("voidcraft"));
+    public static final ResourceKey<DimensionType> THE_PLAYGROUND_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_playground"));
 
     private ModDimensions() {}
 
@@ -206,6 +221,22 @@ public final class ModDimensions {
 
     public static boolean isCoralReef(@Nullable Level level) {
         return level != null && level.dimension().equals(THE_CORAL_REEF);
+    }
+
+    public static boolean isInfiniteCaves(@Nullable Level level) {
+        return level != null && level.dimension().equals(INFINITE_CAVES);
+    }
+
+    public static boolean isVoidcraft(@Nullable Level level) {
+        return level != null && level.dimension().equals(VOIDCRAFT);
+    }
+
+    public static boolean isThePlayground(@Nullable Level level) {
+        return level != null && level.dimension().equals(THE_PLAYGROUND);
+    }
+
+    public static boolean isPlayground(@Nullable Level level) {
+        return isThePlayground(level);
     }
 
     public static boolean isAnyUnderWorldDimension(@Nullable Level level) {
@@ -828,6 +859,136 @@ public final class ModDimensions {
         return true;
     }
 
+    public static boolean sendToInfiniteCaves(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(INFINITE_CAVES);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        BlockPos landPos = new BlockPos(InfiniteCavesChunkGenerator.SPAWN_X,
+                InfiniteCavesChunkGenerator.SPAWN_Y, InfiniteCavesChunkGenerator.SPAWN_Z);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, Blocks.COBBLESTONE.defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(80);
+        player.changeDimension(dest, fixedTeleporter(
+                new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -90.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.INFINITE_CAVES_WARP.get(), SoundSource.AMBIENT, 1.35F, 0.85F);
+        player.displayClientMessage(Component.translatable("message.under_world.infinite_caves_entered"), true);
+        return true;
+    }
+
+    public static boolean sendToVoidcraft(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(VOIDCRAFT);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        BlockPos landPos = new BlockPos(8, VoidcraftChunkGenerator.FLOOR_Y + 1, 14);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, ModBlocks.ITS_NOT_GRASS.get().defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(80);
+        player.changeDimension(dest, fixedTeleporter(
+                new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -90.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.VOIDCRAFT_WARP.get(), SoundSource.AMBIENT, 1.4F, 0.72F);
+        player.displayClientMessage(Component.translatable("message.under_world.voidcraft_entered"), true);
+        return true;
+    }
+
+    public static boolean sendToPlayground(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(THE_PLAYGROUND);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        BlockPos landPos = new BlockPos(8, PlaygroundChunkGenerator.FLOOR_Y + 1, 8);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, ModBlocks.PLAYGROUND_TILE_RED.get().defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(80);
+        player.changeDimension(dest, fixedTeleporter(
+                new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -45.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.PLAYGROUND_WARP.get(), SoundSource.AMBIENT, 1.35F, 1.0F);
+        player.displayClientMessage(Component.translatable("message.under_world.playground_entered"), true);
+        return true;
+    }
+
+    public static boolean wakeUpFromVoidcraft(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+        if (overworld == null || player.level() == overworld) return false;
+
+        UnderWorldSavedData data = UnderWorldSavedData.get(server);
+        BlockPos bedPos = player.getRespawnDimension().equals(Level.OVERWORLD) ? player.getRespawnPosition() : null;
+        BlockPos target = bedPos != null ? bedPos : data.getReturnPos(player.getUUID());
+        if (target == null) {
+            target = overworld.getSharedSpawnPos();
+        }
+        overworld.getChunkAt(target);
+        BlockPos safePos = findSafeStandNear(overworld, target);
+        if (safePos == null) {
+            safePos = findUnderVoidTopSurfaceExit(overworld, target);
+        }
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(120);
+        player.changeDimension(overworld, fixedTeleporter(
+                new Vec3(safePos.getX() + 0.5D, safePos.getY() + 0.1D, safePos.getZ() + 0.5D),
+                player.getYRot(), player.getXRot()));
+        overworld.playSound(null, safePos, ModSounds.VOIDCRAFT_WARP.get(), SoundSource.AMBIENT, 1.2F, 1.25F);
+        player.displayClientMessage(Component.translatable("message.under_world.voidcraft_wake"), false);
+        return true;
+    }
+
+    public static boolean sendToNetherAfterVoidPlayer(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        UnderWorldSavedData.get(server).consumePendingNetherWarp(player.getUUID());
+        ServerLevel nether = server.getLevel(Level.NETHER);
+        if (nether == null) return false;
+
+        int baseX = 0;
+        int baseZ = 0;
+        nether.getChunkAt(new BlockPos(baseX, 64, baseZ));
+        BlockPos safe = null;
+        for (int r = 0; r <= 12 && safe == null; r += 2) {
+            for (int y = 90; y >= 34 && safe == null; y--) {
+                BlockPos cand = new BlockPos(baseX + r, y, baseZ);
+                if (isSafeStandPos(nether, cand)) {
+                    safe = cand;
+                }
+            }
+        }
+        if (safe == null) {
+            safe = new BlockPos(baseX, 66, baseZ);
+            ensureClearStandArea(nether, safe, Blocks.NETHERRACK.defaultBlockState());
+        }
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(100);
+        player.changeDimension(nether, fixedTeleporter(
+                new Vec3(safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D), player.getYRot(), 0.0F));
+        nether.playSound(null, safe, ModSounds.VOID_PLAYER_ATTACK.get(), SoundSource.HOSTILE, 1.3F, 0.75F);
+        player.displayClientMessage(Component.translatable("message.under_world.void_player_nether_warp"), false);
+        return true;
+    }
+
     public static boolean sendToRandomDimension(ServerPlayer player) {
         ResourceKey<Level> current = player.level().dimension();
         List<Function<ServerPlayer, Boolean>> pool = new ArrayList<>();
@@ -847,6 +1008,9 @@ public final class ModDimensions {
         if (!current.equals(THE_VOID)) pool.add(ModDimensions::sendToTheVoid);
         if (!current.equals(THE_OTHER_BRICK_WORLD)) pool.add(ModDimensions::sendToOtherBrickWorld);
         if (!current.equals(THE_CORAL_REEF)) pool.add(ModDimensions::sendToCoralReef);
+        if (!current.equals(INFINITE_CAVES)) pool.add(ModDimensions::sendToInfiniteCaves);
+        if (!current.equals(VOIDCRAFT)) pool.add(ModDimensions::sendToVoidcraft);
+        if (!current.equals(THE_PLAYGROUND)) pool.add(ModDimensions::sendToPlayground);
         if (pool.isEmpty()) {
             return false;
         }
@@ -869,7 +1033,7 @@ public final class ModDimensions {
         if (overworld == null || player.level() == overworld) {
             return false;
         }
-        boolean fromUnderVoid = isUnderVoid(player.level()) || isTheVoid(player.level());
+        boolean fromUnderVoid = isUnderVoid(player.level()) || isTheVoid(player.level()) || isVoidcraft(player.level());
         UnderWorldSavedData data = UnderWorldSavedData.get(server);
         data.clearErrorReturnTimer(player.getUUID());
         BlockPos saved = data.getReturnPos(player.getUUID());
@@ -1036,6 +1200,10 @@ public final class ModDimensions {
                 || block == ModBlocks.THE_VOID_EXIT_PORTAL.get()
                 || block == ModBlocks.BRICK_WORLD_EXIT_PORTAL.get()
                 || block == ModBlocks.CORAL_REEF_PORTAL.get()
+                || block == ModBlocks.INFINITE_CAVES_PORTAL.get()
+                || block == ModBlocks.CAVES_OLD_CITY_PORTAL.get()
+                || block == ModBlocks.PLAYGROUND_PORTAL.get()
+                || block == ModBlocks.PLAYGROUND_EXIT_PORTAL.get()
                 || block == Blocks.NETHER_PORTAL
                 || block == Blocks.END_PORTAL;
     }

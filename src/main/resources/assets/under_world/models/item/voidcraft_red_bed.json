@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "under_world:item/voidcraft_red_bed"
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "type": "under_world:cave_entrance_shaft",
+  "biomes": "#under_world:has_structure/cave_entrance_shaft",
+  "step": "underground_structures",
+  "spawn_overrides": {}
+}

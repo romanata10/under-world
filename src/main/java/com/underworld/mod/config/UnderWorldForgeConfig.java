@@ -98,6 +98,14 @@ public final class UnderWorldForgeConfig {
         public final ForgeConfigSpec.BooleanValue caveGiantSpiderEnabled;
         public final ForgeConfigSpec.DoubleValue caveGiantSpiderSpawnChance;
 
+        public final ForgeConfigSpec.BooleanValue voidPlayerEnabled;
+        public final ForgeConfigSpec.DoubleValue voidPlayerSpawnChance;
+        public final ForgeConfigSpec.BooleanValue voidPlayerKickOnKill;
+
+        public final ForgeConfigSpec.BooleanValue theJoyEnabled;
+        public final ForgeConfigSpec.DoubleValue theJoySpawnChance;
+        public final ForgeConfigSpec.IntValue joyDurationTicks;
+
         public final ForgeConfigSpec.BooleanValue funWorldEnabled;
         public final ForgeConfigSpec.IntValue funWorldTimeSpeedMultiplier;
         public final ForgeConfigSpec.BooleanValue coralReefEnabled;
@@ -374,6 +382,30 @@ public final class UnderWorldForgeConfig {
             this.caveGiantSpiderSpawnChance = builder
                     .comment("Chance per Overworld cave check for a Cave Giant Spider to spawn.")
                     .defineInRange("caveGiantSpiderSpawnChance", 0.08D, 0.0D, 1.0D);
+            builder.pop();
+
+            builder.push("void_player");
+            this.voidPlayerEnabled = builder
+                    .comment("Enables Void Player encounters inside Voidcraft.")
+                    .define("voidPlayerEnabled", true);
+            this.voidPlayerSpawnChance = builder
+                    .comment("Chance per Voidcraft check for Void Player to appear disguised as Steve.")
+                    .defineInRange("voidPlayerSpawnChance", 0.32D, 0.0D, 1.0D);
+            this.voidPlayerKickOnKill = builder
+                    .comment("Disconnects caught victims from the world and teleports them to the Nether upon rejoining.")
+                    .define("voidPlayerKickOnKill", true);
+            builder.pop();
+
+            builder.push("the_joy");
+            this.theJoyEnabled = builder
+                    .comment("Enables The Joy encounters inside The Playground.")
+                    .define("theJoyEnabled", true);
+            this.theJoySpawnChance = builder
+                    .comment("Chance per Playground check for The Joy to spawn.")
+                    .defineInRange("theJoySpawnChance", 0.28D, 0.0D, 1.0D);
+            this.joyDurationTicks = builder
+                    .comment("Duration in ticks of the lethal Joy status effect (320 = 16 seconds).")
+                    .defineInRange("joyDurationTicks", 320, 100, 1200);
             builder.pop();
 
             builder.push("dimensions");

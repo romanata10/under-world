@@ -5,6 +5,7 @@ import com.underworld.mod.world.dimension.BrowserChunkGenerator;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.material.FogType;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
@@ -101,6 +102,20 @@ public final class DimensionAtmosphereHandler {
             event.setRed(Mth.lerp(night, 0.34F, 0.015F));
             event.setGreen(Mth.lerp(night, 0.78F, 0.045F));
             event.setBlue(Mth.lerp(night, 0.90F, 0.11F));
+        } else if (ModDimensions.isInfiniteCaves(level)) {
+            event.setRed(0.018F);
+            event.setGreen(0.018F);
+            event.setBlue(0.022F);
+        } else if (ModDimensions.isVoidcraft(level)) {
+            event.setRed(0.0F);
+            event.setGreen(0.0F);
+            event.setBlue(0.0F);
+        } else if (ModDimensions.isThePlayground(level)) {
+            if (event.getCamera().getFluidInCamera() == FogType.NONE) {
+                event.setRed(0.76F);
+                event.setGreen(0.86F);
+                event.setBlue(0.96F);
+            }
         }
     }
 
@@ -108,6 +123,9 @@ public final class DimensionAtmosphereHandler {
     public static void onRenderFog(final ViewportEvent.RenderFog event) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) {
+            return;
+        }
+        if (event.getCamera().getFluidInCamera() != FogType.NONE) {
             return;
         }
         if (ModDimensions.isMaze(level)) {
@@ -186,6 +204,18 @@ public final class DimensionAtmosphereHandler {
             float night = CoralReefDimensionEffects.getNightFactor(level, (float) event.getPartialTick());
             event.setNearPlaneDistance(Mth.lerp(night, 24.0F, 4.0F));
             event.setFarPlaneDistance(Mth.lerp(night, 120.0F, 42.0F));
+            event.setCanceled(true);
+        } else if (ModDimensions.isInfiniteCaves(level)) {
+            event.setNearPlaneDistance(4.0F);
+            event.setFarPlaneDistance(44.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isVoidcraft(level)) {
+            event.setNearPlaneDistance(1.2F);
+            event.setFarPlaneDistance(16.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isThePlayground(level)) {
+            event.setNearPlaneDistance(22.0F);
+            event.setFarPlaneDistance(96.0F);
             event.setCanceled(true);
         }
     }

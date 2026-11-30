@@ -2,6 +2,7 @@ package com.underworld.mod.world.structure.lore;
 
 import com.underworld.mod.world.UnderWorldSavedData;
 import com.underworld.mod.world.structure.BrokenShaftPiece;
+import com.underworld.mod.world.structure.CaveEntranceShaftPiece;
 import com.underworld.mod.world.structure.ClockStatuePiece;
 import com.underworld.mod.world.structure.CobblestoneColumnPiece;
 import com.underworld.mod.world.structure.ElongatedTreePiece;
@@ -79,6 +80,11 @@ public final class LoreStructureSpawner {
             case "broken_shaft" -> {
                 BlockPos deep = pos.getY() > 24 ? new BlockPos(pos.getX(), Math.max(level.getMinBuildHeight() + 8, pos.getY() - 18), pos.getZ()) : pos;
                 BrokenShaftPiece.placeAt(level, deep);
+                yield true;
+            }
+            case "cave_entrance_shaft" -> {
+                BlockPos top = new BlockPos(pos.getX(), Math.max(level.getMinBuildHeight() + 30, pos.getY()), pos.getZ());
+                CaveEntranceShaftPiece.placeAt(level, top);
                 yield true;
             }
             case "fountain" -> { FountainPiece.placeAt(level, pos.below()); yield true; }

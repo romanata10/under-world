@@ -46,9 +46,11 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("entity.the_cube", 0xFF0A0A0E),
                     new WikiEntry("entity.lover_games_1337", 0xFFE8C838),
                     new WikiEntry("entity.the_infected", 0xFF28A438),
-                    new WikiEntry("entity.cave_giant_spider", 0xFFDF3E86)
+                    new WikiEntry("entity.cave_giant_spider", 0xFFDF3E86),
+                    new WikiEntry("entity.void_player", 0xFF1A1C24),
+                    new WikiEntry("entity.the_joy", 0xFFFF55AA)
             },
-            // 1: All 18 Dimensions
+            // 1: All 21 Dimensions
             {
                     new WikiEntry("dim.fun_world", 0xFF6CE63E),
                     new WikiEntry("dim.maze", 0xFFB83030),
@@ -67,7 +69,10 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("dim.beta_ai", 0xFF568CFF),
                     new WikiEntry("dim.the_void", 0xFFE8ECF2),
                     new WikiEntry("dim.brick_world", 0xFF56D854),
-                    new WikiEntry("dim.coral_reef", 0xFF2CE8D8)
+                    new WikiEntry("dim.coral_reef", 0xFF2CE8D8),
+                    new WikiEntry("dim.infinite_caves", 0xFF3E4A5A),
+                    new WikiEntry("dim.voidcraft", 0xFF14141A),
+                    new WikiEntry("dim.the_playground", 0xFFFF66AA)
             },
             // 2: Blocks, Items & Effects
             {
@@ -78,6 +83,7 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("blocks.plains_ocean", 0xFF9EB4C8),
                     new WikiEntry("blocks.xp_browser", 0xFF4CE070),
                     new WikiEntry("blocks.coral_disguise", 0xFFC832FF),
+                    new WikiEntry("blocks.v29_items", 0xFFFF70A8),
                     new WikiEntry("blocks.effects", 0xFFC070FF)
             },
             // 3: Structures & Lore Builds

@@ -1,0 +1,28 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.4,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 328968,
+    "fog_color": 328968,
+    "water_color": 2109250,
+    "water_fog_color": 131336,
+    "music": {
+      "sound": "under_world:music_infinite_caves",
+      "min_delay": 40,
+      "max_delay": 240,
+      "replace_current_music": true
+    }
+  },
+  "spawners": {
+    "monster": [],
+    "creature": [],
+    "ambient": [],
+    "water_creature": [],
+    "water_ambient": [],
+    "misc": []
+  },
+  "spawn_costs": {},
+  "carvers": {},
+  "features": []
+}

@@ -832,5 +832,153 @@
         "stream": true
       }
     ]
+  },
+  "infinite_caves_warp": {
+    "subtitle": "subtitles.under_world.infinite_caves_warp",
+    "sounds": [
+      {
+        "name": "under_world:maze_portal",
+        "pitch": 0.74,
+        "volume": 0.95
+      }
+    ]
+  },
+  "music_infinite_caves": {
+    "sounds": [
+      {
+        "name": "under_world:music_maze",
+        "pitch": 0.68,
+        "volume": 0.85,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/game/calm3",
+        "pitch": 0.52,
+        "volume": 0.85,
+        "stream": true
+      }
+    ]
+  },
+  "voidcraft_warp": {
+    "subtitle": "subtitles.under_world.voidcraft_warp",
+    "sounds": [
+      {
+        "name": "under_world:error_warp",
+        "pitch": 0.55,
+        "volume": 1.0
+      }
+    ]
+  },
+  "void_player_transform": {
+    "subtitle": "subtitles.under_world.void_player_transform",
+    "sounds": [
+      {
+        "name": "under_world:hands_glitch",
+        "pitch": 0.58,
+        "volume": 1.0
+      }
+    ]
+  },
+  "void_player_chase": {
+    "subtitle": "subtitles.under_world.void_player_chase",
+    "sounds": [
+      {
+        "name": "under_world:mimic_chase",
+        "pitch": 0.65,
+        "volume": 0.95
+      }
+    ]
+  },
+  "void_player_kick": {
+    "subtitle": "subtitles.under_world.void_player_kick",
+    "sounds": [
+      {
+        "name": "under_world:the_truth_kill",
+        "pitch": 0.75,
+        "volume": 1.1
+      }
+    ]
+  },
+  "voidcraft_bed_wake": {
+    "subtitle": "subtitles.under_world.voidcraft_bed_wake",
+    "sounds": [
+      {
+        "name": "under_world:time_warp",
+        "pitch": 1.25,
+        "volume": 0.95
+      }
+    ]
+  },
+  "music_voidcraft": {
+    "sounds": [
+      {
+        "name": "minecraft:music/game/calm1",
+        "pitch": 0.38,
+        "volume": 0.85,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/game/piano1",
+        "pitch": 0.42,
+        "volume": 0.85,
+        "stream": true
+      }
+    ]
+  },
+  "playground_warp": {
+    "subtitle": "subtitles.under_world.playground_warp",
+    "sounds": [
+      {
+        "name": "under_world:fun_world_warp",
+        "pitch": 1.22,
+        "volume": 0.95
+      }
+    ]
+  },
+  "the_joy_hum": {
+    "subtitle": "subtitles.under_world.the_joy_hum",
+    "sounds": [
+      {
+        "name": "under_world:the_ball_hum",
+        "pitch": 1.38,
+        "volume": 0.9
+      }
+    ]
+  },
+  "the_joy_catch": {
+    "subtitle": "subtitles.under_world.the_joy_catch",
+    "sounds": [
+      {
+        "name": "under_world:smile_roar",
+        "pitch": 1.35,
+        "volume": 1.0
+      }
+    ]
+  },
+  "joy_laugh": {
+    "subtitle": "subtitles.under_world.joy_laugh",
+    "sounds": [
+      {
+        "name": "under_world:eyes_of_fun_kill",
+        "pitch": 1.45,
+        "volume": 0.85
+      }
+    ]
+  },
+  "music_playground": {
+    "sounds": [
+      {
+        "name": "under_world:music_fun_world",
+        "pitch": 1.12,
+        "volume": 0.82,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/menu/menu2",
+        "pitch": 1.06,
+        "volume": 0.8,
+        "stream": true
+      }
+    ]
   }
 }

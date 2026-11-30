@@ -101,6 +101,15 @@ public final class DimensionMusicHandler {
         if (ModDimensions.isCoralReef(level)) {
             return createMusic(ModSounds.MUSIC_CORAL_REEF.get(), 40, 220);
         }
+        if (ModDimensions.isInfiniteCaves(level)) {
+            return createMusic(ModSounds.MUSIC_INFINITE_CAVES.get(), 40, 220);
+        }
+        if (ModDimensions.isVoidcraft(level)) {
+            return createMusic(ModSounds.MUSIC_VOIDCRAFT.get(), 20, 140);
+        }
+        if (ModDimensions.isThePlayground(level)) {
+            return createMusic(ModSounds.MUSIC_PLAYGROUND.get(), 40, 220);
+        }
         if (level.dimension().equals(Level.OVERWORLD) && UnderWorldConfigHolder.isOverworldCustomMusicEnabled()) {
             return createMusic(ModSounds.MUSIC_OVERWORLD.get(), 120, 600);
         }

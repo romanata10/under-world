@@ -4,10 +4,12 @@ import com.underworld.mod.UnderWorldMod;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraftforge.common.ForgeSpawnEggItem;
 import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
@@ -89,8 +91,18 @@ public final class ModItems {
     public static final RegistryObject<Item> CAVE_GIANT_SPIDER_SPAWN_EGG = ITEMS.register("cave_giant_spider_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.CAVE_GIANT_SPIDER, 0x0B0B10, 0xDC4878, new Item.Properties()));
 
+    public static final RegistryObject<Item> VOID_PLAYER_SPAWN_EGG = ITEMS.register("void_player_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.VOID_PLAYER, 0x000000, 0x3888D8, new Item.Properties()));
+
+    public static final RegistryObject<Item> THE_JOY_SPAWN_EGG = ITEMS.register("the_joy_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.THE_JOY, 0x103212, 0xFF3860, new Item.Properties()));
+
     public static final RegistryObject<Item> DISTORTED_SPIDER_EYE = ITEMS.register("distorted_spider_eye",
             () -> new com.underworld.mod.item.DistortedSpiderEyeItem(new Item.Properties().stacksTo(16)));
+
+    public static final RegistryObject<Item> PLASTIC_BALLS_BUCKET = ITEMS.register("plastic_balls_bucket",
+            () -> new BucketItem(ModFluids.PLASTIC_BALLS_SOURCE,
+                    new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
 
     // Fun World & Maze block items
     public static final RegistryObject<Item> FUN_GRASS_BLOCK = blockItem("fun_grass_block", ModBlocks.FUN_GRASS_BLOCK);
@@ -186,6 +198,39 @@ public final class ModItems {
     public static final RegistryObject<Item> ABYSSAL_KELP_PLANT = blockItem("abyssal_kelp_plant", ModBlocks.ABYSSAL_KELP_PLANT);
     public static final RegistryObject<Item> CORAL_REEF_PORTAL = blockItem("coral_reef_portal", ModBlocks.CORAL_REEF_PORTAL);
 
+    // v2.9.0 block items
+    public static final RegistryObject<Item> INFINITE_CAVES_PORTAL = blockItem("infinite_caves_portal", ModBlocks.INFINITE_CAVES_PORTAL);
+    public static final RegistryObject<Item> CAVES_OLD_CITY_PORTAL = blockItem("caves_old_city_portal", ModBlocks.CAVES_OLD_CITY_PORTAL);
+    public static final RegistryObject<Item> PLAYGROUND_PORTAL = blockItem("playground_portal", ModBlocks.PLAYGROUND_PORTAL);
+    public static final RegistryObject<Item> PLAYGROUND_EXIT_PORTAL = blockItem("playground_exit_portal", ModBlocks.PLAYGROUND_EXIT_PORTAL);
+
+    public static final RegistryObject<Item> ITS_NOT_GRASS = blockItem("its_not_grass", ModBlocks.ITS_NOT_GRASS);
+    public static final RegistryObject<Item> ITS_NOT_DIRT = blockItem("its_not_dirt", ModBlocks.ITS_NOT_DIRT);
+    public static final RegistryObject<Item> ITS_NOT_STONE = blockItem("its_not_stone", ModBlocks.ITS_NOT_STONE);
+    public static final RegistryObject<Item> ITS_NOT_COBBLESTONE = blockItem("its_not_cobblestone", ModBlocks.ITS_NOT_COBBLESTONE);
+    public static final RegistryObject<Item> ITS_NOT_SANDSTONE = blockItem("its_not_sandstone", ModBlocks.ITS_NOT_SANDSTONE);
+    public static final RegistryObject<Item> ITS_NOT_PLANKS = blockItem("its_not_planks", ModBlocks.ITS_NOT_PLANKS);
+    public static final RegistryObject<Item> ITS_NOT_LEAVES = blockItem("its_not_leaves", ModBlocks.ITS_NOT_LEAVES);
+    public static final RegistryObject<Item> ITS_NOT_WOOL = blockItem("its_not_wool", ModBlocks.ITS_NOT_WOOL);
+    public static final RegistryObject<Item> ITS_NOT_LIME_CONCRETE = blockItem("its_not_lime_concrete", ModBlocks.ITS_NOT_LIME_CONCRETE);
+    public static final RegistryObject<Item> ITS_NOT_GLOWSTONE = blockItem("its_not_glowstone", ModBlocks.ITS_NOT_GLOWSTONE);
+    public static final RegistryObject<Item> ITS_NOT_GLASS = blockItem("its_not_glass", ModBlocks.ITS_NOT_GLASS);
+    public static final RegistryObject<Item> VOIDCRAFT_RED_BED = blockItem("voidcraft_red_bed", ModBlocks.VOIDCRAFT_RED_BED);
+
+    public static final RegistryObject<Item> PLAYGROUND_TILE_RED = blockItem("playground_tile_red", ModBlocks.PLAYGROUND_TILE_RED);
+    public static final RegistryObject<Item> PLAYGROUND_TILE_BLUE = blockItem("playground_tile_blue", ModBlocks.PLAYGROUND_TILE_BLUE);
+    public static final RegistryObject<Item> PLAYGROUND_TILE_YELLOW = blockItem("playground_tile_yellow", ModBlocks.PLAYGROUND_TILE_YELLOW);
+    public static final RegistryObject<Item> PLAYGROUND_TILE_GREEN = blockItem("playground_tile_green", ModBlocks.PLAYGROUND_TILE_GREEN);
+    public static final RegistryObject<Item> PLAYGROUND_TURF = blockItem("playground_turf", ModBlocks.PLAYGROUND_TURF);
+    public static final RegistryObject<Item> PLAYGROUND_WATER_TILE = blockItem("playground_water_tile", ModBlocks.PLAYGROUND_WATER_TILE);
+    public static final RegistryObject<Item> PLAYGROUND_CLOUD_CEILING = blockItem("playground_cloud_ceiling", ModBlocks.PLAYGROUND_CLOUD_CEILING);
+    public static final RegistryObject<Item> PLAYGROUND_CEILING_LIGHT = blockItem("playground_ceiling_light", ModBlocks.PLAYGROUND_CEILING_LIGHT);
+    public static final RegistryObject<Item> PLAYGROUND_POOL_TILE = blockItem("playground_pool_tile", ModBlocks.PLAYGROUND_POOL_TILE);
+    public static final RegistryObject<Item> PLAYGROUND_WALL_MURAL = blockItem("playground_wall_mural", ModBlocks.PLAYGROUND_WALL_MURAL);
+    public static final RegistryObject<Item> PLAYGROUND_PLASTIC_RED = blockItem("playground_plastic_red", ModBlocks.PLAYGROUND_PLASTIC_RED);
+    public static final RegistryObject<Item> PLAYGROUND_PLASTIC_BLUE = blockItem("playground_plastic_blue", ModBlocks.PLAYGROUND_PLASTIC_BLUE);
+    public static final RegistryObject<Item> PLAYGROUND_PLASTIC_YELLOW = blockItem("playground_plastic_yellow", ModBlocks.PLAYGROUND_PLASTIC_YELLOW);
+
     public static final RegistryObject<CreativeModeTab> UNDER_WORLD_TAB = CREATIVE_TABS.register("under_world",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.under_world"))
@@ -213,7 +258,42 @@ public final class ModItems {
                         output.accept(LOVER_GAMES_SPAWN_EGG.get());
                         output.accept(THE_INFECTED_SPAWN_EGG.get());
                         output.accept(CAVE_GIANT_SPIDER_SPAWN_EGG.get());
+                        output.accept(VOID_PLAYER_SPAWN_EGG.get());
+                        output.accept(THE_JOY_SPAWN_EGG.get());
                         output.accept(DISTORTED_SPIDER_EYE.get());
+                        output.accept(PLASTIC_BALLS_BUCKET.get());
+
+                        output.accept(INFINITE_CAVES_PORTAL.get());
+                        output.accept(CAVES_OLD_CITY_PORTAL.get());
+                        output.accept(PLAYGROUND_PORTAL.get());
+                        output.accept(PLAYGROUND_EXIT_PORTAL.get());
+
+                        output.accept(ITS_NOT_GRASS.get());
+                        output.accept(ITS_NOT_DIRT.get());
+                        output.accept(ITS_NOT_STONE.get());
+                        output.accept(ITS_NOT_COBBLESTONE.get());
+                        output.accept(ITS_NOT_SANDSTONE.get());
+                        output.accept(ITS_NOT_PLANKS.get());
+                        output.accept(ITS_NOT_LEAVES.get());
+                        output.accept(ITS_NOT_WOOL.get());
+                        output.accept(ITS_NOT_LIME_CONCRETE.get());
+                        output.accept(ITS_NOT_GLOWSTONE.get());
+                        output.accept(ITS_NOT_GLASS.get());
+                        output.accept(VOIDCRAFT_RED_BED.get());
+
+                        output.accept(PLAYGROUND_TILE_RED.get());
+                        output.accept(PLAYGROUND_TILE_BLUE.get());
+                        output.accept(PLAYGROUND_TILE_YELLOW.get());
+                        output.accept(PLAYGROUND_TILE_GREEN.get());
+                        output.accept(PLAYGROUND_TURF.get());
+                        output.accept(PLAYGROUND_WATER_TILE.get());
+                        output.accept(PLAYGROUND_CLOUD_CEILING.get());
+                        output.accept(PLAYGROUND_CEILING_LIGHT.get());
+                        output.accept(PLAYGROUND_POOL_TILE.get());
+                        output.accept(PLAYGROUND_WALL_MURAL.get());
+                        output.accept(PLAYGROUND_PLASTIC_RED.get());
+                        output.accept(PLAYGROUND_PLASTIC_BLUE.get());
+                        output.accept(PLAYGROUND_PLASTIC_YELLOW.get());
 
                         output.accept(CORAL_LIMESTONE.get());
                         output.accept(GLOW_CORAL_BLOCK.get());
@@ -334,6 +414,8 @@ public final class ModItems {
             event.accept(LOVER_GAMES_SPAWN_EGG.get());
             event.accept(THE_INFECTED_SPAWN_EGG.get());
             event.accept(CAVE_GIANT_SPIDER_SPAWN_EGG.get());
+            event.accept(VOID_PLAYER_SPAWN_EGG.get());
+            event.accept(THE_JOY_SPAWN_EGG.get());
         }
     }
 }

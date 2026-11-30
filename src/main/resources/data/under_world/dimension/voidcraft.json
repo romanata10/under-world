@@ -1,0 +1,10 @@
+{
+  "type": "under_world:voidcraft",
+  "generator": {
+    "type": "under_world:voidcraft",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:voidcraft"
+    }
+  }
+}

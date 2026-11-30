@@ -1,6 +1,8 @@
 package com.underworld.mod.entity;
 
 import com.underworld.mod.config.UnderWorldConfigHolder;
+import com.underworld.mod.registry.ModDimensions;
+import com.underworld.mod.registry.ModFluids;
 import com.underworld.mod.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -31,6 +33,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
@@ -171,11 +174,12 @@ public class DemonFishEntity extends Monster implements GeoEntity {
         this.setTarget(target);
 
         boolean playerInBoat = target.getVehicle() instanceof Boat;
-        boolean playerInWater = target.isInWaterOrBubble() || level.getFluidState(target.blockPosition()).is(FluidTags.WATER)
-                || level.getFluidState(target.blockPosition().below()).is(FluidTags.WATER);
+        boolean playerInWater = target.isInWaterOrBubble()
+                || isSwimmableFluid(level.getFluidState(target.blockPosition()))
+                || isSwimmableFluid(level.getFluidState(target.blockPosition().below()));
 
         // Vanish if the player successfully climbs out onto dry land (not during brief surface swims in The Coral Reef)
-        if (!com.underworld.mod.registry.ModDimensions.isCoralReef(level)
+        if (!ModDimensions.isCoralReef(level)
                 && !playerInWater && !playerInBoat && target.onGround()) {
             this.targetDryTicks++;
             if (this.targetDryTicks >= 35) {
@@ -223,8 +227,8 @@ public class DemonFishEntity extends Monster implements GeoEntity {
             this.tongueGrabTicks = 0;
         }
 
-        // Smooth aquatic swimming steering strictly inside water (never walks on dry land)
-        boolean selfInWater = this.isInWaterOrBubble() || level.getFluidState(this.blockPosition()).is(FluidTags.WATER);
+        // Smooth aquatic swimming steering strictly inside water or Playground plastic ball pools
+        boolean selfInWater = this.isInWaterOrBubble() || isSwimmableFluid(level.getFluidState(this.blockPosition()));
         if (!selfInWater) {
             this.dryStrandedTicks++;
             if (this.dryStrandedTicks >= 50) {
@@ -279,11 +283,11 @@ public class DemonFishEntity extends Monster implements GeoEntity {
         this.yBodyRot = yaw;
         this.yHeadRot = yaw;
 
-        boolean selfInWater = this.isInWaterOrBubble() || level.getFluidState(this.blockPosition()).is(FluidTags.WATER);
+        boolean selfInWater = this.isInWaterOrBubble() || isSwimmableFluid(level.getFluidState(this.blockPosition()));
         if (selfInWater) {
             BlockPos aheadPos = BlockPos.containing(this.getX() + dir.x * 1.15D, this.getY() + 0.1D, this.getZ() + dir.z * 1.15D);
-            boolean aheadIsWater = level.getFluidState(aheadPos).is(FluidTags.WATER)
-                    || level.getFluidState(aheadPos.below()).is(FluidTags.WATER);
+            boolean aheadIsWater = isSwimmableFluid(level.getFluidState(aheadPos))
+                    || isSwimmableFluid(level.getFluidState(aheadPos.below()));
 
             if (!aheadIsWater && (!targetSubmerged || this.distanceToSqr(target) > 10.0D * 10.0D)) {
                 // Halt at shoreline edge instead of sliding up onto dry land
@@ -318,7 +322,7 @@ public class DemonFishEntity extends Monster implements GeoEntity {
             for (int dy = -2; dy <= 1; dy++) {
                 for (int dz = -4; dz <= 4; dz++) {
                     BlockPos p = self.offset(dx, dy, dz);
-                    if (level.getFluidState(p).is(FluidTags.WATER)) {
+                    if (isSwimmableFluid(level.getFluidState(p))) {
                         double d = p.distSqr(self);
                         if (d < bestDistSq) {
                             bestDistSq = d;
@@ -340,13 +344,17 @@ public class DemonFishEntity extends Monster implements GeoEntity {
         for (int dx = -2; dx <= 2; dx++) {
             for (int dz = -2; dz <= 2; dz++) {
                 for (int dy = 0; dy <= 3; dy++) {
-                    if (level.getFluidState(pos.offset(dx, dy, dz)).is(FluidTags.WATER)) {
+                    if (isSwimmableFluid(level.getFluidState(pos.offset(dx, dy, dz)))) {
                         return true;
                     }
                 }
             }
         }
         return false;
+    }
+
+    private static boolean isSwimmableFluid(FluidState fs) {
+        return fs.is(FluidTags.WATER) || ModFluids.isPlasticBalls(fs);
     }
 
     private boolean breakUnderwaterObstructions(ServerLevel level, ServerPlayer target) {
@@ -376,7 +384,7 @@ public class DemonFishEntity extends Monster implements GeoEntity {
                     for (int dy = 0; dy <= 2; dy++) {
                         if (dx == 0 && dz == 0 && dy < 2) continue;
                         BlockPos shell = tp.offset(dx, dy, dz);
-                        if (!level.getBlockState(shell).isAir() && !level.getFluidState(shell).is(FluidTags.WATER)) {
+                        if (!level.getBlockState(shell).isAir() && !isSwimmableFluid(level.getFluidState(shell))) {
                             if (tryFloodBreak(level, shell)) {
                                 brokeAny = true;
                             }
@@ -404,16 +412,19 @@ public class DemonFishEntity extends Monster implements GeoEntity {
             return false;
         }
         level.destroyBlock(pos, false);
-        level.setBlock(pos, Blocks.WATER.defaultBlockState(), 3);
+        BlockState fillFluid = ModDimensions.isPlayground(level)
+                ? com.underworld.mod.registry.ModBlocks.PLASTIC_BALLS_BLOCK.get().defaultBlockState()
+                : Blocks.WATER.defaultBlockState();
+        level.setBlock(pos, fillFluid, 3);
         return true;
     }
 
     private static boolean hasNeighborWater(ServerLevel level, BlockPos pos) {
-        return level.getFluidState(pos.above()).is(FluidTags.WATER)
-                || level.getFluidState(pos.north()).is(FluidTags.WATER)
-                || level.getFluidState(pos.south()).is(FluidTags.WATER)
-                || level.getFluidState(pos.east()).is(FluidTags.WATER)
-                || level.getFluidState(pos.west()).is(FluidTags.WATER);
+        return isSwimmableFluid(level.getFluidState(pos.above()))
+                || isSwimmableFluid(level.getFluidState(pos.north()))
+                || isSwimmableFluid(level.getFluidState(pos.south()))
+                || isSwimmableFluid(level.getFluidState(pos.east()))
+                || isSwimmableFluid(level.getFluidState(pos.west()));
     }
 
     private void spawnTongueTrailParticles(ServerLevel level, Boat boat) {
