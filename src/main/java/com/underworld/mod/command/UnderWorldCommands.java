@@ -677,7 +677,7 @@ public final class UnderWorldCommands {
             case "the_coral_reef" -> ModDimensions.sendToCoralReef(target);
             case "infinite_caves" -> ModDimensions.sendToInfiniteCaves(target);
             case "voidcraft" -> ModDimensions.sendToVoidcraft(target);
-            case "the_playground" -> ModDimensions.sendToThePlayground(target);
+            case "the_playground" -> ModDimensions.sendToPlayground(target);
             default -> ModDimensions.returnToOverworld(target);
         };
         if (!ok) {

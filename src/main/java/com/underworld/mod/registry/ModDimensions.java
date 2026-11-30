@@ -950,7 +950,7 @@ public final class ModDimensions {
         player.changeDimension(overworld, fixedTeleporter(
                 new Vec3(safePos.getX() + 0.5D, safePos.getY() + 0.1D, safePos.getZ() + 0.5D),
                 player.getYRot(), player.getXRot()));
-        overworld.playSound(null, safePos, ModSounds.VOIDCRAFT_WARP.get(), SoundSource.AMBIENT, 1.2F, 1.25F);
+        overworld.playSound(null, safePos, ModSounds.VOIDCRAFT_BED_WAKE.get(), SoundSource.AMBIENT, 1.2F, 1.15F);
         player.displayClientMessage(Component.translatable("message.under_world.voidcraft_wake"), false);
         return true;
     }
@@ -984,7 +984,7 @@ public final class ModDimensions {
         player.setPortalCooldown(100);
         player.changeDimension(nether, fixedTeleporter(
                 new Vec3(safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D), player.getYRot(), 0.0F));
-        nether.playSound(null, safe, ModSounds.VOID_PLAYER_ATTACK.get(), SoundSource.HOSTILE, 1.3F, 0.75F);
+        nether.playSound(null, safe, ModSounds.VOID_PLAYER_KICK.get(), SoundSource.HOSTILE, 1.3F, 0.75F);
         player.displayClientMessage(Component.translatable("message.under_world.void_player_nether_warp"), false);
         return true;
     }
