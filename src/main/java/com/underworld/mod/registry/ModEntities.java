@@ -152,14 +152,14 @@ public final class ModEntities {
 
     public static final RegistryObject<EntityType<TheCubeEntity>> THE_CUBE = ENTITIES.register("the_cube",
             () -> EntityType.Builder.of(TheCubeEntity::new, MobCategory.MONSTER)
-                    .sized(0.85F, 2.35F)
+                    .sized(0.85F, 2.85F)
                     .clientTrackingRange(20)
                     .updateInterval(1)
                     .build(UnderWorldMod.id("the_cube").toString()));
 
     public static final RegistryObject<EntityType<LoverGamesEntity>> LOVER_GAMES = ENTITIES.register("lover_games_1337",
             () -> EntityType.Builder.of(LoverGamesEntity::new, MobCategory.MONSTER)
-                    .sized(0.75F, 2.1F)
+                    .sized(0.75F, 2.75F)
                     .clientTrackingRange(20)
                     .updateInterval(1)
                     .build(UnderWorldMod.id("lover_games_1337").toString()));

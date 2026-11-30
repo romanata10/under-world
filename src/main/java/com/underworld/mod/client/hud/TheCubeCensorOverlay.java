@@ -80,13 +80,13 @@ public final class TheCubeCensorOverlay {
         }
 
         Vec3[] probes = new Vec3[]{
-                new Vec3(px, py + 1.15D, pz),
-                new Vec3(px, py + 2.05D, pz),
-                new Vec3(px, py + 0.35D, pz),
-                new Vec3(px + 0.45D, py + 1.25D, pz),
-                new Vec3(px - 0.45D, py + 1.25D, pz),
-                new Vec3(px, py + 1.25D, pz + 0.45D),
-                new Vec3(px, py + 1.25D, pz - 0.45D)
+                new Vec3(px, py + 1.45D, pz),
+                new Vec3(px, py + 2.55D, pz),
+                new Vec3(px, py + 0.45D, pz),
+                new Vec3(px + 0.50D, py + 1.45D, pz),
+                new Vec3(px - 0.50D, py + 1.45D, pz),
+                new Vec3(px, py + 1.45D, pz + 0.50D),
+                new Vec3(px, py + 1.45D, pz - 0.50D)
         };
         for (Vec3 target : probes) {
             ClipContext ctx = new ClipContext(camPos, target, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player);
@@ -104,9 +104,9 @@ public final class TheCubeCensorOverlay {
         double pz = Mth.lerp(partialTick, cube.zOld, cube.getZ());
 
         // Inflate slightly so wide root antlers and outstretched arms stay 100% hidden at any angle
-        double halfW = 0.85D;
-        double minY = py - 0.08D;
-        double maxY = py + 2.75D;
+        double halfW = 0.95D;
+        double minY = py - 0.10D;
+        double maxY = py + 3.25D;
 
         double[] xs = {px - halfW, px + halfW};
         double[] ys = {minY, maxY};

@@ -30,8 +30,10 @@ import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import software.bernie.geckolib.animatable.GeoEntity;
 import software.bernie.geckolib.constant.DefaultAnimations;
@@ -58,6 +60,7 @@ public class TheCubeEntity extends PathfinderMob implements GeoEntity {
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
     private int observeTicks = 0;
+    private int stareTicks = 0;
     private int grabTicks = 0;
     private boolean didThrowImpact = false;
     @Nullable
@@ -179,11 +182,26 @@ public class TheCubeEntity extends PathfinderMob implements GeoEntity {
             if (nearest != null) {
                 this.getLookControl().setLookAt(nearest, 30.0F, 30.0F);
                 this.lookAt(EntityAnchorArgument.Anchor.EYES, nearest.getEyePosition());
+                if (!nearest.isCreative() && !nearest.isSpectator() && nearest.isAlive()) {
+                    if (isPlayerStaringAtMe(serverLevel, nearest) || this.distanceToSqr(nearest) <= 6.5D * 6.5D) {
+                        this.stareTicks++;
+                        if (this.stareTicks >= 28) {
+                            this.setState(STATE_ANGRY);
+                            this.setTarget(nearest);
+                            this.grabTargetUuid = nearest.getUUID();
+                            serverLevel.playSound(null, this.blockPosition(), ModSounds.CUBE_ANGRY.get(),
+                                    SoundSource.HOSTILE, 2.0F, 0.85F);
+                            return;
+                        }
+                    } else if (this.stareTicks > 0) {
+                        this.stareTicks = Math.max(0, this.stareTicks - 2);
+                    }
+                }
             }
             this.observeTicks++;
             if (this.observeTicks > 960 && (nearest == null || this.distanceToSqr(nearest) > 12.0D * 12.0D)) {
-                serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 1.1D, this.getZ(),
-                        16, 0.45D, 0.7D, 0.45D, 0.03D);
+                serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 1.4D, this.getZ(),
+                        16, 0.45D, 0.8D, 0.45D, 0.03D);
                 this.discard();
             }
             return;
@@ -209,7 +227,7 @@ public class TheCubeEntity extends PathfinderMob implements GeoEntity {
             if (this.tickCount % 38 == 0) {
                 serverLevel.playSound(null, this.blockPosition(), ModSounds.CUBE_ANGRY.get(), SoundSource.HOSTILE, 1.5F, 0.95F);
             }
-            if (this.distanceToSqr(target) <= 2.7D * 2.7D && target instanceof ServerPlayer serverPlayer) {
+            if (this.distanceToSqr(target) <= 2.9D * 2.9D && target instanceof ServerPlayer serverPlayer) {
                 beginGrab(serverLevel, serverPlayer);
             }
             return;
@@ -251,6 +269,22 @@ public class TheCubeEntity extends PathfinderMob implements GeoEntity {
                 this.discard();
             }
         }
+    }
+
+    private boolean isPlayerStaringAtMe(ServerLevel serverLevel, Player player) {
+        Vec3 eye = player.getEyePosition();
+        Vec3 target = new Vec3(this.getX(), this.getY() + 1.65D, this.getZ());
+        double distSq = eye.distanceToSqr(target);
+        if (distSq > 36.0D * 36.0D || distSq < 0.05D) {
+            return false;
+        }
+        Vec3 look = player.getLookAngle().normalize();
+        Vec3 toCube = target.subtract(eye).normalize();
+        if (look.dot(toCube) < 0.89D) {
+            return false;
+        }
+        ClipContext ctx = new ClipContext(eye, target, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player);
+        return serverLevel.clip(ctx).getType() == HitResult.Type.MISS;
     }
 
     @Nullable
