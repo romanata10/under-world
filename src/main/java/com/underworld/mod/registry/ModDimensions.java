@@ -48,6 +48,7 @@ import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.portal.PortalInfo;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.ITeleporter;
@@ -693,7 +694,10 @@ public final class ModDimensions {
         dest.getChunkAt(chestPos);
         if (!dest.getBlockState(chestPos).is(Blocks.CHEST)) {
             ItemStack book = StructureBuildUtil.createLoreBook("the_void_note", "the void", "???", 4);
-            StructureBuildUtil.placeChestWithItems(dest, chestPos, Direction.WEST, List.of(book));
+            BoundingBox chestBox = new BoundingBox(
+                    chestPos.getX(), chestPos.getY(), chestPos.getZ(),
+                    chestPos.getX(), chestPos.getY(), chestPos.getZ());
+            StructureBuildUtil.placeChestWithItems(dest, chestBox, chestPos, Direction.WEST, dest.getRandom(), null, book);
         }
 
         // 2. Iron door + stone button + Overworld exit portal booth at (34, 65, 8)
