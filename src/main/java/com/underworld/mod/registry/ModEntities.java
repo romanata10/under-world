@@ -17,10 +17,12 @@ import com.underworld.mod.entity.TheBallEntity;
 import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
 import com.underworld.mod.entity.TheInfectedEntity;
+import com.underworld.mod.entity.TheJoyEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
 import com.underworld.mod.entity.TheTruthEntity;
 import com.underworld.mod.entity.TreeMimicEntity;
+import com.underworld.mod.entity.VoidPlayerEntity;
 import com.underworld.mod.entity.WindTurbineStalkerEntity;
 import com.underworld.mod.entity.WoolSandwormEntity;
 import net.minecraft.world.entity.EntityType;
@@ -180,6 +182,20 @@ public final class ModEntities {
                     .updateInterval(1)
                     .build(UnderWorldMod.id("cave_giant_spider").toString()));
 
+    public static final RegistryObject<EntityType<VoidPlayerEntity>> VOID_PLAYER = ENTITIES.register("void_player",
+            () -> EntityType.Builder.of(VoidPlayerEntity::new, MobCategory.MONSTER)
+                    .sized(0.6F, 1.8F)
+                    .clientTrackingRange(18)
+                    .updateInterval(1)
+                    .build(UnderWorldMod.id("void_player").toString()));
+
+    public static final RegistryObject<EntityType<TheJoyEntity>> THE_JOY = ENTITIES.register("the_joy",
+            () -> EntityType.Builder.of(TheJoyEntity::new, MobCategory.MONSTER)
+                    .sized(1.45F, 1.65F)
+                    .clientTrackingRange(18)
+                    .updateInterval(1)
+                    .build(UnderWorldMod.id("the_joy").toString()));
+
     private ModEntities() {}
 
     public static void registerAttributes(final EntityAttributeCreationEvent event) {
@@ -205,5 +221,7 @@ public final class ModEntities {
         event.put(LOVER_GAMES.get(), LoverGamesEntity.createAttributes().build());
         event.put(THE_INFECTED.get(), TheInfectedEntity.createAttributes().build());
         event.put(CAVE_GIANT_SPIDER.get(), CaveGiantSpiderEntity.createAttributes().build());
+        event.put(VOID_PLAYER.get(), VoidPlayerEntity.createAttributes().build());
+        event.put(THE_JOY.get(), TheJoyEntity.createAttributes().build());
     }
 }

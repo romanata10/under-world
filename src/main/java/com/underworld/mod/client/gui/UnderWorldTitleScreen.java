@@ -60,7 +60,10 @@ public class UnderWorldTitleScreen extends TitleScreen {
             "don't hit the censored figure",
             "you were never supposed to fall beneath the code",
             "delete this brick world while you still can",
-            "that cow is breathing backwards"
+            "that cow is breathing backwards",
+            "don't climb down the endless ladder",
+            "the darkness in voidcraft only bends for torches",
+            "jump into the ball pit — no, wait, it's moving"
     };
 
     private static final String[] SCENE_LABELS = {
@@ -79,7 +82,10 @@ public class UnderWorldTitleScreen extends TitleScreen {
             "THE HALL // CLASSICAL ARCHES",
             "BETA_AI_TEST_01 // THE OLDER MODELS",
             "THE VOID // SUB-CODE CHECKERBOARD",
-            "THE OTHER BRICK WORLD // LOVER_GAMES_1337"
+            "THE OTHER BRICK WORLD // LOVER_GAMES_1337",
+            "INFINITE CAVES // SPIDERS & HANDS",
+            "VOIDCRAFT // VOID PLAYER & TORCHES",
+            "THE PLAYGROUND // THE JOY & BALL POOL"
     };
 
     private static final Random SCENE_RNG = new Random();
@@ -179,7 +185,7 @@ public class UnderWorldTitleScreen extends TitleScreen {
         }
 
         // Clean analog footer strings showing active scene
-        g.drawString(this.font, "Under World v2.7.0 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
+        g.drawString(this.font, "Under World v2.9.0 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
         String copy = "Minecraft 1.20.1 (Do not look away)";
         int cw = this.font.width(copy);
         g.drawString(this.font, copy, this.width - cw - 8, this.height - 14, 0xFF7A8494);
@@ -203,7 +209,10 @@ public class UnderWorldTitleScreen extends TitleScreen {
             case 12 -> renderHallScene(g, ms, timeSec, horizonY);
             case 13 -> renderBetaAiScene(g, ms, timeSec, horizonY);
             case 14 -> renderTheVoidScene(g, ms, timeSec, horizonY);
-            default -> renderBrickWorldScene(g, ms, timeSec, horizonY);
+            case 15 -> renderBrickWorldScene(g, ms, timeSec, horizonY);
+            case 16 -> renderInfiniteCavesScene(g, ms, timeSec, horizonY);
+            case 17 -> renderVoidcraftScene(g, ms, timeSec, horizonY);
+            default -> renderPlaygroundScene(g, ms, timeSec, horizonY);
         }
     }
 
@@ -717,5 +726,94 @@ public class UnderWorldTitleScreen extends TitleScreen {
         g.fill(lx - 5, horizonY - 26, lx, horizonY - 16, 0xFF141418);
         g.fill(lx - 6, horizonY - 16, lx + 6, horizonY - 4, 0xFF707478);
         g.fill(lx - 6, horizonY - 4, lx + 6, horizonY + 8, 0xFF2858B8);
+    }
+
+    private void renderInfiniteCavesScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        g.fillGradient(0, 0, this.width, this.height, 0xFF040507, 0xFF0C0F14);
+        // Jagged cave ceiling and floor stalactites/pillars
+        for (int x = 0; x < this.width; x += 8) {
+            int topH = 26 + Math.round(Mth.sin(x * 0.045F) * 14.0F + Mth.cos(x * 0.11F) * 6.0F);
+            int botY = horizonY + 18 + Math.round(Mth.cos(x * 0.038F) * 10.0F);
+            g.fill(x, 0, x + 8, topH, 0xFF14181F);
+            g.fill(x, botY, x + 8, this.height, 0xFF12151C);
+            if (x % 40 == 0) {
+                g.fill(x + 2, botY - 8, x + 6, botY - 4, 0xFF2CC8D8); // glowing diamond vein
+            }
+        }
+        // Cave Giant Spider legs & glowing eyes on left
+        int sx = Math.max(66, this.width / 5);
+        int sy = horizonY + 6 + Math.round(Mth.sin(timeSec * 2.2F) * 2.0F);
+        g.fill(sx - 22, sy - 6, sx + 22, sy + 8, 0xFF09090D);
+        for (int l = 0; l < 4; l++) {
+            int ox = 14 + l * 6;
+            g.fill(sx - ox - 6, sy - 10, sx - ox, sy + 16, 0xFF0B0B10);
+            g.fill(sx + ox, sy - 10, sx + ox + 6, sy + 16, 0xFF0B0B10);
+        }
+        g.fill(sx - 6, sy - 2, sx - 3, sy + 1, 0xFFFF2448);
+        g.fill(sx + 3, sy - 2, sx + 6, sy + 1, 0xFFFF2448);
+        // Old City / Infinite Caves glowing portal frame on right
+        int px = Math.min(this.width - 78, (this.width * 4) / 5);
+        g.fill(px - 18, horizonY - 40, px + 18, horizonY + 14, 0xFF191D26);
+        g.fill(px - 12, horizonY - 34, px + 12, horizonY + 10, ((ms / 280L) % 2L == 0L) ? 0xAA3A8EFF : 0xAA265ECC);
+    }
+
+    private void renderVoidcraftScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        g.fill(0, 0, this.width, this.height, 0xFF000000);
+        // 3 starter torches casting warm pools along the dark floor corridor
+        int[] torchXs = {this.width / 5, this.width / 2 - 42, this.width / 2 + 48};
+        for (int i = 0; i < torchXs.length; i++) {
+            int tx = torchXs[i];
+            int ty = horizonY + 10;
+            int flicker = ((ms / 130L + i) % 3L == 0L) ? 2 : 0;
+            g.fill(tx - 24 - flicker, ty - 22, tx + 24 + flicker, ty + 22, 0x24FF9C38);
+            g.fill(tx - 1, ty - 12, tx + 1, ty, 0xFF4A3018);
+            g.fill(tx - 2, ty - 16 - flicker, tx + 2, ty - 12, 0xFFFFD858);
+        }
+        // Void Player stalking near center: Steve morphing into pure black silhouette
+        boolean darkPhase = ((ms / 900L) % 2L) == 1L;
+        int vx = this.width / 2 + 12;
+        int vy = horizonY + 12;
+        g.fill(vx - 6, vy - 38, vx + 6, vy - 26, darkPhase ? 0xFF040406 : 0xFF9C7258);
+        g.fill(vx - 4, vy - 33, vx - 2, vy - 31, darkPhase ? 0xFFFFFFFF : 0xFF181828);
+        g.fill(vx + 2, vy - 33, vx + 4, vy - 31, darkPhase ? 0xFFFFFFFF : 0xFF181828);
+        g.fill(vx - 7, vy - 26, vx + 7, vy - 10, darkPhase ? 0xFF050507 : 0xFF1B7894);
+        g.fill(vx - 7, vy - 10, vx + 7, vy + 6, darkPhase ? 0xFF030305 : 0xFF282B5E);
+        // Red wake-up bed glinting dimly on the right
+        int bx = Math.min(this.width - 56, (this.width * 5) / 6);
+        g.fill(bx - 16, horizonY + 2, bx + 16, horizonY + 10, 0xFF9E1818);
+        g.fill(bx - 16, horizonY + 2, bx - 8, horizonY + 6, 0xFFE2E4EA);
+    }
+
+    private void renderPlaygroundScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        g.fillGradient(0, 0, this.width, horizonY, 0xFF96CEF8, 0xFFCAE6FF);
+        g.fillGradient(0, horizonY, this.width, this.height, 0xFF2496E6, 0xFF196CB8);
+        // Second-floor giant colorful plastic ball pit cut-away
+        int pitX1 = 36;
+        int pitX2 = this.width - 36;
+        int pitY1 = horizonY - 26;
+        int pitY2 = horizonY + 8;
+        g.fill(pitX1 - 6, pitY1, pitX2 + 6, pitY2 + 6, 0xFFE8C828);
+        int[] ballColors = {0xFFFF3A48, 0xFF2E9CFF, 0xFFFFD832, 0xFF34D65C, 0xFFFF5EC4};
+        for (int i = 0; i < 38; i++) {
+            int bx = pitX1 + ((i * 37) % Math.max(20, pitX2 - pitX1));
+            int by = pitY1 + 4 + ((i * 19) % Math.max(8, pitY2 - pitY1 - 6));
+            int bob = Math.round(Mth.sin(timeSec * 2.4F + i) * 2.0F);
+            int c = ballColors[i % ballColors.length];
+            g.fill(bx - 5, by - 5 + bob, bx + 5, by + 5 + bob, c);
+            g.fill(bx - 3, by - 3 + bob, bx - 1, by - 1 + bob, 0xAAFFFFFF);
+        }
+        // The Joy colorful sphere-cluster monster bouncing in center
+        int jx = this.width / 2 + Math.round(Mth.sin(timeSec * 1.4F) * 28.0F);
+        int jy = pitY1 - 24 + Math.round(Math.abs(Mth.sin(timeSec * 3.1F)) * -14.0F);
+        int[][] orbs = {
+                {0, 0, 14, 0xFFFF4858}, {-12, -10, 9, 0xFF36A8FF}, {12, -8, 9, 0xFFFFDC3A},
+                {-10, 10, 8, 0xFF3CE068}, {11, 10, 8, 0xFFFF64CC}
+        };
+        for (int[] o : orbs) {
+            g.fill(jx + o[0] - o[2], jy + o[1] - o[2], jx + o[0] + o[2], jy + o[1] + o[2], o[3]);
+        }
+        g.fill(jx - 6, jy - 4, jx - 2, jy, 0xFF0A0A0F);
+        g.fill(jx + 2, jy - 4, jx + 6, jy, 0xFF0A0A0F);
+        g.fill(jx - 6, jy + 3, jx + 6, jy + 7, 0xFF0A0A0F);
     }
 }

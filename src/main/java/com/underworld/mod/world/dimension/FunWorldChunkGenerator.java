@@ -123,16 +123,20 @@ public class FunWorldChunkGenerator extends ChunkGenerator {
 
         boolean hasMazeGateway = (cx == 5 && cz == 0)
                 || (Math.floorMod(cx, 12) == 5 && Math.floorMod(cz, 12) == 0);
+        boolean hasPlaygroundShrine = !hasMazeGateway && ((cx == -4 && cz == 4)
+                || (Math.floorMod(cx, 14) == 10 && Math.floorMod(cz, 14) == 4));
 
         if (hasMazeGateway) {
             placeMazeGatewayInChunk(chunk, minX, minZ);
+        } else if (hasPlaygroundShrine) {
+            placePlaygroundEntranceInChunk(chunk, minX, minZ);
         }
 
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < 30; i++) {
             int lx = rng.nextInt(16);
             int lz = rng.nextInt(16);
-            if (hasMazeGateway && lx >= 2 && lx <= 12 && lz >= 2 && lz <= 12) {
+            if ((hasMazeGateway || hasPlaygroundShrine) && lx >= 2 && lx <= 12 && lz >= 2 && lz <= 12) {
                 continue;
             }
             int wx = minX + lx;
@@ -208,6 +212,68 @@ public class FunWorldChunkGenerator extends ChunkGenerator {
                 }
             }
         }
+    }
+
+    private void placePlaygroundEntranceInChunk(ChunkAccess chunk, int minX, int minZ) {
+        int baseY = getSurfaceY(minX + 7, minZ + 7);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        BlockState dirt = ModBlocks.FUN_DIRT.get().defaultBlockState();
+        BlockState redMat = ModBlocks.PLAYGROUND_TILE_RED.get().defaultBlockState();
+        BlockState blueMat = ModBlocks.PLAYGROUND_TILE_BLUE.get().defaultBlockState();
+        BlockState yellowMat = ModBlocks.PLAYGROUND_TILE_YELLOW.get().defaultBlockState();
+        BlockState greenMat = ModBlocks.PLAYGROUND_TILE_GREEN.get().defaultBlockState();
+        BlockState pRed = ModBlocks.PLAYGROUND_PLASTIC_RED.get().defaultBlockState();
+        BlockState pBlue = ModBlocks.PLAYGROUND_PLASTIC_BLUE.get().defaultBlockState();
+        BlockState pYellow = ModBlocks.PLAYGROUND_PLASTIC_YELLOW.get().defaultBlockState();
+        BlockState portal = ModBlocks.PLAYGROUND_PORTAL.get().defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
+
+        // Build an open colorful 9x9 soft-play gazebo with a Playground Portal ring at its center
+        for (int lx = 3; lx <= 11; lx++) {
+            for (int lz = 3; lz <= 11; lz++) {
+                for (int y = baseY - 5; y < baseY; y++) {
+                    pos.set(lx, y, lz);
+                    chunk.setBlockState(pos, dirt, false);
+                }
+                int pat = ((lx - 3) / 2 + (lz - 3) / 2) & 3;
+                BlockState floorTile = switch (pat) {
+                    case 0 -> redMat;
+                    case 1 -> blueMat;
+                    case 2 -> yellowMat;
+                    default -> greenMat;
+                };
+                pos.set(lx, baseY, lz);
+                chunk.setBlockState(pos, floorTile, false);
+
+                boolean isCorner = (lx == 3 || lx == 11) && (lz == 3 || lz == 11);
+                boolean isCenter = (lx >= 6 && lx <= 8 && lz >= 6 && lz <= 8);
+                for (int y = baseY + 1; y <= baseY + 5; y++) {
+                    pos.set(lx, y, lz);
+                    if (y == baseY + 5) {
+                        boolean centerHole = (lx == 7 && lz == 7);
+                        chunk.setBlockState(pos, centerHole
+                                ? ModBlocks.PLAYGROUND_CEILING_LIGHT.get().defaultBlockState()
+                                : ((lx + lz) % 2 == 0 ? pYellow : pBlue), false);
+                    } else if (isCorner) {
+                        chunk.setBlockState(pos, pRed, false);
+                    } else if (isCenter && lx == 7 && (lz == 7) && y <= baseY + 3) {
+                        chunk.setBlockState(pos, portal, false);
+                    } else if (isCenter && (lx == 6 || lx == 8) && lz == 7 && y <= baseY + 4) {
+                        chunk.setBlockState(pos, y == baseY + 4 ? pYellow : pBlue, false);
+                    } else {
+                        chunk.setBlockState(pos, air, false);
+                    }
+                }
+            }
+        }
+        // Small glowing portal core at (7, baseY + 1..3, 7) with doorway frame
+        for (int y = baseY + 1; y <= baseY + 3; y++) {
+            pos.set(7, y, 7);
+            chunk.setBlockState(pos, portal, false);
+        }
+        pos.set(7, baseY + 4, 7);
+        chunk.setBlockState(pos, pYellow, false);
     }
 
     @Override

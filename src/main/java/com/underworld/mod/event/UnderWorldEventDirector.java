@@ -18,17 +18,21 @@ import com.underworld.mod.entity.TheBallEntity;
 import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
 import com.underworld.mod.entity.TheInfectedEntity;
+import com.underworld.mod.entity.TheJoyEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
 import com.underworld.mod.entity.TheTruthEntity;
 import com.underworld.mod.entity.TreeMimicEntity;
+import com.underworld.mod.entity.VoidPlayerEntity;
 import com.underworld.mod.entity.WindTurbineStalkerEntity;
 import com.underworld.mod.entity.WoolSandwormEntity;
 import com.underworld.mod.network.BedrockMiningPacket;
 import com.underworld.mod.network.NetworkHandler;
 import com.underworld.mod.registry.ModBlocks;
+import com.underworld.mod.registry.ModDamageTypes;
 import com.underworld.mod.registry.ModDimensions;
 import com.underworld.mod.registry.ModEntities;
+import com.underworld.mod.registry.ModFluids;
 import com.underworld.mod.registry.ModSounds;
 import com.underworld.mod.world.CoralReefTimeManager;
 import com.underworld.mod.world.FunWorldTimeManager;
@@ -40,9 +44,11 @@ import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
 import com.underworld.mod.world.dimension.PipesDreamsChunkGenerator;
+import com.underworld.mod.world.dimension.PlaygroundChunkGenerator;
 import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
 import com.underworld.mod.world.dimension.UnderVoidChunkGenerator;
+import com.underworld.mod.world.dimension.VoidcraftChunkGenerator;
 import com.underworld.mod.world.dimension.WindOceanChunkGenerator;
 import com.underworld.mod.world.structure.StructureBuildUtil;
 import com.underworld.mod.world.structure.VoidShrinePiece;
@@ -86,6 +92,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -255,6 +262,27 @@ public final class UnderWorldEventDirector {
     }
 
     @SubscribeEvent
+    public static void onEntityJoinLevel(final EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide()) {
+            return;
+        }
+        Level level = event.getLevel();
+        if (ModDimensions.isInfiniteCaves(level)) {
+            if (event.getEntity() instanceof Mob mob
+                    && !(mob instanceof CaveGiantSpiderEntity)
+                    && !(mob instanceof HandsEntity)) {
+                event.setCanceled(true);
+            }
+            return;
+        }
+        if (ModDimensions.isVoidcraft(level) || ModDimensions.isThePlayground(level)) {
+            if (event.getEntity() instanceof Mob mob && !isUnderWorldEntity(mob)) {
+                event.setCanceled(true);
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onLivingHurt(final LivingHurtEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             if (ModDimensions.isError(player.level()) || ModDimensions.isHall(player.level())) {
@@ -265,6 +293,27 @@ public final class UnderWorldEventDirector {
             if (ModDimensions.isTime(player.level()) && event.getSource().is(DamageTypeTags.IS_FALL)) {
                 // Prevent fatal fall-damage loops on endless clock discs in The Time
                 event.setCanceled(true);
+                return;
+            }
+            if (ModDimensions.isThePlayground(player.level()) && event.getSource().is(DamageTypeTags.IS_FALL)) {
+                // Landing in the drop-pit onto the Playground exit portal never kills the player
+                BlockPos feet = player.blockPosition();
+                for (int dy = -2; dy <= 1; dy++) {
+                    if (player.level().getBlockState(feet.offset(0, dy, 0)).is(ModBlocks.PLAYGROUND_EXIT_PORTAL.get())) {
+                        event.setCanceled(true);
+                        player.fallDistance = 0.0F;
+                        return;
+                    }
+                }
+            }
+            // Falling into the void in any bedrockless Under World dimension (other than Voidcraft itself) sends to Voidcraft
+            if (event.getSource().is(DamageTypes.FELL_OUT_OF_WORLD)
+                    && isBedrocklessVoidcraftRedirectDim(player.level())
+                    && !player.isSpectator() && !player.isOnPortalCooldown()) {
+                event.setCanceled(true);
+                player.setPortalCooldown(100);
+                player.fallDistance = 0.0F;
+                ModDimensions.sendToVoidcraft(player);
                 return;
             }
             // Drowning in The Wind Ocean -> confiscate items & warp to The Hall for 1 minute
@@ -297,6 +346,18 @@ public final class UnderWorldEventDirector {
         }
     }
 
+    private static boolean isBedrocklessVoidcraftRedirectDim(Level level) {
+        return ModDimensions.isAnyUnderWorldDimension(level)
+                && !ModDimensions.isVoidcraft(level)
+                && !ModDimensions.isTime(level)
+                && !ModDimensions.isError(level)
+                && !ModDimensions.isHall(level)
+                && !ModDimensions.isTheVoid(level)
+                && !ModDimensions.isSkyCity(level)
+                && !ModDimensions.isPipesDreams(level)
+                && !ModDimensions.isBetaAi(level);
+    }
+
     private static boolean isCoralReefDemonFishKill(ServerPlayer player, DamageSource source) {
         if (!ModDimensions.isCoralReef(player.level()) || player.isCreative() || player.isSpectator()) {
             return false;
@@ -312,6 +373,9 @@ public final class UnderWorldEventDirector {
         if (!ModDimensions.isAnyUnderWorldDimension(player.level())) {
             return false;
         }
+        if (source.is(ModDamageTypes.JOY)) {
+            return false;
+        }
         Entity src = source.getEntity();
         Entity dir = source.getDirectEntity();
 
@@ -322,7 +386,10 @@ public final class UnderWorldEventDirector {
                 && (UnderWorldConfigHolder.get() == null || UnderWorldConfigHolder.get().hands.handsKickOnKill.get());
         boolean truthKick = src instanceof TheTruthEntity
                 && (UnderWorldConfigHolder.get() == null || UnderWorldConfigHolder.get().theTruth.theTruthKickOnKill.get());
-        if (handsKick || truthKick || src instanceof TheCubeEntity || dir instanceof TheCubeEntity) {
+        if (handsKick || truthKick
+                || src instanceof TheCubeEntity || dir instanceof TheCubeEntity
+                || src instanceof TheJoyEntity || dir instanceof TheJoyEntity
+                || src instanceof VoidPlayerEntity || dir instanceof VoidPlayerEntity) {
             return false;
         }
 
@@ -436,7 +503,15 @@ public final class UnderWorldEventDirector {
         }
         syncTruthHudForPlayerDimension(player);
 
-        if (player.isAlive() && data.hasPendingTruthPillar(player.getUUID())) {
+        if (player.isAlive() && data.hasPendingNetherWarp(player.getUUID())) {
+            UUID id = player.getUUID();
+            schedule(4, () -> {
+                ServerPlayer p = server.getPlayerList().getPlayer(id);
+                if (p != null && p.isAlive()) {
+                    ModDimensions.sendToNetherAfterVoidPlayer(p);
+                }
+            });
+        } else if (player.isAlive() && data.hasPendingTruthPillar(player.getUUID())) {
             UUID id = player.getUUID();
             schedule(2, () -> trySpawnTruthPillarForPlayer(server, id));
         }
@@ -665,12 +740,17 @@ public final class UnderWorldEventDirector {
         // v2.7.0 Dimension directors
         tickTheVoidDimension(server);
         tickBrickWorldDimension(server);
+        // v2.9.0 Bedrockless void-fall redirect to Voidcraft & new dimension directors
+        tickBedrocklessVoidFall(server);
         if (server.getTickCount() % 80 == 0) {
             tickFunWorld(server);
             tickMaze(server);
             tickPlainsDimension(server);
             tickWindOceanDimension(server);
             tickCoralReefDimension(server);
+            tickInfiniteCavesDimension(server);
+            tickVoidcraftDimension(server);
+            tickPlaygroundDimension(server);
         }
 
         if (!UnderWorldConfigHolder.isModEnabled() || data.areEventsPaused()) {
@@ -1197,6 +1277,261 @@ public final class UnderWorldEventDirector {
                 player.teleportTo(theVoid, 8.5D, 65.0D, 8.5D, player.getYRot(), player.getXRot());
             }
         }
+    }
+
+    private static void tickBedrocklessVoidFall(MinecraftServer server) {
+        for (ServerPlayer player : List.copyOf(server.getPlayerList().getPlayers())) {
+            if (player.isSpectator() || !player.isAlive() || player.isOnPortalCooldown()) {
+                continue;
+            }
+            Level level = player.level();
+            if (!isBedrocklessVoidcraftRedirectDim(level)) {
+                continue;
+            }
+            double triggerY = (ModDimensions.isOldCity(level) || ModDimensions.isThePlayground(level))
+                    ? 6.0D
+                    : level.getMinBuildHeight() - 2.0D;
+            if (player.getY() < triggerY) {
+                player.setPortalCooldown(100);
+                player.fallDistance = 0.0F;
+                ModDimensions.sendToVoidcraft(player);
+            }
+        }
+    }
+
+    private static void tickInfiniteCavesDimension(MinecraftServer server) {
+        ServerLevel caves = server.getLevel(ModDimensions.INFINITE_CAVES);
+        if (caves == null) {
+            return;
+        }
+        // Purge any stray vanilla mobs if somehow spawned
+        List<Mob> stray = new ArrayList<>();
+        for (Entity ent : caves.getAllEntities()) {
+            if (ent instanceof Mob mob && !(mob instanceof CaveGiantSpiderEntity) && !(mob instanceof HandsEntity)) {
+                stray.add(mob);
+            }
+        }
+        for (Mob mob : stray) {
+            mob.discard();
+        }
+        if (caves.players().isEmpty()) {
+            return;
+        }
+
+        for (ServerPlayer player : List.copyOf(caves.players())) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
+                continue;
+            }
+            AABB nearby = AABB.ofSize(player.position(), 80.0D, 56.0D, 80.0D);
+            int spiders = caves.getEntitiesOfClass(CaveGiantSpiderEntity.class, nearby).size();
+            int hands = caves.getEntitiesOfClass(HandsEntity.class, nearby).size();
+            if ((spiders + hands) >= 4 || caves.getRandom().nextFloat() >= 0.72F) {
+                continue;
+            }
+            BlockPos spot = findInfiniteCavesSpotAroundPlayer(caves, player, 12, 28);
+            if (spot == null) {
+                continue;
+            }
+            boolean spawnSpider = (caves.getRandom().nextFloat() < 0.74F);
+            if (spawnSpider) {
+                CaveGiantSpiderEntity spider = ModEntities.CAVE_GIANT_SPIDER.get().create(caves);
+                if (spider != null) {
+                    spider.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D,
+                            caves.getRandom().nextFloat() * 360.0F, 0.0F);
+                    spider.finalizeSpawn(caves, caves.getCurrentDifficultyAt(spot), MobSpawnType.NATURAL, null, null);
+                    caves.addFreshEntity(spider);
+                }
+            } else {
+                HandsEntity handsMob = ModEntities.HANDS.get().create(caves);
+                if (handsMob != null) {
+                    handsMob.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D,
+                            caves.getRandom().nextFloat() * 360.0F, 0.0F);
+                    handsMob.finalizeSpawn(caves, caves.getCurrentDifficultyAt(spot), MobSpawnType.NATURAL, null, null);
+                    handsMob.setTarget(player);
+                    caves.addFreshEntity(handsMob);
+                }
+            }
+        }
+    }
+
+    private static void tickVoidcraftDimension(MinecraftServer server) {
+        if (!UnderWorldConfigHolder.isVoidPlayerEnabled()) {
+            return;
+        }
+        ServerLevel vc = server.getLevel(ModDimensions.VOIDCRAFT);
+        if (vc == null || vc.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(vc.players())) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
+                continue;
+            }
+            AABB nearby = AABB.ofSize(player.position(), 84.0D, 48.0D, 84.0D);
+            int existing = vc.getEntitiesOfClass(VoidPlayerEntity.class, nearby).size();
+            if (existing == 0 && vc.getRandom().nextDouble() < UnderWorldConfigHolder.getVoidPlayerSpawnChance()) {
+                triggerVoidPlayerEncounter(vc, player);
+            }
+        }
+    }
+
+    private static void tickPlaygroundDimension(MinecraftServer server) {
+        ServerLevel pg = server.getLevel(ModDimensions.THE_PLAYGROUND);
+        if (pg == null || pg.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(pg.players())) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
+                continue;
+            }
+            if (UnderWorldConfigHolder.isTheJoyEnabled()) {
+                AABB nearby = AABB.ofSize(player.position(), 88.0D, 40.0D, 88.0D);
+                int joyCount = pg.getEntitiesOfClass(TheJoyEntity.class, nearby).size();
+                if (joyCount == 0 && pg.getRandom().nextDouble() < UnderWorldConfigHolder.getTheJoySpawnChance()) {
+                    triggerTheJoyEncounter(pg, player);
+                }
+            }
+            // Occasional Demon Fish swimming inside giant 2nd-floor plastic-ball pools
+            if (player.getY() >= PlaygroundChunkGenerator.POOL_FLOOR_Y - 2.0D) {
+                AABB poolBox = AABB.ofSize(player.position(), 72.0D, 24.0D, 72.0D);
+                int fishCount = pg.getEntitiesOfClass(DemonFishEntity.class, poolBox).size();
+                if (fishCount < 2 && pg.getRandom().nextFloat() < 0.30F) {
+                    BlockPos ballSpot = findPlasticBallsSpotAround(pg, player, 8, 28);
+                    if (ballSpot != null) {
+                        DemonFishEntity fish = ModEntities.DEMON_FISH.get().create(pg);
+                        if (fish != null) {
+                            fish.moveTo(ballSpot.getX() + 0.5D, ballSpot.getY(), ballSpot.getZ() + 0.5D,
+                                    pg.getRandom().nextFloat() * 360.0F, 0.0F);
+                            fish.finalizeSpawn(pg, pg.getCurrentDifficultyAt(ballSpot), MobSpawnType.NATURAL, null, null);
+                            fish.setTarget(player);
+                            pg.addFreshEntity(fish);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @Nullable
+    public static VoidPlayerEntity triggerVoidPlayerEncounter(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = findFloorSpotInRange(level, player, 14, 28,
+                VoidcraftChunkGenerator.FLOOR_Y, VoidcraftChunkGenerator.FLOOR_Y + 8, 4);
+        if (pos == null) {
+            pos = findSpawnPosAroundPlayer(level, player, 12, 24, false);
+        }
+        if (pos == null) {
+            return null;
+        }
+        VoidPlayerEntity vp = ModEntities.VOID_PLAYER.get().create(level);
+        if (vp == null) {
+            return null;
+        }
+        double dx = player.getX() - (pos.getX() + 0.5D);
+        double dz = player.getZ() - (pos.getZ() + 0.5D);
+        float yaw = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+        vp.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);
+        vp.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        level.addFreshEntity(vp);
+        return vp;
+    }
+
+    @Nullable
+    public static TheJoyEntity triggerTheJoyEncounter(ServerLevel level, ServerPlayer player) {
+        int minY = player.getY() >= PlaygroundChunkGenerator.POOL_FLOOR_Y
+                ? PlaygroundChunkGenerator.POOL_SURFACE_Y : PlaygroundChunkGenerator.FLOOR_Y;
+        int maxY = player.getY() >= PlaygroundChunkGenerator.POOL_FLOOR_Y
+                ? PlaygroundChunkGenerator.POOL_SURFACE_Y + 6 : PlaygroundChunkGenerator.FLOOR_Y + 8;
+        BlockPos pos = findFloorSpotInRange(level, player, 14, 28, minY, maxY, 3);
+        if (pos == null) {
+            pos = findSpawnPosAroundPlayer(level, player, 12, 24, true);
+        }
+        if (pos == null) {
+            return null;
+        }
+        TheJoyEntity joy = ModEntities.THE_JOY.get().create(level);
+        if (joy == null) {
+            return null;
+        }
+        joy.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D,
+                level.getRandom().nextFloat() * 360.0F, 0.0F);
+        joy.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        joy.setTarget(player);
+        level.addFreshEntity(joy);
+        level.playSound(null, pos, ModSounds.THE_JOY_HUM.get(), SoundSource.HOSTILE, 1.5F, 1.0F);
+        return joy;
+    }
+
+    @Nullable
+    private static BlockPos findInfiniteCavesSpotAroundPlayer(ServerLevel level, ServerPlayer player, int minDist, int maxDist) {
+        RandomSource rng = level.getRandom();
+        int baseY = player.getBlockY();
+        for (int attempt = 0; attempt < 42; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0D;
+            double dist = minDist + rng.nextDouble() * (maxDist - minDist);
+            int tx = Mth.floor(player.getX() + Math.cos(ang) * dist);
+            int tz = Mth.floor(player.getZ() + Math.sin(ang) * dist);
+            for (int dy = 0; dy <= 14; dy++) {
+                int[] offsets = dy == 0 ? new int[]{0} : new int[]{dy, -dy};
+                for (int off : offsets) {
+                    int ty = Mth.clamp(baseY + off, -58, 120);
+                    BlockPos cand = new BlockPos(tx, ty, tz);
+                    if (isValidCaveSpot(level, cand)) {
+                        return cand;
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static BlockPos findFloorSpotInRange(ServerLevel level, ServerPlayer player,
+                                                 int minDist, int maxDist, int minY, int maxY, int requiredHeadroom) {
+        RandomSource rng = level.getRandom();
+        for (int attempt = 0; attempt < 36; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0D;
+            double dist = minDist + rng.nextDouble() * (maxDist - minDist);
+            int tx = Mth.floor(player.getX() + Math.cos(ang) * dist);
+            int tz = Mth.floor(player.getZ() + Math.sin(ang) * dist);
+            for (int y = minY; y <= maxY; y++) {
+                BlockPos cand = new BlockPos(tx, y + 1, tz);
+                if (!level.getBlockState(cand.below()).isSolidRender(level, cand.below())) {
+                    continue;
+                }
+                if (!level.getFluidState(cand).isEmpty() || !level.getFluidState(cand.below()).isEmpty()) {
+                    continue;
+                }
+                boolean clear = true;
+                for (int h = 0; h < requiredHeadroom; h++) {
+                    if (!level.getBlockState(cand.above(h)).isAir()) {
+                        clear = false;
+                        break;
+                    }
+                }
+                if (clear) {
+                    return cand;
+                }
+            }
+        }
+        return null;
+    }
+
+    @Nullable
+    private static BlockPos findPlasticBallsSpotAround(ServerLevel level, ServerPlayer player, int minDist, int maxDist) {
+        RandomSource rng = level.getRandom();
+        for (int attempt = 0; attempt < 36; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0D;
+            double dist = minDist + rng.nextDouble() * (maxDist - minDist);
+            int tx = Mth.floor(player.getX() + Math.cos(ang) * dist);
+            int tz = Mth.floor(player.getZ() + Math.sin(ang) * dist);
+            for (int y = PlaygroundChunkGenerator.POOL_FLOOR_Y + 2; y <= PlaygroundChunkGenerator.POOL_SURFACE_Y; y++) {
+                BlockPos cand = new BlockPos(tx, y, tz);
+                if (ModFluids.isPlasticBalls(level.getFluidState(cand))
+                        && ModFluids.isPlasticBalls(level.getFluidState(cand.below()))) {
+                    return cand;
+                }
+            }
+        }
+        return null;
     }
 
     private static void tickBrickWorldDimension(MinecraftServer server) {
@@ -2556,7 +2891,9 @@ public final class UnderWorldEventDirector {
                 || !level.getEntitiesOfClass(TheCubeEntity.class, box).isEmpty()
                 || !level.getEntitiesOfClass(LoverGamesEntity.class, box).isEmpty()
                 || !level.getEntitiesOfClass(TheInfectedEntity.class, box).isEmpty()
-                || !level.getEntitiesOfClass(CaveGiantSpiderEntity.class, box).isEmpty();
+                || !level.getEntitiesOfClass(CaveGiantSpiderEntity.class, box).isEmpty()
+                || !level.getEntitiesOfClass(VoidPlayerEntity.class, box).isEmpty()
+                || !level.getEntitiesOfClass(TheJoyEntity.class, box).isEmpty();
     }
 
     @Nullable

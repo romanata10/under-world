@@ -7,12 +7,16 @@
     {
       "structure": "under_world:broken_shaft",
       "weight": 1
+    },
+    {
+      "structure": "under_world:cave_entrance_shaft",
+      "weight": 2
     }
   ],
   "placement": {
     "type": "minecraft:random_spread",
     "salt": 19482731,
-    "spacing": 42,
-    "separation": 18
+    "spacing": 32,
+    "separation": 14
   }
 }

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "under_world:block/its_not_sandstone_top",
+    "side": "under_world:block/its_not_sandstone_side",
+    "bottom": "under_world:block/its_not_sandstone_bottom"
+  }
+}

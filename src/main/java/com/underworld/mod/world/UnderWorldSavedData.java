@@ -43,6 +43,7 @@ public class UnderWorldSavedData extends SavedData {
     private final Map<UUID, Integer> hallReturnTimers = new HashMap<>();
     private final Map<UUID, List<CompoundTag>> confiscatedHallItems = new HashMap<>();
     private final Set<UUID> voidProjectBookPlayers = new HashSet<>();
+    private final Set<UUID> pendingNetherWarps = new HashSet<>();
 
     public UnderWorldSavedData() {}
 
@@ -176,6 +177,15 @@ public class UnderWorldSavedData extends SavedData {
                 }
             }
         }
+        if (tag.contains("PendingNetherWarps", Tag.TAG_LIST)) {
+            ListTag netherList = tag.getList("PendingNetherWarps", Tag.TAG_STRING);
+            for (int i = 0; i < netherList.size(); i++) {
+                try {
+                    data.pendingNetherWarps.add(UUID.fromString(netherList.getString(i)));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
         return data;
     }
 
@@ -268,6 +278,12 @@ public class UnderWorldSavedData extends SavedData {
             bookList.add(StringTag.valueOf(uuid.toString()));
         }
         tag.put("VoidProjectBookPlayers", bookList);
+
+        ListTag netherList = new ListTag();
+        for (UUID uuid : this.pendingNetherWarps) {
+            netherList.add(StringTag.valueOf(uuid.toString()));
+        }
+        tag.put("PendingNetherWarps", netherList);
         return tag;
     }
 
@@ -487,5 +503,23 @@ public class UnderWorldSavedData extends SavedData {
         if (this.voidProjectBookPlayers.add(playerId)) {
             setDirty();
         }
+    }
+
+    public void markPendingNetherWarp(UUID playerId) {
+        if (this.pendingNetherWarps.add(playerId)) {
+            setDirty();
+        }
+    }
+
+    public boolean hasPendingNetherWarp(UUID playerId) {
+        return this.pendingNetherWarps.contains(playerId);
+    }
+
+    public boolean consumePendingNetherWarp(UUID playerId) {
+        boolean removed = this.pendingNetherWarps.remove(playerId);
+        if (removed) {
+            setDirty();
+        }
+        return removed;
     }
 }

@@ -1,6 +1,7 @@
 package com.underworld.mod.client.dimension;
 
 import com.underworld.mod.entity.TheMimicEntity;
+import com.underworld.mod.entity.VoidPlayerEntity;
 import com.underworld.mod.registry.ModEffects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.AABB;
@@ -31,10 +32,17 @@ public final class ClientHorrorEffectsHandler {
             pitchDelta += (float) Math.cos(time * 2.3F) * 2.2F;
         }
 
-        // Transformed the_mimic chasing nearby: ominous dread tremor & screen shake
-        double mimicStrength = getClosestTransformedMimicStrength(mc);
-        if (mimicStrength > 0.0D) {
-            float shake = (float) mimicStrength;
+        // Joy effect (Survival/Adventure only): dizzying manic camera sway
+        if (mc.player.hasEffect(ModEffects.JOY.get()) && !mc.player.isCreative() && !mc.player.isSpectator()) {
+            rollDelta += (float) Math.sin(time * 3.4F) * 6.5F;
+            yawDelta += (float) Math.cos(time * 2.7F) * 1.8F;
+            pitchDelta += (float) Math.sin(time * 3.1F) * 1.4F;
+        }
+
+        // Transformed the_mimic or Void Player chasing nearby: ominous dread tremor & screen shake
+        double dreadStrength = Math.max(getClosestTransformedMimicStrength(mc), getClosestVoidPlayerStrength(mc));
+        if (dreadStrength > 0.0D) {
+            float shake = (float) dreadStrength;
             yawDelta += (float) Math.sin(time * 47.0F) * 1.9F * shake;
             pitchDelta += (float) Math.cos(time * 53.0F) * 1.7F * shake;
             rollDelta += (float) Math.sin(time * 39.0F) * 2.6F * shake;
@@ -61,12 +69,34 @@ public final class ClientHorrorEffectsHandler {
             fov += Math.sin(time * 2.9F) * 18.0D + Math.sin(time * 7.1F) * 6.5D;
         }
 
-        double mimicStrength = getClosestTransformedMimicStrength(mc);
-        if (mimicStrength > 0.0D) {
-            fov -= 6.5D * mimicStrength * (0.5D + 0.5D * Math.sin(time * 18.0F));
+        if (mc.player.hasEffect(ModEffects.JOY.get()) && !mc.player.isCreative() && !mc.player.isSpectator()) {
+            fov += Math.sin(time * 4.5F) * 9.0D;
+        }
+
+        double dreadStrength = Math.max(getClosestTransformedMimicStrength(mc), getClosestVoidPlayerStrength(mc));
+        if (dreadStrength > 0.0D) {
+            fov -= 6.5D * dreadStrength * (0.5D + 0.5D * Math.sin(time * 18.0F));
         }
 
         event.setFOV(Math.max(30.0D, Math.min(135.0D, fov)));
+    }
+
+    private static double getClosestVoidPlayerStrength(Minecraft mc) {
+        if (mc.player == null || mc.level == null) return 0.0D;
+        AABB box = mc.player.getBoundingBox().inflate(22.0D);
+        List<VoidPlayerEntity> vps = mc.level.getEntitiesOfClass(VoidPlayerEntity.class, box, VoidPlayerEntity::isTransformed);
+        double bestDistSq = 22.0D * 22.0D;
+        boolean found = false;
+        for (VoidPlayerEntity vp : vps) {
+            double dSq = vp.distanceToSqr(mc.player);
+            if (dSq < bestDistSq) {
+                bestDistSq = dSq;
+                found = true;
+            }
+        }
+        if (!found) return 0.0D;
+        double dist = Math.sqrt(bestDistSq);
+        return Math.max(0.0D, Math.min(1.0D, 1.0D - (dist / 22.0D)));
     }
 
     private static double getClosestTransformedMimicStrength(Minecraft mc) {

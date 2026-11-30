@@ -6,6 +6,8 @@ import com.underworld.mod.block.FunPlantBlock;
 import com.underworld.mod.block.MazePortalBlock;
 import com.underworld.mod.block.MazeTeleporterBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -605,6 +607,210 @@ public final class ModBlocks {
                     .noLootTable()
                     .lightLevel(s -> 15)
                     .sound(SoundType.GLASS)));
+
+    // v2.9.0 blocks: Infinite Caves, Voidcraft ("its not ..."), The Playground & Plastic Balls fluid
+    public static final RegistryObject<Block> INFINITE_CAVES_PORTAL = BLOCKS.register("infinite_caves_portal",
+            () -> new com.underworld.mod.block.InfiniteCavesPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 11)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> CAVES_OLD_CITY_PORTAL = BLOCKS.register("caves_old_city_portal",
+            () -> new com.underworld.mod.block.CavesOldCityPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_ORANGE)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 12)
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> PLAYGROUND_PORTAL = BLOCKS.register("playground_portal",
+            () -> new com.underworld.mod.block.PlaygroundPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 14)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> PLAYGROUND_EXIT_PORTAL = BLOCKS.register("playground_exit_portal",
+            () -> new com.underworld.mod.block.PlaygroundExitPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 15)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> ITS_NOT_GRASS = BLOCKS.register("its_not_grass",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GREEN)
+                    .strength(0.8F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> ITS_NOT_DIRT = BLOCKS.register("its_not_dirt",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.DIRT)
+                    .strength(0.8F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> ITS_NOT_STONE = BLOCKS.register("its_not_stone",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .strength(1.2F, 4.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> ITS_NOT_COBBLESTONE = BLOCKS.register("its_not_cobblestone",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .strength(1.4F, 4.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> ITS_NOT_SANDSTONE = BLOCKS.register("its_not_sandstone",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SAND)
+                    .strength(1.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> ITS_NOT_PLANKS = BLOCKS.register("its_not_planks",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(1.1F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> ITS_NOT_LEAVES = BLOCKS.register("its_not_leaves",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.PLANT)
+                    .strength(0.5F)
+                    .sound(SoundType.GRASS)));
+
+    public static final RegistryObject<Block> ITS_NOT_WOOL = BLOCKS.register("its_not_wool",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(0.8F)
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> ITS_NOT_LIME_CONCRETE = BLOCKS.register("its_not_lime_concrete",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_GREEN)
+                    .strength(1.2F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> ITS_NOT_GLOWSTONE = BLOCKS.register("its_not_glowstone",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .strength(1.0F)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> ITS_NOT_GLASS = BLOCKS.register("its_not_glass",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .strength(0.6F)
+                    .noOcclusion()
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> VOIDCRAFT_RED_BED = BLOCKS.register("voidcraft_red_bed",
+            () -> new com.underworld.mod.block.VoidcraftRedBedBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .noOcclusion()
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> PLAYGROUND_TILE_RED = BLOCKS.register("playground_tile_red",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(1.2F)
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> PLAYGROUND_TILE_BLUE = BLOCKS.register("playground_tile_blue",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .strength(1.2F)
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> PLAYGROUND_TILE_YELLOW = BLOCKS.register("playground_tile_yellow",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .strength(1.2F)
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> PLAYGROUND_TILE_GREEN = BLOCKS.register("playground_tile_green",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GREEN)
+                    .strength(1.2F)
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> PLAYGROUND_TURF = BLOCKS.register("playground_turf",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_GREEN)
+                    .strength(0.9F)
+                    .sound(SoundType.GRASS)));
+
+    public static final RegistryObject<Block> PLAYGROUND_WATER_TILE = BLOCKS.register("playground_water_tile",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(1.2F)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> PLAYGROUND_CLOUD_CEILING = BLOCKS.register("playground_cloud_ceiling",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(1.6F)
+                    .lightLevel(s -> 11)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> PLAYGROUND_CEILING_LIGHT = BLOCKS.register("playground_ceiling_light",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .strength(1.4F)
+                    .lightLevel(s -> 15)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> PLAYGROUND_POOL_TILE = BLOCKS.register("playground_pool_tile",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .strength(1.8F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> PLAYGROUND_WALL_MURAL = BLOCKS.register("playground_wall_mural",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(1.6F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> PLAYGROUND_PLASTIC_RED = BLOCKS.register("playground_plastic_red",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(1.2F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> PLAYGROUND_PLASTIC_BLUE = BLOCKS.register("playground_plastic_blue",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .strength(1.2F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> PLAYGROUND_PLASTIC_YELLOW = BLOCKS.register("playground_plastic_yellow",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .strength(1.2F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<LiquidBlock> PLASTIC_BALLS_BLOCK = BLOCKS.register("plastic_balls",
+            () -> new LiquidBlock(ModFluids.PLASTIC_BALLS_SOURCE,
+                    BlockBehaviour.Properties.copy(Blocks.WATER)
+                            .mapColor(MapColor.COLOR_MAGENTA)
+                            .noCollission()
+                            .strength(100.0F)
+                            .noLootTable()));
 
     private ModBlocks() {}
 }

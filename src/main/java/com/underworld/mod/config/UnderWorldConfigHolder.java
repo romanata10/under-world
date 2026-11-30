@@ -129,6 +129,14 @@ public final class UnderWorldConfigHolder {
             c.caveGiantSpiderEnabled.set(fzzyConfig.caveGiantSpider.caveGiantSpiderEnabled.get());
             c.caveGiantSpiderSpawnChance.set(fzzyConfig.caveGiantSpider.caveGiantSpiderSpawnChance.get());
 
+            c.voidPlayerEnabled.set(fzzyConfig.voidPlayer.voidPlayerEnabled.get());
+            c.voidPlayerSpawnChance.set(fzzyConfig.voidPlayer.voidPlayerSpawnChance.get());
+            c.voidPlayerKickOnKill.set(fzzyConfig.voidPlayer.voidPlayerKickOnKill.get());
+
+            c.theJoyEnabled.set(fzzyConfig.theJoy.theJoyEnabled.get());
+            c.theJoySpawnChance.set(fzzyConfig.theJoy.theJoySpawnChance.get());
+            c.joyDurationTicks.set(fzzyConfig.theJoy.joyDurationTicks.get());
+
             c.funWorldEnabled.set(fzzyConfig.dimensions.funWorldEnabled.get());
             c.funWorldTimeSpeedMultiplier.set(fzzyConfig.dimensions.funWorldTimeSpeedMultiplier.get());
             c.coralReefEnabled.set(fzzyConfig.dimensions.coralReefEnabled.get());
@@ -234,6 +242,14 @@ public final class UnderWorldConfigHolder {
 
             fzzyConfig.caveGiantSpider.caveGiantSpiderEnabled.trySet(c.caveGiantSpiderEnabled.get());
             fzzyConfig.caveGiantSpider.caveGiantSpiderSpawnChance.trySet(c.caveGiantSpiderSpawnChance.get());
+
+            fzzyConfig.voidPlayer.voidPlayerEnabled.trySet(c.voidPlayerEnabled.get());
+            fzzyConfig.voidPlayer.voidPlayerSpawnChance.trySet(c.voidPlayerSpawnChance.get());
+            fzzyConfig.voidPlayer.voidPlayerKickOnKill.trySet(c.voidPlayerKickOnKill.get());
+
+            fzzyConfig.theJoy.theJoyEnabled.trySet(c.theJoyEnabled.get());
+            fzzyConfig.theJoy.theJoySpawnChance.trySet(c.theJoySpawnChance.get());
+            fzzyConfig.theJoy.joyDurationTicks.trySet(c.joyDurationTicks.get());
 
             fzzyConfig.dimensions.funWorldEnabled.trySet(c.funWorldEnabled.get());
             fzzyConfig.dimensions.funWorldTimeSpeedMultiplier.trySet(c.funWorldTimeSpeedMultiplier.get());
@@ -375,5 +391,29 @@ public final class UnderWorldConfigHolder {
 
     public static int getCoralReefTimeSpeedMultiplier() {
         return fzzyConfig == null ? 2 : fzzyConfig.dimensions.coralReefTimeSpeedMultiplier.get();
+    }
+
+    public static boolean isVoidPlayerEnabled() {
+        return fzzyConfig == null || fzzyConfig.voidPlayer.voidPlayerEnabled.get();
+    }
+
+    public static double getVoidPlayerSpawnChance() {
+        return fzzyConfig == null ? 0.32D : fzzyConfig.voidPlayer.voidPlayerSpawnChance.get();
+    }
+
+    public static boolean isVoidPlayerKickOnKill() {
+        return fzzyConfig == null || fzzyConfig.voidPlayer.voidPlayerKickOnKill.get();
+    }
+
+    public static boolean isTheJoyEnabled() {
+        return fzzyConfig == null || fzzyConfig.theJoy.theJoyEnabled.get();
+    }
+
+    public static double getTheJoySpawnChance() {
+        return fzzyConfig == null ? 0.28D : fzzyConfig.theJoy.theJoySpawnChance.get();
+    }
+
+    public static int getJoyDurationTicks() {
+        return fzzyConfig == null ? 320 : fzzyConfig.theJoy.joyDurationTicks.get();
     }
 }

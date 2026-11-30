@@ -174,6 +174,7 @@ public class HandsEntity extends Monster implements GeoEntity {
         this.setChaseTicks(duration);
         if (reason != MobSpawnType.COMMAND
                 && !ModDimensions.isUnderVoid(level.getLevel())
+                && !ModDimensions.isInfiniteCaves(level.getLevel())
                 && level.getRandom().nextDouble() < UnderWorldConfigHolder.getHandsMimicChance()) {
             this.setDisguiseId(level.getRandom().nextInt(DISGUISE_COUNT));
             this.setState(STATE_EMERGE);

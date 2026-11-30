@@ -107,6 +107,21 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> CORAL_REEF_WARP = register("coral_reef_warp");
     public static final RegistryObject<SoundEvent> MUSIC_CORAL_REEF = register("music_coral_reef");
 
+    // v2.9.0 sounds (Infinite Caves, Voidcraft, The Playground)
+    public static final RegistryObject<SoundEvent> INFINITE_CAVES_WARP = register("infinite_caves_warp");
+    public static final RegistryObject<SoundEvent> MUSIC_INFINITE_CAVES = register("music_infinite_caves");
+    public static final RegistryObject<SoundEvent> VOIDCRAFT_WARP = register("voidcraft_warp");
+    public static final RegistryObject<SoundEvent> VOID_PLAYER_TRANSFORM = register("void_player_transform");
+    public static final RegistryObject<SoundEvent> VOID_PLAYER_CHASE = register("void_player_chase");
+    public static final RegistryObject<SoundEvent> VOID_PLAYER_KICK = register("void_player_kick");
+    public static final RegistryObject<SoundEvent> VOIDCRAFT_BED_WAKE = register("voidcraft_bed_wake");
+    public static final RegistryObject<SoundEvent> MUSIC_VOIDCRAFT = register("music_voidcraft");
+    public static final RegistryObject<SoundEvent> PLAYGROUND_WARP = register("playground_warp");
+    public static final RegistryObject<SoundEvent> THE_JOY_HUM = register("the_joy_hum");
+    public static final RegistryObject<SoundEvent> THE_JOY_CATCH = register("the_joy_catch");
+    public static final RegistryObject<SoundEvent> JOY_LAUGH = register("joy_laugh");
+    public static final RegistryObject<SoundEvent> MUSIC_PLAYGROUND = register("music_playground");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> register(String name) {

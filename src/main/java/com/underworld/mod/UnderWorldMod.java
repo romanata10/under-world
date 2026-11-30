@@ -12,6 +12,7 @@ import com.underworld.mod.registry.ModBlocks;
 import com.underworld.mod.registry.ModChunkGenerators;
 import com.underworld.mod.registry.ModEffects;
 import com.underworld.mod.registry.ModEntities;
+import com.underworld.mod.registry.ModFluids;
 import com.underworld.mod.registry.ModItems;
 import com.underworld.mod.registry.ModSounds;
 import com.underworld.mod.registry.ModStructures;
@@ -37,6 +38,8 @@ public final class UnderWorldMod {
         IEventBus modEventBus = FMLJavaModLoadingContext.get().getModEventBus();
 
         ModBlocks.BLOCKS.register(modEventBus);
+        ModFluids.FLUID_TYPES.register(modEventBus);
+        ModFluids.FLUIDS.register(modEventBus);
         ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
         ModEntities.ENTITIES.register(modEventBus);
         ModEffects.MOB_EFFECTS.register(modEventBus);

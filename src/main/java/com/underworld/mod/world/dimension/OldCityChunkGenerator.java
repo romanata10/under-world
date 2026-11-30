@@ -155,13 +155,12 @@ public class OldCityChunkGenerator extends ChunkGenerator {
                 int wz = minZ + lz;
                 BlockState top = getPlayMatTopBlock(wx, wz);
 
-                pos.set(lx, -64, lz);
-                chunk.setBlockState(pos, deepWool, false);
-                for (int y = -63; y < 50; y++) {
+                // Thin wool crust down to Y=48 (no bedrock beneath -> digging down drops into Voidcraft)
+                for (int y = 48; y < 52; y++) {
                     pos.set(lx, y, lz);
                     chunk.setBlockState(pos, deepWool, false);
                 }
-                for (int y = 50; y < 62; y++) {
+                for (int y = 52; y < 62; y++) {
                     pos.set(lx, y, lz);
                     chunk.setBlockState(pos, subWool, false);
                 }
@@ -199,9 +198,18 @@ public class OldCityChunkGenerator extends ChunkGenerator {
                 placeWoolHouseWithBasement(chunk, minX, minZ, bx + 15, bz + 15, variantA);
                 placeWoolHouseWithBasement(chunk, minX, minZ, bx + 31, bz + 31, variantB);
 
+                // Rare playground structure with a portal to The Playground in its center
+                boolean hasPlayground = (sx == 1 && sz == 0)
+                        || (!(sx == 0 && sz == 0) && Math.floorMod(sx * 5 + sz * 3, 7) == 0);
+                if (hasPlayground) {
+                    placeWoolPlaygroundEntrance(chunk, minX, minZ, bx + 34, bz + 14);
+                }
+
                 // Wool trees along lawns
                 placeWoolTree(chunk, minX, minZ, bx + 8, bz + 34);
-                placeWoolTree(chunk, minX, minZ, bx + 38, bz + 8);
+                if (!hasPlayground) {
+                    placeWoolTree(chunk, minX, minZ, bx + 38, bz + 8);
+                }
                 placeWoolTree(chunk, minX, minZ, bx + 23, bz + 21);
 
                 // Wool streetlamps along roads
@@ -370,6 +378,60 @@ public class OldCityChunkGenerator extends ChunkGenerator {
         setInChunk(chunk, minX, minZ, wx, FLOOR_Y + 5, wz, Blocks.YELLOW_WOOL.defaultBlockState());
     }
 
+    private static void placeWoolPlaygroundEntrance(ChunkAccess chunk, int minX, int minZ, int cx, int cz) {
+        if (cx + 5 < minX || cx - 5 >= minX + 16 || cz + 5 < minZ || cz - 5 >= minZ + 16) {
+            return;
+        }
+        BlockState redMat = ModBlocks.PLAYGROUND_TILE_RED.get().defaultBlockState();
+        BlockState blueMat = ModBlocks.PLAYGROUND_TILE_BLUE.get().defaultBlockState();
+        BlockState yellowMat = ModBlocks.PLAYGROUND_TILE_YELLOW.get().defaultBlockState();
+        BlockState greenMat = ModBlocks.PLAYGROUND_TILE_GREEN.get().defaultBlockState();
+        BlockState pRed = ModBlocks.PLAYGROUND_PLASTIC_RED.get().defaultBlockState();
+        BlockState pBlue = ModBlocks.PLAYGROUND_PLASTIC_BLUE.get().defaultBlockState();
+        BlockState pYellow = ModBlocks.PLAYGROUND_PLASTIC_YELLOW.get().defaultBlockState();
+        BlockState portal = ModBlocks.PLAYGROUND_PORTAL.get().defaultBlockState();
+
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                int wx = cx + dx;
+                int wz = cz + dz;
+                int pat = (Math.floorDiv(dx + 4, 2) + Math.floorDiv(dz + 4, 2)) & 3;
+                BlockState floorTile = switch (pat) {
+                    case 0 -> redMat;
+                    case 1 -> blueMat;
+                    case 2 -> yellowMat;
+                    default -> greenMat;
+                };
+                setInChunk(chunk, minX, minZ, wx, FLOOR_Y, wz, floorTile);
+                boolean corner = Math.abs(dx) == 4 && Math.abs(dz) == 4;
+                for (int dy = 1; dy <= 5; dy++) {
+                    if (dy == 5) {
+                        setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz,
+                                (dx == 0 && dz == 0)
+                                        ? ModBlocks.PLAYGROUND_CEILING_LIGHT.get().defaultBlockState()
+                                        : ((dx + dz) % 2 == 0 ? pYellow : pBlue));
+                    } else if (corner) {
+                        setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, pRed);
+                    } else {
+                        setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, Blocks.AIR.defaultBlockState());
+                    }
+                }
+            }
+        }
+        // Central portal arch to The Playground
+        for (int dy = 1; dy <= 4; dy++) {
+            if (dy == 4) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    setInChunk(chunk, minX, minZ, cx + dx, FLOOR_Y + dy, cz, pYellow);
+                }
+            } else {
+                setInChunk(chunk, minX, minZ, cx - 1, FLOOR_Y + dy, cz, pBlue);
+                setInChunk(chunk, minX, minZ, cx, FLOOR_Y + dy, cz, portal);
+                setInChunk(chunk, minX, minZ, cx + 1, FLOOR_Y + dy, cz, pBlue);
+            }
+        }
+    }
+
     private static void setInChunk(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, BlockState state) {
         int lx = wx - minX;
         int lz = wz - minZ;
@@ -390,7 +452,8 @@ public class OldCityChunkGenerator extends ChunkGenerator {
         BlockState[] states = new BlockState[height];
         for (int i = 0; i < height; i++) {
             int y = minY + i;
-            if (y < 50) states[i] = Blocks.BLACK_WOOL.defaultBlockState();
+            if (y < 48) states[i] = Blocks.AIR.defaultBlockState();
+            else if (y < 52) states[i] = Blocks.BLACK_WOOL.defaultBlockState();
             else if (y < 62) states[i] = Blocks.GRAY_WOOL.defaultBlockState();
             else if (y < FLOOR_Y) states[i] = Blocks.WHITE_WOOL.defaultBlockState();
             else if (y == FLOOR_Y) states[i] = getPlayMatTopBlock(x, z);

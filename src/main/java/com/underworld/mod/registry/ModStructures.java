@@ -3,6 +3,8 @@ package com.underworld.mod.registry;
 import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.world.structure.BrokenShaftPiece;
 import com.underworld.mod.world.structure.BrokenShaftStructure;
+import com.underworld.mod.world.structure.CaveEntranceShaftPiece;
+import com.underworld.mod.world.structure.CaveEntranceShaftStructure;
 import com.underworld.mod.world.structure.ClockStatuePiece;
 import com.underworld.mod.world.structure.ClockStatueStructure;
 import com.underworld.mod.world.structure.CobblestoneColumnPiece;
@@ -69,6 +71,9 @@ public final class ModStructures {
     public static final RegistryObject<StructureType<CobblestoneColumnStructure>> COBBLESTONE_COLUMN =
             STRUCTURE_TYPES.register("cobblestone_column", () -> () -> CobblestoneColumnStructure.CODEC);
 
+    public static final RegistryObject<StructureType<CaveEntranceShaftStructure>> CAVE_ENTRANCE_SHAFT =
+            STRUCTURE_TYPES.register("cave_entrance_shaft", () -> () -> CaveEntranceShaftStructure.CODEC);
+
     public static final RegistryObject<StructurePieceType> VOID_SHRINE_PIECE =
             STRUCTURE_PIECES.register("void_shrine", () -> (StructurePieceType.ContextlessType) VoidShrinePiece::new);
 
@@ -101,6 +106,9 @@ public final class ModStructures {
 
     public static final RegistryObject<StructurePieceType> COBBLESTONE_COLUMN_PIECE =
             STRUCTURE_PIECES.register("cobblestone_column", () -> (StructurePieceType.ContextlessType) CobblestoneColumnPiece::new);
+
+    public static final RegistryObject<StructurePieceType> CAVE_ENTRANCE_SHAFT_PIECE =
+            STRUCTURE_PIECES.register("cave_entrance_shaft", () -> (StructurePieceType.ContextlessType) CaveEntranceShaftPiece::new);
 
     private ModStructures() {}
 }
