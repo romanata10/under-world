@@ -23,7 +23,7 @@ public class UnderWorldWikiScreen extends Screen {
     private record WikiEntry(String id, int accentColor) {}
 
     private static final WikiEntry[][] CATEGORY_ENTRIES = {
-            // 0: All 14 Entities
+            // 0: All 20 Entities
             {
                     new WikiEntry("entity.friend", 0xFF55FF99),
                     new WikiEntry("entity.hands", 0xFFE63946),
@@ -42,9 +42,11 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("entity.humans", 0xFF6699EE),
                     new WikiEntry("entity.wool_sandworm", 0xFFE68A5C),
                     new WikiEntry("entity.pipe_master_200", 0xFF28B848),
-                    new WikiEntry("entity.the_older_models", 0xFFF0F4FA)
+                    new WikiEntry("entity.the_older_models", 0xFFF0F4FA),
+                    new WikiEntry("entity.the_cube", 0xFF0A0A0E),
+                    new WikiEntry("entity.lover_games_1337", 0xFFE8C838)
             },
-            // 1: All 15 Dimensions
+            // 1: All 17 Dimensions
             {
                     new WikiEntry("dim.fun_world", 0xFF6CE63E),
                     new WikiEntry("dim.maze", 0xFFB83030),
@@ -60,7 +62,9 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("dim.freedom", 0xFFE2E6EC),
                     new WikiEntry("dim.pipes_dreams", 0xFFE63946),
                     new WikiEntry("dim.the_hall", 0xFFFFFFFF),
-                    new WikiEntry("dim.beta_ai", 0xFF568CFF)
+                    new WikiEntry("dim.beta_ai", 0xFF568CFF),
+                    new WikiEntry("dim.the_void", 0xFFE8ECF2),
+                    new WikiEntry("dim.brick_world", 0xFF56D854)
             },
             // 2: Blocks, Items & Effects
             {

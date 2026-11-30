@@ -2,6 +2,7 @@ package com.underworld.mod.entity;
 
 import com.underworld.mod.config.UnderWorldConfigHolder;
 import com.underworld.mod.event.UnderWorldEventDirector;
+import com.underworld.mod.registry.ModDimensions;
 import com.underworld.mod.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -17,13 +18,18 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
@@ -47,9 +53,20 @@ public class HandsEntity extends Monster implements GeoEntity {
     private static final int STATE_CHASE = 1;
     private static final int STATE_BURROW = 2;
 
+    public static final int DISGUISE_NONE = -1;
+    public static final int DISGUISE_COW = 0;
+    public static final int DISGUISE_PIG = 1;
+    public static final int DISGUISE_SHEEP = 2;
+    public static final int DISGUISE_CHICKEN = 3;
+    public static final int DISGUISE_CREEPER = 4;
+    public static final int DISGUISE_ZOMBIE = 5;
+    public static final int DISGUISE_COUNT = 6;
+
     private static final EntityDataAccessor<Integer> DATA_STATE =
             SynchedEntityData.defineId(HandsEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_CHASE_TICKS =
+            SynchedEntityData.defineId(HandsEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_DISGUISE =
             SynchedEntityData.defineId(HandsEntity.class, EntityDataSerializers.INT);
 
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("misc.idle");
@@ -81,14 +98,70 @@ public class HandsEntity extends Monster implements GeoEntity {
         super.defineSynchedData();
         this.entityData.define(DATA_STATE, STATE_EMERGE);
         this.entityData.define(DATA_CHASE_TICKS, 1200);
+        this.entityData.define(DATA_DISGUISE, DISGUISE_NONE);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (DATA_DISGUISE.equals(key)) {
+            this.refreshDimensions();
+        }
+    }
+
+    @Override
+    public EntityDimensions getDimensions(Pose pose) {
+        return switch (this.getDisguiseId()) {
+            case DISGUISE_COW -> EntityDimensions.scalable(0.9F, 1.4F);
+            case DISGUISE_PIG -> EntityDimensions.scalable(0.9F, 0.9F);
+            case DISGUISE_SHEEP -> EntityDimensions.scalable(0.9F, 1.3F);
+            case DISGUISE_CHICKEN -> EntityDimensions.scalable(0.45F, 0.72F);
+            case DISGUISE_CREEPER -> EntityDimensions.scalable(0.6F, 1.7F);
+            case DISGUISE_ZOMBIE -> EntityDimensions.scalable(0.6F, 1.95F);
+            default -> super.getDimensions(pose);
+        };
     }
 
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.15D, true));
+        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.15D, true) {
+            @Override
+            public boolean canUse() {
+                return !HandsEntity.this.isDisguised() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return !HandsEntity.this.isDisguised() && super.canContinueToUse();
+            }
+        });
+        this.goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 0.55D) {
+            @Override
+            public boolean canUse() {
+                return HandsEntity.this.isDisguised() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return HandsEntity.this.isDisguised() && super.canContinueToUse();
+            }
+        });
+        this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 10.0F) {
+            @Override
+            public boolean canUse() {
+                return HandsEntity.this.isDisguised() && super.canUse();
+            }
+        });
+        this.goalSelector.addGoal(4, new RandomLookAroundGoal(this) {
+            @Override
+            public boolean canUse() {
+                return HandsEntity.this.isDisguised() && super.canUse();
+            }
+        });
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, false));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, false, false,
+                target -> !HandsEntity.this.isDisguised()));
     }
 
     @Override
@@ -99,8 +172,58 @@ public class HandsEntity extends Monster implements GeoEntity {
                 ? UnderWorldConfigHolder.get().hands.handsChaseDurationTicks.get()
                 : 1200;
         this.setChaseTicks(duration);
-        this.setState(STATE_EMERGE);
+        if (reason != MobSpawnType.COMMAND
+                && !ModDimensions.isUnderVoid(level.getLevel())
+                && level.getRandom().nextDouble() < UnderWorldConfigHolder.getHandsMimicChance()) {
+            this.setDisguiseId(level.getRandom().nextInt(DISGUISE_COUNT));
+            this.setState(STATE_EMERGE);
+            this.playedIntroSound = true;
+        } else {
+            this.setDisguiseId(DISGUISE_NONE);
+            this.setState(STATE_EMERGE);
+        }
         return data;
+    }
+
+    public int getDisguiseId() {
+        return this.entityData.get(DATA_DISGUISE);
+    }
+
+    public boolean isDisguised() {
+        return this.getDisguiseId() >= 0;
+    }
+
+    public void setDisguiseId(int disguiseId) {
+        this.entityData.set(DATA_DISGUISE, disguiseId);
+        this.refreshDimensions();
+    }
+
+    public void disguiseRandomly() {
+        this.setDisguiseId(this.random.nextInt(DISGUISE_COUNT));
+        this.setTarget(null);
+        this.playedIntroSound = true;
+    }
+
+    public void revealTrueForm(ServerLevel serverLevel, @Nullable Entity attacker) {
+        if (!this.isDisguised()) {
+            return;
+        }
+        this.setDisguiseId(DISGUISE_NONE);
+        this.setState(STATE_CHASE);
+        int duration = UnderWorldConfigHolder.get() != null
+                ? UnderWorldConfigHolder.get().hands.handsChaseDurationTicks.get()
+                : 1200;
+        this.setChaseTicks(duration);
+        this.playedIntroSound = true;
+        if (attacker instanceof Player player && !player.isCreative() && !player.isSpectator() && player.isAlive()) {
+            this.setTarget(player);
+        }
+        serverLevel.sendParticles(ParticleTypes.SQUID_INK, this.getX(), this.getY() + 1.2D, this.getZ(),
+                26, 0.65D, 0.9D, 0.65D, 0.08D);
+        serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, this.getX(), this.getY() + 1.2D, this.getZ(),
+                18, 0.55D, 0.8D, 0.55D, 0.04D);
+        serverLevel.playSound(null, this.blockPosition(), ModSounds.HANDS_SCREAM.get(), SoundSource.HOSTILE, 2.2F, 0.92F);
+        serverLevel.playSound(null, this.blockPosition(), ModSounds.HANDS_GLITCH.get(), SoundSource.HOSTILE, 1.9F, 1.0F);
     }
 
     public int getState() {
@@ -126,6 +249,7 @@ public class HandsEntity extends Monster implements GeoEntity {
         tag.putInt("ChaseTicks", this.getChaseTicks());
         tag.putInt("EmergeTicks", this.emergeTicks);
         tag.putInt("BurrowTicks", this.burrowTicks);
+        tag.putInt("HandsDisguise", this.getDisguiseId());
     }
 
     @Override
@@ -135,13 +259,22 @@ public class HandsEntity extends Monster implements GeoEntity {
         if (tag.contains("ChaseTicks")) this.setChaseTicks(tag.getInt("ChaseTicks"));
         if (tag.contains("EmergeTicks")) this.emergeTicks = tag.getInt("EmergeTicks");
         if (tag.contains("BurrowTicks")) this.burrowTicks = tag.getInt("BurrowTicks");
+        if (tag.contains("HandsDisguise")) this.setDisguiseId(tag.getInt("HandsDisguise"));
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (!this.level().isClientSide && this.isDisguised() && this.level() instanceof ServerLevel serverLevel) {
+            revealTrueForm(serverLevel, source.getEntity());
+        }
+        return super.hurt(source, amount);
     }
 
     @Override
     public void tick() {
         super.tick();
         if (this.level().isClientSide) {
-            if (this.getState() == STATE_BURROW) {
+            if (!this.isDisguised() && this.getState() == STATE_BURROW) {
                 BlockPos below = this.blockPosition().below();
                 BlockState state = this.level().getBlockState(below);
                 this.level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, state),
@@ -154,6 +287,11 @@ public class HandsEntity extends Monster implements GeoEntity {
         }
 
         ServerLevel serverLevel = (ServerLevel) this.level();
+        if (this.isDisguised()) {
+            this.setTarget(null);
+            return;
+        }
+
         if (!this.playedIntroSound) {
             this.playedIntroSound = true;
             serverLevel.playSound(null, this.blockPosition(), ModSounds.HANDS_SCREAM.get(), SoundSource.HOSTILE, 2.2F, 0.95F);
@@ -253,6 +391,9 @@ public class HandsEntity extends Monster implements GeoEntity {
 
     @Override
     public boolean doHurtTarget(Entity target) {
+        if (this.isDisguised()) {
+            return false;
+        }
         this.triggerAnim("Actions", "attack");
         if (!this.level().isClientSide && this.level() instanceof ServerLevel serverLevel) {
             serverLevel.playSound(null, this.blockPosition(), ModSounds.HANDS_SCREAM.get(), SoundSource.HOSTILE, 2.0F, 1.05F);

@@ -5,6 +5,7 @@ import com.underworld.mod.config.UnderWorldConfigHolder;
 import com.underworld.mod.event.UnderWorldEventDirector;
 import com.underworld.mod.world.UnderWorldSavedData;
 import com.underworld.mod.world.dimension.BetaAiChunkGenerator;
+import com.underworld.mod.world.dimension.BrickWorldChunkGenerator;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
@@ -15,11 +16,14 @@ import com.underworld.mod.world.dimension.OldCityChunkGenerator;
 import com.underworld.mod.world.dimension.PipesDreamsChunkGenerator;
 import com.underworld.mod.world.dimension.PlainsChunkGenerator;
 import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
+import com.underworld.mod.world.dimension.TheVoidChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
 import com.underworld.mod.world.dimension.UnderVoidChunkGenerator;
 import com.underworld.mod.world.dimension.WindOceanChunkGenerator;
 import com.underworld.mod.world.dimension.XpDesktopChunkGenerator;
+import com.underworld.mod.world.structure.StructureBuildUtil;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -36,9 +40,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ButtonBlock;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.portal.PortalInfo;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.ITeleporter;
@@ -79,6 +89,10 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_hall"));
     public static final ResourceKey<Level> BETA_AI =
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("beta_ai_test_01_void_underinternet_404"));
+    public static final ResourceKey<Level> THE_VOID =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_void"));
+    public static final ResourceKey<Level> THE_OTHER_BRICK_WORLD =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_other_brick_world"));
 
     public static final ResourceKey<DimensionType> THE_FUN_WORLD_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_fun_world"));
@@ -110,6 +124,10 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_hall"));
     public static final ResourceKey<DimensionType> BETA_AI_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("beta_ai_test_01_void_underinternet_404"));
+    public static final ResourceKey<DimensionType> THE_VOID_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_void"));
+    public static final ResourceKey<DimensionType> THE_OTHER_BRICK_WORLD_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_other_brick_world"));
 
     private ModDimensions() {}
 
@@ -171,6 +189,14 @@ public final class ModDimensions {
 
     public static boolean isBetaAi(@Nullable Level level) {
         return level != null && level.dimension().equals(BETA_AI);
+    }
+
+    public static boolean isTheVoid(@Nullable Level level) {
+        return level != null && level.dimension().equals(THE_VOID);
+    }
+
+    public static boolean isOtherBrickWorld(@Nullable Level level) {
+        return level != null && level.dimension().equals(THE_OTHER_BRICK_WORLD);
     }
 
     public static boolean isAnyUnderWorldDimension(@Nullable Level level) {
@@ -636,6 +662,115 @@ public final class ModDimensions {
         return true;
     }
 
+    public static boolean sendToTheVoid(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(THE_VOID);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            int hy = player.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    player.getBlockX(), player.getBlockZ());
+            BlockPos safeOverworld = new BlockPos(player.getBlockX(), Math.max(player.level().getMinBuildHeight() + 8, hy), player.getBlockZ());
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), safeOverworld);
+        }
+
+        BlockPos landPos = new BlockPos(8, TheVoidChunkGenerator.FLOOR_Y + 1, 8);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, Blocks.WHITE_CONCRETE.defaultBlockState());
+        ensureTheVoidSpawnStructures(dest);
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(80);
+        player.changeDimension(dest, fixedTeleporter(new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -90.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.VOID_WARP.get(), SoundSource.AMBIENT, 1.4F, 0.72F);
+        player.displayClientMessage(Component.translatable("message.under_world.the_void_entered"), true);
+        return true;
+    }
+
+    public static void ensureTheVoidSpawnStructures(ServerLevel dest) {
+        // 1. Chest right next to spawn containing the lore book explaining "the void"
+        BlockPos chestPos = new BlockPos(11, TheVoidChunkGenerator.FLOOR_Y + 1, 8);
+        dest.getChunkAt(chestPos);
+        if (!dest.getBlockState(chestPos).is(Blocks.CHEST)) {
+            ItemStack book = StructureBuildUtil.createLoreBook("the_void_note", "the void", "???", 4);
+            BoundingBox chestBox = new BoundingBox(
+                    chestPos.getX(), chestPos.getY(), chestPos.getZ(),
+                    chestPos.getX(), chestPos.getY(), chestPos.getZ());
+            StructureBuildUtil.placeChestWithItems(dest, chestBox, chestPos, Direction.WEST, dest.getRandom(), null, book);
+        }
+
+        // 2. Iron door + stone button + Overworld exit portal booth at (34, 65, 8)
+        BlockPos doorBase = new BlockPos(34, TheVoidChunkGenerator.FLOOR_Y + 1, 8);
+        dest.getChunkAt(doorBase);
+        dest.getChunkAt(doorBase.offset(1, 0, 0));
+        if (!dest.getBlockState(doorBase).is(Blocks.IRON_DOOR)
+                || !dest.getBlockState(doorBase.east()).is(ModBlocks.THE_VOID_EXIT_PORTAL.get())) {
+            dest.setBlock(new BlockPos(34, TheVoidChunkGenerator.FLOOR_Y + 1, 7), Blocks.IRON_BLOCK.defaultBlockState(), 3);
+            dest.setBlock(new BlockPos(34, TheVoidChunkGenerator.FLOOR_Y + 2, 7), Blocks.IRON_BLOCK.defaultBlockState(), 3);
+            dest.setBlock(new BlockPos(33, TheVoidChunkGenerator.FLOOR_Y + 2, 7),
+                    Blocks.STONE_BUTTON.defaultBlockState()
+                            .setValue(ButtonBlock.FACE, AttachFace.WALL)
+                            .setValue(ButtonBlock.FACING, Direction.WEST), 3);
+            dest.setBlock(doorBase, Blocks.IRON_DOOR.defaultBlockState()
+                    .setValue(DoorBlock.FACING, Direction.EAST)
+                    .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER), 3);
+            dest.setBlock(doorBase.above(), Blocks.IRON_DOOR.defaultBlockState()
+                    .setValue(DoorBlock.FACING, Direction.EAST)
+                    .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER), 3);
+            dest.setBlock(doorBase.east(), ModBlocks.THE_VOID_EXIT_PORTAL.get().defaultBlockState(), 3);
+            dest.setBlock(doorBase.east().above(), ModBlocks.THE_VOID_EXIT_PORTAL.get().defaultBlockState(), 3);
+        }
+    }
+
+    public static boolean sendToOtherBrickWorld(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(THE_OTHER_BRICK_WORLD);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+
+        BlockPos landPos = new BlockPos(BrickWorldChunkGenerator.SPAWN_X, BrickWorldChunkGenerator.FLOOR_Y + 1, BrickWorldChunkGenerator.SPAWN_Z);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, ModBlocks.BRICK_STUD_PATH.get().defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(80);
+        // Face North (-Z, yaw = 180) looking directly at the classic Roblox house, yellow slide, pine trees & colored builds
+        player.changeDimension(dest, fixedTeleporter(new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), 180.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.BRICK_WORLD_WARP.get(), SoundSource.AMBIENT, 1.3F, 1.0F);
+        player.displayClientMessage(Component.translatable("message.under_world.brick_world_entered"), true);
+        return true;
+    }
+
+    public static boolean sendToRandomDimension(ServerPlayer player) {
+        ResourceKey<Level> current = player.level().dimension();
+        List<Function<ServerPlayer, Boolean>> pool = new ArrayList<>();
+        if (!current.equals(THE_FUN_WORLD)) pool.add(ModDimensions::sendToFunWorld);
+        if (!current.equals(MAZE)) pool.add(ModDimensions::sendToMaze);
+        if (!current.equals(THE_ERROR)) pool.add(ModDimensions::sendToError);
+        if (!current.equals(THE_TIME)) pool.add(ModDimensions::sendToTime);
+        if (!current.equals(THE_PLAINS)) pool.add(ModDimensions::sendToPlains);
+        if (!current.equals(THE_WIND_OCEAN)) pool.add(ModDimensions::sendToWindOcean);
+        if (!current.equals(THE_XP)) pool.add(ModDimensions::sendToXp);
+        if (!current.equals(THE_BROWSER)) pool.add(ModDimensions::sendToBrowser);
+        if (!current.equals(SKY_CITY)) pool.add(ModDimensions::sendToSkyCity);
+        if (!current.equals(OLD_CITY)) pool.add(ModDimensions::sendToOldCity);
+        if (!current.equals(UNDER_VOID)) pool.add(ModDimensions::sendToUnderVoid);
+        if (!current.equals(THE_FREEDOM)) pool.add(ModDimensions::sendToFreedom);
+        if (!current.equals(THE_PIPES_DREAMS)) pool.add(ModDimensions::sendToPipesDreams);
+        if (!current.equals(THE_VOID)) pool.add(ModDimensions::sendToTheVoid);
+        if (!current.equals(THE_OTHER_BRICK_WORLD)) pool.add(ModDimensions::sendToOtherBrickWorld);
+        if (pool.isEmpty()) {
+            return false;
+        }
+        int pick = player.getRandom().nextInt(pool.size());
+        return pool.get(pick).apply(player);
+    }
+
     public static boolean returnToOverworldFromNewDim(ServerPlayer player, String messageKey) {
         return returnToOverworldWithEffect(player, Component.translatable(messageKey),
                 ModSounds.XP_STARTUP.get(), 1.2F, 1.0F);
@@ -651,7 +786,7 @@ public final class ModDimensions {
         if (overworld == null || player.level() == overworld) {
             return false;
         }
-        boolean fromUnderVoid = isUnderVoid(player.level());
+        boolean fromUnderVoid = isUnderVoid(player.level()) || isTheVoid(player.level());
         UnderWorldSavedData data = UnderWorldSavedData.get(server);
         data.clearErrorReturnTimer(player.getUUID());
         BlockPos saved = data.getReturnPos(player.getUUID());
@@ -815,6 +950,8 @@ public final class ModDimensions {
                 || block == ModBlocks.OLD_CITY_FUN_PORTAL.get()
                 || block == ModBlocks.FREEDOM_PORTAL.get()
                 || block == ModBlocks.PIPES_PORTAL.get()
+                || block == ModBlocks.THE_VOID_EXIT_PORTAL.get()
+                || block == ModBlocks.BRICK_WORLD_EXIT_PORTAL.get()
                 || block == Blocks.NETHER_PORTAL
                 || block == Blocks.END_PORTAL;
     }

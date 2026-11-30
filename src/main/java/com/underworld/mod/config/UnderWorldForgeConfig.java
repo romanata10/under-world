@@ -48,6 +48,7 @@ public final class UnderWorldForgeConfig {
         public final ForgeConfigSpec.IntValue handsChaseDurationTicks;
         public final ForgeConfigSpec.BooleanValue handsBreakBlocks;
         public final ForgeConfigSpec.BooleanValue handsKickOnKill;
+        public final ForgeConfigSpec.DoubleValue handsMimicChance;
 
         public final ForgeConfigSpec.BooleanValue treeMimicEnabled;
         public final ForgeConfigSpec.DoubleValue treeMimicSpawnChance;
@@ -84,6 +85,12 @@ public final class UnderWorldForgeConfig {
         public final ForgeConfigSpec.BooleanValue theBallEnabled;
         public final ForgeConfigSpec.DoubleValue theBallSpawnChance;
         public final ForgeConfigSpec.IntValue theBallEffectDurationTicks;
+
+        public final ForgeConfigSpec.BooleanValue theCubeEnabled;
+        public final ForgeConfigSpec.DoubleValue theCubeSpawnChance;
+
+        public final ForgeConfigSpec.BooleanValue loverGamesEnabled;
+        public final ForgeConfigSpec.DoubleValue loverGamesSpawnChance;
 
         public final ForgeConfigSpec.BooleanValue funWorldEnabled;
         public final ForgeConfigSpec.IntValue funWorldTimeSpeedMultiplier;
@@ -197,6 +204,9 @@ public final class UnderWorldForgeConfig {
                     .comment("Kicks the killed player from the world/server after Hands slays them.")
                     .translation("under_world.config.handsKickOnKill")
                     .define("handsKickOnKill", true);
+            this.handsMimicChance = builder
+                    .comment("Probability that a spawned Hands disguises itself as a cow, pig, sheep, chicken, creeper, or zombie until attacked.")
+                    .defineInRange("handsMimicChance", 0.60D, 0.0D, 1.0D);
             builder.pop();
 
             builder.push("tree_mimic");
@@ -320,6 +330,24 @@ public final class UnderWorldForgeConfig {
             this.theBallEffectDurationTicks = builder
                     .comment("Duration in ticks of the Geometric Nightmare effect applied upon touching The Ball (400 = 20s).")
                     .defineInRange("theBallEffectDurationTicks", 400, 100, 2400);
+            builder.pop();
+
+            builder.push("the_cube");
+            this.theCubeEnabled = builder
+                    .comment("Enables rare Overworld appearances of the cube (censored former player the_tea_lover_1414).")
+                    .define("theCubeEnabled", true);
+            this.theCubeSpawnChance = builder
+                    .comment("Chance per Overworld surface check for the cube to appear.")
+                    .defineInRange("theCubeSpawnChance", 0.055D, 0.0D, 1.0D);
+            builder.pop();
+
+            builder.push("lover_games_1337");
+            this.loverGamesEnabled = builder
+                    .comment("Enables random encounters with lover_games_1337 inside the other brick world.")
+                    .define("loverGamesEnabled", true);
+            this.loverGamesSpawnChance = builder
+                    .comment("Chance per check in the other brick world for lover_games_1337 to appear.")
+                    .defineInRange("loverGamesSpawnChance", 0.35D, 0.0D, 1.0D);
             builder.pop();
 
             builder.push("dimensions");

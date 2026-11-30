@@ -79,6 +79,7 @@ public final class UnderWorldConfigHolder {
             c.handsChaseDurationTicks.set(fzzyConfig.hands.handsChaseDurationTicks.get());
             c.handsBreakBlocks.set(fzzyConfig.hands.handsBreakBlocks.get());
             c.handsKickOnKill.set(fzzyConfig.hands.handsKickOnKill.get());
+            c.handsMimicChance.set(fzzyConfig.hands.handsMimicChance.get());
 
             c.treeMimicEnabled.set(fzzyConfig.treeMimic.treeMimicEnabled.get());
             c.treeMimicSpawnChance.set(fzzyConfig.treeMimic.treeMimicSpawnChance.get());
@@ -115,6 +116,12 @@ public final class UnderWorldConfigHolder {
             c.theBallEnabled.set(fzzyConfig.theBall.theBallEnabled.get());
             c.theBallSpawnChance.set(fzzyConfig.theBall.theBallSpawnChance.get());
             c.theBallEffectDurationTicks.set(fzzyConfig.theBall.theBallEffectDurationTicks.get());
+
+            c.theCubeEnabled.set(fzzyConfig.theCube.theCubeEnabled.get());
+            c.theCubeSpawnChance.set(fzzyConfig.theCube.theCubeSpawnChance.get());
+
+            c.loverGamesEnabled.set(fzzyConfig.loverGames.loverGamesEnabled.get());
+            c.loverGamesSpawnChance.set(fzzyConfig.loverGames.loverGamesSpawnChance.get());
 
             c.funWorldEnabled.set(fzzyConfig.dimensions.funWorldEnabled.get());
             c.funWorldTimeSpeedMultiplier.set(fzzyConfig.dimensions.funWorldTimeSpeedMultiplier.get());
@@ -170,6 +177,7 @@ public final class UnderWorldConfigHolder {
             fzzyConfig.hands.handsChaseDurationTicks.trySet(c.handsChaseDurationTicks.get());
             fzzyConfig.hands.handsBreakBlocks.trySet(c.handsBreakBlocks.get());
             fzzyConfig.hands.handsKickOnKill.trySet(c.handsKickOnKill.get());
+            fzzyConfig.hands.handsMimicChance.trySet(c.handsMimicChance.get());
 
             fzzyConfig.treeMimic.treeMimicEnabled.trySet(c.treeMimicEnabled.get());
             fzzyConfig.treeMimic.treeMimicSpawnChance.trySet(c.treeMimicSpawnChance.get());
@@ -206,6 +214,12 @@ public final class UnderWorldConfigHolder {
             fzzyConfig.theBall.theBallEnabled.trySet(c.theBallEnabled.get());
             fzzyConfig.theBall.theBallSpawnChance.trySet(c.theBallSpawnChance.get());
             fzzyConfig.theBall.theBallEffectDurationTicks.trySet(c.theBallEffectDurationTicks.get());
+
+            fzzyConfig.theCube.theCubeEnabled.trySet(c.theCubeEnabled.get());
+            fzzyConfig.theCube.theCubeSpawnChance.trySet(c.theCubeSpawnChance.get());
+
+            fzzyConfig.loverGames.loverGamesEnabled.trySet(c.loverGamesEnabled.get());
+            fzzyConfig.loverGames.loverGamesSpawnChance.trySet(c.loverGamesSpawnChance.get());
 
             fzzyConfig.dimensions.funWorldEnabled.trySet(c.funWorldEnabled.get());
             fzzyConfig.dimensions.funWorldTimeSpeedMultiplier.trySet(c.funWorldTimeSpeedMultiplier.get());
@@ -301,5 +315,25 @@ public final class UnderWorldConfigHolder {
 
     public static int getTheBallEffectDurationTicks() {
         return fzzyConfig == null ? 400 : fzzyConfig.theBall.theBallEffectDurationTicks.get();
+    }
+
+    public static double getHandsMimicChance() {
+        return fzzyConfig == null ? 0.60D : fzzyConfig.hands.handsMimicChance.get();
+    }
+
+    public static boolean isTheCubeEnabled() {
+        return fzzyConfig == null || fzzyConfig.theCube.theCubeEnabled.get();
+    }
+
+    public static double getTheCubeSpawnChance() {
+        return fzzyConfig == null ? 0.055D : fzzyConfig.theCube.theCubeSpawnChance.get();
+    }
+
+    public static boolean isLoverGamesEnabled() {
+        return fzzyConfig == null || fzzyConfig.loverGames.loverGamesEnabled.get();
+    }
+
+    public static double getLoverGamesSpawnChance() {
+        return fzzyConfig == null ? 0.35D : fzzyConfig.loverGames.loverGamesSpawnChance.get();
     }
 }

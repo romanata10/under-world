@@ -92,6 +92,12 @@ public final class DimensionMusicHandler {
         if (ModDimensions.isBetaAi(level)) {
             return createMusic(ModSounds.MUSIC_BETA_AI.get(), 40, 220);
         }
+        if (ModDimensions.isTheVoid(level)) {
+            return createMusic(ModSounds.MUSIC_THE_VOID.get(), 20, 140);
+        }
+        if (ModDimensions.isOtherBrickWorld(level)) {
+            return createMusic(ModSounds.MUSIC_BRICK_WORLD.get(), 40, 200);
+        }
         if (level.dimension().equals(Level.OVERWORLD) && UnderWorldConfigHolder.isOverworldCustomMusicEnabled()) {
             return createMusic(ModSounds.MUSIC_OVERWORLD.get(), 120, 600);
         }

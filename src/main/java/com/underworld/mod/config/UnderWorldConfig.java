@@ -25,6 +25,8 @@ public class UnderWorldConfig extends Config {
     public TheMimicSection theMimic = new TheMimicSection();
     public DemonFishSection demonFish = new DemonFishSection();
     public TheBallSection theBall = new TheBallSection();
+    public TheCubeSection theCube = new TheCubeSection();
+    public LoverGamesSection loverGames = new LoverGamesSection();
     public DimensionsSection dimensions = new DimensionsSection();
 
     public UnderWorldConfig() {
@@ -110,6 +112,9 @@ public class UnderWorldConfig extends Config {
 
         @Comment("Disconnects/kicks the victim when Hands kills them.")
         public ValidatedBoolean handsKickOnKill = new ValidatedBoolean(true);
+
+        @Comment("Probability that a spawned Hands disguises itself as a cow, pig, sheep, chicken, creeper, or zombie until attacked.")
+        public ValidatedDouble handsMimicChance = new ValidatedDouble(0.60D, 1.0D, 0.0D);
     }
 
     public static class TreeMimicSection extends ConfigSection {
@@ -211,6 +216,22 @@ public class UnderWorldConfig extends Config {
 
         @Comment("Duration in ticks of the Geometric Nightmare effect applied upon touching The Ball (400 = 20s).")
         public ValidatedInt theBallEffectDurationTicks = new ValidatedInt(400, 2400, 100);
+    }
+
+    public static class TheCubeSection extends ConfigSection {
+        @Comment("Enables rare Overworld appearances of the cube (censored former player the_tea_lover_1414).")
+        public ValidatedBoolean theCubeEnabled = new ValidatedBoolean(true);
+
+        @Comment("Chance per Overworld surface event check for the cube to appear.")
+        public ValidatedDouble theCubeSpawnChance = new ValidatedDouble(0.055D, 1.0D, 0.0D);
+    }
+
+    public static class LoverGamesSection extends ConfigSection {
+        @Comment("Enables random encounters with lover_games_1337 inside the other brick world.")
+        public ValidatedBoolean loverGamesEnabled = new ValidatedBoolean(true);
+
+        @Comment("Chance per check in the other brick world for lover_games_1337 to appear.")
+        public ValidatedDouble loverGamesSpawnChance = new ValidatedDouble(0.35D, 1.0D, 0.0D);
     }
 
     public static class DimensionsSection extends ConfigSection {

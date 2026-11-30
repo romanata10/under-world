@@ -9,10 +9,12 @@ import com.underworld.mod.entity.FriendEntity;
 import com.underworld.mod.entity.HandsEntity;
 import com.underworld.mod.entity.HumansEntity;
 import com.underworld.mod.entity.LivingPylonEntity;
+import com.underworld.mod.entity.LoverGamesEntity;
 import com.underworld.mod.entity.OlderModelEntity;
 import com.underworld.mod.entity.PipeMasterEntity;
 import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
+import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
@@ -295,7 +297,7 @@ public final class UnderWorldEventDirector {
                 && (UnderWorldConfigHolder.get() == null || UnderWorldConfigHolder.get().hands.handsKickOnKill.get());
         boolean truthKick = src instanceof TheTruthEntity
                 && (UnderWorldConfigHolder.get() == null || UnderWorldConfigHolder.get().theTruth.theTruthKickOnKill.get());
-        if (handsKick || truthKick) {
+        if (handsKick || truthKick || src instanceof TheCubeEntity || dir instanceof TheCubeEntity) {
             return false;
         }
 
@@ -439,6 +441,12 @@ public final class UnderWorldEventDirector {
         }
         if (event.getTo().equals(ModDimensions.MAZE)) {
             grantSpawnProtection(player, 160);
+        }
+        if (event.getTo().equals(ModDimensions.THE_OTHER_BRICK_WORLD)) {
+            grantSpawnProtection(player, 120);
+        }
+        if (event.getTo().equals(ModDimensions.THE_VOID)) {
+            ModDimensions.ensureTheVoidSpawnStructures(player.serverLevel());
         }
         if (event.getFrom().equals(ModDimensions.MAZE)) {
             MinecraftServer server = player.getServer();
@@ -617,6 +625,9 @@ public final class UnderWorldEventDirector {
         tickPipesDreamsDimension(server);
         tickHallDimension(server);
         tickBetaAiDimension(server);
+        // v2.7.0 Dimension directors
+        tickTheVoidDimension(server);
+        tickBrickWorldDimension(server);
         if (server.getTickCount() % 80 == 0) {
             tickFunWorld(server);
             tickMaze(server);
@@ -763,8 +774,29 @@ public final class UnderWorldEventDirector {
             }
         }
 
-        // Surface encounters: The Sky, Tree?, Clock, The Mimic, The Ball
+        // Surface encounters: Hands Mimic, The Sky, Tree?, Clock, The Mimic, The Ball, The Cube
         if (seeSky) {
+            if (UnderWorldConfigHolder.get().hands.handsEnabled.get()
+                    && UnderWorldConfigHolder.getHandsMimicChance() > 0.0D) {
+                double mimicHandsChance = UnderWorldConfigHolder.getHandsMimicChance() * 0.08D;
+                if (random.nextDouble() < mimicHandsChance) {
+                    if (triggerHandsMimicEncounter(overworld, target) != null) {
+                        data.setEventCooldownTicks(3200 + random.nextInt(3200));
+                        return;
+                    }
+                }
+            }
+
+            if (UnderWorldConfigHolder.isTheCubeEnabled()) {
+                double cubeChance = UnderWorldConfigHolder.getTheCubeSpawnChance() * 0.20D;
+                if (random.nextDouble() < cubeChance) {
+                    if (triggerTheCubeEncounter(overworld, target) != null) {
+                        data.setEventCooldownTicks(3400 + random.nextInt(3200));
+                        return;
+                    }
+                }
+            }
+
             if (UnderWorldConfigHolder.get().theSky.theSkyEnabled.get()) {
                 double skyChance = UnderWorldConfigHolder.get().theSky.theSkySpawnChance.get() * 0.15D;
                 if (random.nextDouble() < skyChance) {
@@ -1020,7 +1052,60 @@ public final class UnderWorldEventDirector {
                     && player.getY() < (minY - 1.5D)) {
                 player.setPortalCooldown(100);
                 player.fallDistance = 0.0F;
-                ModDimensions.sendToUnderVoid(player);
+                if (overworld.getRandom().nextBoolean()) {
+                    ModDimensions.sendToUnderVoid(player);
+                } else {
+                    ModDimensions.sendToTheVoid(player);
+                }
+            }
+        }
+    }
+
+    private static void tickTheVoidDimension(MinecraftServer server) {
+        ServerLevel theVoid = server.getLevel(ModDimensions.THE_VOID);
+        if (theVoid == null) {
+            return;
+        }
+        // Keep "the void" completely devoid of any entities
+        List<Entity> toDiscard = new ArrayList<>();
+        for (Entity ent : theVoid.getAllEntities()) {
+            if (!(ent instanceof ServerPlayer) && ent instanceof LivingEntity) {
+                toDiscard.add(ent);
+            }
+        }
+        for (Entity ent : toDiscard) {
+            ent.discard();
+        }
+        if (theVoid.players().isEmpty()) {
+            return;
+        }
+        if (server.getTickCount() % 80 == 0) {
+            ModDimensions.ensureTheVoidSpawnStructures(theVoid);
+        }
+        for (ServerPlayer player : List.copyOf(theVoid.players())) {
+            player.fallDistance = 0.0F;
+            if (player.getY() < 12.0D) {
+                player.teleportTo(theVoid, 8.5D, 65.0D, 8.5D, player.getYRot(), player.getXRot());
+            }
+        }
+    }
+
+    private static void tickBrickWorldDimension(MinecraftServer server) {
+        if (!UnderWorldConfigHolder.isLoverGamesEnabled() || server.getTickCount() % 120 != 0) {
+            return;
+        }
+        ServerLevel brickWorld = server.getLevel(ModDimensions.THE_OTHER_BRICK_WORLD);
+        if (brickWorld == null || brickWorld.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(brickWorld.players())) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
+                continue;
+            }
+            AABB nearby = AABB.ofSize(player.position(), 96.0D, 48.0D, 96.0D);
+            int existing = brickWorld.getEntitiesOfClass(LoverGamesEntity.class, nearby).size();
+            if (existing == 0 && brickWorld.getRandom().nextDouble() < UnderWorldConfigHolder.getLoverGamesSpawnChance()) {
+                triggerLoverGamesEncounter(brickWorld, player);
             }
         }
     }
@@ -1614,9 +1699,67 @@ public final class UnderWorldEventDirector {
         hands.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D,
                 level.getRandom().nextFloat() * 360.0F, 0.0F);
         hands.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
-        hands.setTarget(player);
+        if (!hands.isDisguised()) {
+            hands.setTarget(player);
+        }
         level.addFreshEntity(hands);
         return hands;
+    }
+
+    @Nullable
+    public static HandsEntity triggerHandsMimicEncounter(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = findSpawnPosAroundPlayer(level, player, 10, 18, true);
+        if (pos == null) {
+            return null;
+        }
+        HandsEntity hands = ModEntities.HANDS.get().create(level);
+        if (hands == null) {
+            return null;
+        }
+        hands.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D,
+                level.getRandom().nextFloat() * 360.0F, 0.0F);
+        hands.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        hands.disguiseRandomly();
+        level.addFreshEntity(hands);
+        return hands;
+    }
+
+    @Nullable
+    public static TheCubeEntity triggerTheCubeEncounter(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = findSpawnPosAroundPlayer(level, player, 18, 30, true);
+        if (pos == null) {
+            return null;
+        }
+        TheCubeEntity cube = ModEntities.THE_CUBE.get().create(level);
+        if (cube == null) {
+            return null;
+        }
+        double dx = player.getX() - (pos.getX() + 0.5D);
+        double dz = player.getZ() - (pos.getZ() + 0.5D);
+        float yaw = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+        cube.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);
+        cube.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        level.addFreshEntity(cube);
+        return cube;
+    }
+
+    @Nullable
+    public static LoverGamesEntity triggerLoverGamesEncounter(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = findSpawnPosAroundPlayer(level, player, 22, 34, false);
+        if (pos == null) {
+            return null;
+        }
+        LoverGamesEntity lover = ModEntities.LOVER_GAMES.get().create(level);
+        if (lover == null) {
+            return null;
+        }
+        double dx = player.getX() - (pos.getX() + 0.5D);
+        double dz = player.getZ() - (pos.getZ() + 0.5D);
+        float yaw = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+        lover.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);
+        lover.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        level.addFreshEntity(lover);
+        return lover;
     }
 
     @Nullable
@@ -2239,7 +2382,9 @@ public final class UnderWorldEventDirector {
                 || !level.getEntitiesOfClass(LivingPylonEntity.class, box).isEmpty()
                 || !level.getEntitiesOfClass(WindTurbineStalkerEntity.class, box).isEmpty()
                 || !level.getEntitiesOfClass(TheDotComEntity.class, box).isEmpty()
-                || !level.getEntitiesOfClass(WoolSandwormEntity.class, box).isEmpty();
+                || !level.getEntitiesOfClass(WoolSandwormEntity.class, box).isEmpty()
+                || !level.getEntitiesOfClass(TheCubeEntity.class, box).isEmpty()
+                || !level.getEntitiesOfClass(LoverGamesEntity.class, box).isEmpty();
     }
 
     @Nullable

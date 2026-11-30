@@ -2,6 +2,7 @@ package com.underworld.mod.client;
 
 import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.client.dimension.BetaAiDimensionEffects;
+import com.underworld.mod.client.dimension.BrickWorldDimensionEffects;
 import com.underworld.mod.client.dimension.BrowserDimensionEffects;
 import com.underworld.mod.client.dimension.ClientHorrorEffectsHandler;
 import com.underworld.mod.client.dimension.DimensionAtmosphereHandler;
@@ -15,6 +16,7 @@ import com.underworld.mod.client.dimension.OldCityDimensionEffects;
 import com.underworld.mod.client.dimension.PipesDreamsDimensionEffects;
 import com.underworld.mod.client.dimension.PlainsDimensionEffects;
 import com.underworld.mod.client.dimension.SkyCityDimensionEffects;
+import com.underworld.mod.client.dimension.TheVoidDimensionEffects;
 import com.underworld.mod.client.dimension.TimeDimensionEffects;
 import com.underworld.mod.client.dimension.UnderVoidDimensionEffects;
 import com.underworld.mod.client.dimension.WindOceanDimensionEffects;
@@ -22,6 +24,7 @@ import com.underworld.mod.client.dimension.XpDimensionEffects;
 import com.underworld.mod.client.gui.ClientMenuHandler;
 import com.underworld.mod.client.hud.BetaAiHudOverlay;
 import com.underworld.mod.client.hud.GeometricNightmareOverlay;
+import com.underworld.mod.client.hud.TheCubeCensorOverlay;
 import com.underworld.mod.client.hud.TheTruthHudOverlay;
 import com.underworld.mod.client.renderer.ClockRenderer;
 import com.underworld.mod.client.renderer.DemonFishRenderer;
@@ -32,10 +35,12 @@ import com.underworld.mod.client.renderer.GlitchBlockRenderer;
 import com.underworld.mod.client.renderer.HandsRenderer;
 import com.underworld.mod.client.renderer.HumansRenderer;
 import com.underworld.mod.client.renderer.LivingPylonRenderer;
+import com.underworld.mod.client.renderer.LoverGamesRenderer;
 import com.underworld.mod.client.renderer.OlderModelRenderer;
 import com.underworld.mod.client.renderer.PipeMasterRenderer;
 import com.underworld.mod.client.renderer.SmileRenderer;
 import com.underworld.mod.client.renderer.TheBallRenderer;
+import com.underworld.mod.client.renderer.TheCubeRenderer;
 import com.underworld.mod.client.renderer.TheDotComRenderer;
 import com.underworld.mod.client.renderer.TheMimicRenderer;
 import com.underworld.mod.client.renderer.TheSkyRenderer;
@@ -64,6 +69,7 @@ public final class ClientSetup {
         MinecraftForge.EVENT_BUS.register(ClientHorrorEffectsHandler.class);
         MinecraftForge.EVENT_BUS.register(ClientMenuHandler.class);
         MinecraftForge.EVENT_BUS.register(BedrockMiningClientHandler.class);
+        MinecraftForge.EVENT_BUS.register(TheCubeCensorOverlay.class);
     }
 
     private static void onRegisterRenderers(final EntityRenderersEvent.RegisterRenderers event) {
@@ -85,6 +91,8 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntities.WOOL_SANDWORM.get(), WoolSandwormRenderer::new);
         event.registerEntityRenderer(ModEntities.PIPE_MASTER_200.get(), PipeMasterRenderer::new);
         event.registerEntityRenderer(ModEntities.THE_OLDER_MODELS.get(), OlderModelRenderer::new);
+        event.registerEntityRenderer(ModEntities.THE_CUBE.get(), TheCubeRenderer::new);
+        event.registerEntityRenderer(ModEntities.LOVER_GAMES.get(), LoverGamesRenderer::new);
 
         event.registerBlockEntityRenderer(ModBlockEntities.FUN_FLOWER.get(), context -> new FunFlowerBlockRenderer());
         event.registerBlockEntityRenderer(ModBlockEntities.GLITCH_BLOCK.get(), GlitchBlockRenderer::new);
@@ -106,11 +114,14 @@ public final class ClientSetup {
         event.register(UnderWorldMod.id("the_pipes_dreams"), new PipesDreamsDimensionEffects());
         event.register(UnderWorldMod.id("the_hall"), new HallDimensionEffects());
         event.register(UnderWorldMod.id("beta_ai_test_01_void_underinternet_404"), new BetaAiDimensionEffects());
+        event.register(UnderWorldMod.id("the_void"), new TheVoidDimensionEffects());
+        event.register(UnderWorldMod.id("the_other_brick_world"), new BrickWorldDimensionEffects());
     }
 
     private static void onRegisterGuiOverlays(final RegisterGuiOverlaysEvent event) {
         event.registerAboveAll("the_truth_overlay", TheTruthHudOverlay::render);
         event.registerAboveAll("geometric_nightmare_overlay", GeometricNightmareOverlay::render);
         event.registerAboveAll("beta_ai_overlay", new BetaAiHudOverlay());
+        event.registerAboveAll("the_cube_censor", TheCubeCensorOverlay::render);
     }
 }

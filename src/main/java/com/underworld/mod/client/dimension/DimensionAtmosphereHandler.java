@@ -88,6 +88,14 @@ public final class DimensionAtmosphereHandler {
             event.setRed(0.24F);
             event.setGreen(0.48F);
             event.setBlue(0.92F);
+        } else if (ModDimensions.isTheVoid(level)) {
+            event.setRed(0.005F);
+            event.setGreen(0.005F);
+            event.setBlue(0.010F);
+        } else if (ModDimensions.isOtherBrickWorld(level)) {
+            event.setRed(0.76F);
+            event.setGreen(0.88F);
+            event.setBlue(0.99F);
         }
     }
 
@@ -160,6 +168,14 @@ public final class DimensionAtmosphereHandler {
         } else if (ModDimensions.isBetaAi(level)) {
             event.setNearPlaneDistance(64.0F);
             event.setFarPlaneDistance(192.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isTheVoid(level)) {
+            event.setNearPlaneDistance(48.0F);
+            event.setFarPlaneDistance(176.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isOtherBrickWorld(level)) {
+            event.setNearPlaneDistance(52.0F);
+            event.setFarPlaneDistance(196.0F);
             event.setCanceled(true);
         }
     }

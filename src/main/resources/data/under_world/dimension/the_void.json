@@ -1,0 +1,10 @@
+{
+  "type": "under_world:the_void",
+  "generator": {
+    "type": "under_world:the_void",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:the_void"
+    }
+  }
+}

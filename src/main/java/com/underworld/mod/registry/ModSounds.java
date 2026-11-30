@@ -89,6 +89,18 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> MUSIC_THE_HALL = register("music_the_hall");
     public static final RegistryObject<SoundEvent> MUSIC_BETA_AI = register("music_beta_ai");
 
+    // v2.7.0 sounds
+    public static final RegistryObject<SoundEvent> CUBE_ANGRY = register("cube_angry");
+    public static final RegistryObject<SoundEvent> CUBE_GRAB = register("cube_grab");
+    public static final RegistryObject<SoundEvent> CUBE_STEP = register("cube_step");
+    public static final RegistryObject<SoundEvent> LOVER_WARN = register("lover_warn");
+    public static final RegistryObject<SoundEvent> LOVER_RAGE = register("lover_rage");
+    public static final RegistryObject<SoundEvent> LOVER_STEP = register("lover_step");
+    public static final RegistryObject<SoundEvent> VOID_WARP = register("void_warp");
+    public static final RegistryObject<SoundEvent> BRICK_WORLD_WARP = register("brick_world_warp");
+    public static final RegistryObject<SoundEvent> MUSIC_THE_VOID = register("music_the_void");
+    public static final RegistryObject<SoundEvent> MUSIC_BRICK_WORLD = register("music_brick_world");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> register(String name) {

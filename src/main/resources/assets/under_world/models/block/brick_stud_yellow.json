@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "under_world:block/brick_stud_yellow_top",
+    "bottom": "under_world:block/brick_stud_yellow_side",
+    "side": "under_world:block/brick_stud_yellow_side"
+  }
+}
