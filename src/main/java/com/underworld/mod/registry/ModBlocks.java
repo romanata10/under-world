@@ -540,5 +540,71 @@ public final class ModBlocks {
                     .strength(1.8F, 5.0F)
                     .sound(SoundType.WOOD)));
 
+    // v2.8.0 Coral Reef blocks, plants & portal
+    public static final RegistryObject<Block> CORAL_LIMESTONE = BLOCKS.register("coral_limestone",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SAND)
+                    .strength(1.5F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> GLOW_CORAL_BLOCK = BLOCKS.register("glow_coral_block",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .strength(1.2F, 4.0F)
+                    .lightLevel(s -> 13)
+                    .sound(SoundType.CORAL_BLOCK)));
+
+    public static final RegistryObject<Block> CRIMSON_CORAL_BLOCK = BLOCKS.register("crimson_coral_block",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_NYLIUM)
+                    .strength(1.2F, 4.0F)
+                    .lightLevel(s -> 6)
+                    .sound(SoundType.CORAL_BLOCK)));
+
+    public static final RegistryObject<Block> ABYSS_CORAL_BLOCK = BLOCKS.register("abyss_coral_block",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PURPLE)
+                    .strength(1.4F, 5.0F)
+                    .lightLevel(s -> 8)
+                    .sound(SoundType.CORAL_BLOCK)));
+
+    public static final RegistryObject<Block> CORAL_TUBE_PLANT = BLOCKS.register("coral_tube_plant",
+            () -> new com.underworld.mod.block.CoralReefPlantBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_ORANGE)
+                    .noCollission()
+                    .noOcclusion()
+                    .instabreak()
+                    .lightLevel(s -> 10)
+                    .sound(SoundType.WET_GRASS)));
+
+    public static final RegistryObject<Block> REEF_ANEMONE = BLOCKS.register("reef_anemone",
+            () -> new com.underworld.mod.block.CoralReefPlantBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_MAGENTA)
+                    .noCollission()
+                    .noOcclusion()
+                    .instabreak()
+                    .lightLevel(s -> 12)
+                    .sound(SoundType.WET_GRASS)));
+
+    public static final RegistryObject<Block> ABYSSAL_KELP_PLANT = BLOCKS.register("abyssal_kelp_plant",
+            () -> new com.underworld.mod.block.CoralReefPlantBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .noCollission()
+                    .noOcclusion()
+                    .instabreak()
+                    .lightLevel(s -> 9)
+                    .sound(SoundType.WET_GRASS)));
+
+    public static final RegistryObject<Block> CORAL_REEF_PORTAL = BLOCKS.register("coral_reef_portal",
+            () -> new com.underworld.mod.block.CoralReefPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 15)
+                    .sound(SoundType.GLASS)));
+
     private ModBlocks() {}
 }

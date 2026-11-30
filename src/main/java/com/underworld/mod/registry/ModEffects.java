@@ -15,5 +15,8 @@ public final class ModEffects {
     public static final RegistryObject<MobEffect> GEOMETRIC_NIGHTMARE =
             MOB_EFFECTS.register("geometric_nightmare", GeometricNightmareEffect::new);
 
+    public static final RegistryObject<MobEffect> DISGUISE_SENSE =
+            MOB_EFFECTS.register("disguise_sense", com.underworld.mod.effect.DisguiseSenseEffect::new);
+
     private ModEffects() {}
 }

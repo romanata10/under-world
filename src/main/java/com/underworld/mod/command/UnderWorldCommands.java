@@ -5,6 +5,7 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.underworld.mod.config.UnderWorldConfigHolder;
 import com.underworld.mod.entity.ClockEntity;
+import com.underworld.mod.entity.CaveGiantSpiderEntity;
 import com.underworld.mod.entity.DemonFishEntity;
 import com.underworld.mod.entity.EyesOfFunEntity;
 import com.underworld.mod.entity.FriendEntity;
@@ -16,6 +17,7 @@ import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
 import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
+import com.underworld.mod.entity.TheInfectedEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
 import com.underworld.mod.entity.TheTruthEntity;
@@ -77,7 +79,9 @@ public final class UnderWorldCommands {
                 .then(buildSpawnNode("pipe_master_200", ModEntities.PIPE_MASTER_200, false))
                 .then(buildSpawnNode("the_older_models", ModEntities.THE_OLDER_MODELS, false))
                 .then(buildSpawnNode("the_cube", ModEntities.THE_CUBE, true))
-                .then(buildSpawnNode("lover_games_1337", ModEntities.LOVER_GAMES, false));
+                .then(buildSpawnNode("lover_games_1337", ModEntities.LOVER_GAMES, false))
+                .then(buildSpawnNode("the_infected", ModEntities.THE_INFECTED, false))
+                .then(buildSpawnNode("cave_giant_spider", ModEntities.CAVE_GIANT_SPIDER, true));
 
         // /underworld trigger <event> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> triggerCmd = Commands.literal("trigger")
@@ -162,7 +166,15 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("lover_games_1337")
                         .executes(ctx -> executeTriggerLoverGames(ctx.getSource(), ctx.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeTriggerLoverGames(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
+                                .executes(ctx -> executeTriggerLoverGames(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("the_infected")
+                        .executes(ctx -> executeTriggerTheInfected(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerTheInfected(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("cave_giant_spider")
+                        .executes(ctx -> executeTriggerCaveGiantSpider(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerCaveGiantSpider(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
 
         // /underworld tp <overworld|fun_world|maze|the_error|the_time|the_plains|the_wind_ocean|the_xp|the_browser> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> tpCmd = Commands.literal("tp")
@@ -237,7 +249,11 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("the_other_brick_world")
                         .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_other_brick_world"))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_other_brick_world"))));
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_other_brick_world"))))
+                .then(Commands.literal("the_coral_reef")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_coral_reef"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_coral_reef"))));
 
         // /underworld structure <name> [<player>] (all classic + lore + v2.4.0 structures)
         LiteralArgumentBuilder<CommandSourceStack> structureCmd = Commands.literal("structure")
@@ -567,6 +583,26 @@ public final class UnderWorldCommands {
         return 1;
     }
 
+    private static int executeTriggerTheInfected(CommandSourceStack source, ServerPlayer target) {
+        TheInfectedEntity entity = UnderWorldEventDirector.triggerTheInfectedEncounter(target.serverLevel(), target);
+        if (entity == null) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.the_infected", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerCaveGiantSpider(CommandSourceStack source, ServerPlayer target) {
+        CaveGiantSpiderEntity entity = UnderWorldEventDirector.triggerCaveGiantSpiderEncounter(target.serverLevel(), target);
+        if (entity == null) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.cave_giant_spider", target.getName()), true);
+        return 1;
+    }
+
     private static int executeRandomLoreStructure(CommandSourceStack source, ServerPlayer target) {
         String id = LoreStructureSpawner.LORE_STRUCTURE_IDS[
                 target.serverLevel().getRandom().nextInt(LoreStructureSpawner.LORE_STRUCTURE_IDS.length)
@@ -593,6 +629,7 @@ public final class UnderWorldCommands {
             case "beta_ai_test_01_void_underinternet_404" -> ModDimensions.sendToBetaAi(target);
             case "the_void" -> ModDimensions.sendToTheVoid(target);
             case "the_other_brick_world" -> ModDimensions.sendToOtherBrickWorld(target);
+            case "the_coral_reef" -> ModDimensions.sendToCoralReef(target);
             default -> ModDimensions.returnToOverworld(target);
         };
         if (!ok) {

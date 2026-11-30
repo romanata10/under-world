@@ -92,8 +92,16 @@ public final class UnderWorldForgeConfig {
         public final ForgeConfigSpec.BooleanValue loverGamesEnabled;
         public final ForgeConfigSpec.DoubleValue loverGamesSpawnChance;
 
+        public final ForgeConfigSpec.BooleanValue theInfectedEnabled;
+        public final ForgeConfigSpec.DoubleValue theInfectedSpawnChance;
+
+        public final ForgeConfigSpec.BooleanValue caveGiantSpiderEnabled;
+        public final ForgeConfigSpec.DoubleValue caveGiantSpiderSpawnChance;
+
         public final ForgeConfigSpec.BooleanValue funWorldEnabled;
         public final ForgeConfigSpec.IntValue funWorldTimeSpeedMultiplier;
+        public final ForgeConfigSpec.BooleanValue coralReefEnabled;
+        public final ForgeConfigSpec.IntValue coralReefTimeSpeedMultiplier;
         public final ForgeConfigSpec.BooleanValue eyesOfFunEnabled;
         public final ForgeConfigSpec.BooleanValue eyesOfFunInstantKill;
         public final ForgeConfigSpec.BooleanValue mazeEnabled;
@@ -350,6 +358,24 @@ public final class UnderWorldForgeConfig {
                     .defineInRange("loverGamesSpawnChance", 0.35D, 0.0D, 1.0D);
             builder.pop();
 
+            builder.push("the_infected");
+            this.theInfectedEnabled = builder
+                    .comment("Enables surface encounters with The Infected (saveli_muzikant).")
+                    .define("theInfectedEnabled", true);
+            this.theInfectedSpawnChance = builder
+                    .comment("Chance per Overworld surface check for The Infected to appear.")
+                    .defineInRange("theInfectedSpawnChance", 0.055D, 0.0D, 1.0D);
+            builder.pop();
+
+            builder.push("cave_giant_spider");
+            this.caveGiantSpiderEnabled = builder
+                    .comment("Enables disguised Cave Giant Spider spawns inside dark Overworld caves.")
+                    .define("caveGiantSpiderEnabled", true);
+            this.caveGiantSpiderSpawnChance = builder
+                    .comment("Chance per Overworld cave check for a Cave Giant Spider to spawn.")
+                    .defineInRange("caveGiantSpiderSpawnChance", 0.08D, 0.0D, 1.0D);
+            builder.pop();
+
             builder.push("dimensions");
             this.funWorldEnabled = builder
                     .comment("Allows warping players into The Fun World.")
@@ -357,6 +383,12 @@ public final class UnderWorldForgeConfig {
             this.funWorldTimeSpeedMultiplier = builder
                     .comment("Day/night speed multiplier in The Fun World (4 = 4x faster than Overworld).")
                     .defineInRange("funWorldTimeSpeedMultiplier", 4, 1, 12);
+            this.coralReefEnabled = builder
+                    .comment("Enables The Coral Reef dimension reachable from the underwater ruin in The Wind Ocean.")
+                    .define("coralReefEnabled", true);
+            this.coralReefTimeSpeedMultiplier = builder
+                    .comment("Day/night speed multiplier in The Coral Reef (2 = 2x faster than Overworld).")
+                    .defineInRange("coralReefTimeSpeedMultiplier", 2, 1, 12);
             this.eyesOfFunEnabled = builder
                     .comment("Spawns Eyes of Fun during nightfall in The Fun World.")
                     .define("eyesOfFunEnabled", true);

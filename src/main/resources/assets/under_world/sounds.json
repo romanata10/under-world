@@ -779,5 +779,58 @@
         "stream": true
       }
     ]
+  },
+  "infected_whisper": {
+    "sounds": [
+      {
+        "name": "under_world:friend_vanish",
+        "pitch": 0.78,
+        "volume": 0.85
+      },
+      {
+        "name": "under_world:hands_glitch",
+        "pitch": 0.65,
+        "volume": 0.6
+      }
+    ]
+  },
+  "cave_spider_reveal": {
+    "sounds": [
+      {
+        "name": "under_world:mimic_burst",
+        "pitch": 0.72,
+        "volume": 1.15
+      },
+      {
+        "name": "under_world:hands_scream",
+        "pitch": 1.25,
+        "volume": 0.85
+      }
+    ]
+  },
+  "coral_reef_warp": {
+    "sounds": [
+      {
+        "name": "under_world:fun_world_warp",
+        "pitch": 1.15,
+        "volume": 1.0
+      }
+    ]
+  },
+  "music_coral_reef": {
+    "sounds": [
+      {
+        "name": "minecraft:music/game/water/axolotl",
+        "pitch": 0.88,
+        "volume": 0.85,
+        "stream": true
+      },
+      {
+        "name": "under_world:music_wind_ocean",
+        "pitch": 1.08,
+        "volume": 0.72,
+        "stream": true
+      }
+    ]
   }
 }

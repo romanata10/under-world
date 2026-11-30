@@ -5,6 +5,7 @@ import com.underworld.mod.client.dimension.BetaAiDimensionEffects;
 import com.underworld.mod.client.dimension.BrickWorldDimensionEffects;
 import com.underworld.mod.client.dimension.BrowserDimensionEffects;
 import com.underworld.mod.client.dimension.ClientHorrorEffectsHandler;
+import com.underworld.mod.client.dimension.CoralReefDimensionEffects;
 import com.underworld.mod.client.dimension.DimensionAtmosphereHandler;
 import com.underworld.mod.client.dimension.DimensionMusicHandler;
 import com.underworld.mod.client.dimension.ErrorDimensionEffects;
@@ -23,9 +24,11 @@ import com.underworld.mod.client.dimension.WindOceanDimensionEffects;
 import com.underworld.mod.client.dimension.XpDimensionEffects;
 import com.underworld.mod.client.gui.ClientMenuHandler;
 import com.underworld.mod.client.hud.BetaAiHudOverlay;
+import com.underworld.mod.client.hud.DisguiseSenseClientHandler;
 import com.underworld.mod.client.hud.GeometricNightmareOverlay;
 import com.underworld.mod.client.hud.TheCubeCensorOverlay;
 import com.underworld.mod.client.hud.TheTruthHudOverlay;
+import com.underworld.mod.client.renderer.CaveGiantSpiderRenderer;
 import com.underworld.mod.client.renderer.ClockRenderer;
 import com.underworld.mod.client.renderer.DemonFishRenderer;
 import com.underworld.mod.client.renderer.EyesOfFunRenderer;
@@ -42,6 +45,7 @@ import com.underworld.mod.client.renderer.SmileRenderer;
 import com.underworld.mod.client.renderer.TheBallRenderer;
 import com.underworld.mod.client.renderer.TheCubeRenderer;
 import com.underworld.mod.client.renderer.TheDotComRenderer;
+import com.underworld.mod.client.renderer.TheInfectedRenderer;
 import com.underworld.mod.client.renderer.TheMimicRenderer;
 import com.underworld.mod.client.renderer.TheSkyRenderer;
 import com.underworld.mod.client.renderer.TheTruthRenderer;
@@ -70,6 +74,7 @@ public final class ClientSetup {
         MinecraftForge.EVENT_BUS.register(ClientMenuHandler.class);
         MinecraftForge.EVENT_BUS.register(BedrockMiningClientHandler.class);
         MinecraftForge.EVENT_BUS.register(TheCubeCensorOverlay.class);
+        MinecraftForge.EVENT_BUS.register(DisguiseSenseClientHandler.class);
     }
 
     private static void onRegisterRenderers(final EntityRenderersEvent.RegisterRenderers event) {
@@ -93,6 +98,8 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntities.THE_OLDER_MODELS.get(), OlderModelRenderer::new);
         event.registerEntityRenderer(ModEntities.THE_CUBE.get(), TheCubeRenderer::new);
         event.registerEntityRenderer(ModEntities.LOVER_GAMES.get(), LoverGamesRenderer::new);
+        event.registerEntityRenderer(ModEntities.THE_INFECTED.get(), TheInfectedRenderer::new);
+        event.registerEntityRenderer(ModEntities.CAVE_GIANT_SPIDER.get(), CaveGiantSpiderRenderer::new);
 
         event.registerBlockEntityRenderer(ModBlockEntities.FUN_FLOWER.get(), context -> new FunFlowerBlockRenderer());
         event.registerBlockEntityRenderer(ModBlockEntities.GLITCH_BLOCK.get(), GlitchBlockRenderer::new);
@@ -116,6 +123,7 @@ public final class ClientSetup {
         event.register(UnderWorldMod.id("beta_ai_test_01_void_underinternet_404"), new BetaAiDimensionEffects());
         event.register(UnderWorldMod.id("the_void"), new TheVoidDimensionEffects());
         event.register(UnderWorldMod.id("the_other_brick_world"), new BrickWorldDimensionEffects());
+        event.register(UnderWorldMod.id("the_coral_reef"), new CoralReefDimensionEffects());
     }
 
     private static void onRegisterGuiOverlays(final RegisterGuiOverlaysEvent event) {
@@ -123,5 +131,6 @@ public final class ClientSetup {
         event.registerAboveAll("geometric_nightmare_overlay", GeometricNightmareOverlay::render);
         event.registerAboveAll("beta_ai_overlay", new BetaAiHudOverlay());
         event.registerAboveAll("the_cube_censor", TheCubeCensorOverlay::render);
+        event.registerAboveAll("disguise_sense_overlay", DisguiseSenseClientHandler::renderHud);
     }
 }

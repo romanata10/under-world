@@ -1,0 +1,10 @@
+{
+  "type": "under_world:the_coral_reef",
+  "generator": {
+    "type": "under_world:the_coral_reef",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:coral_reef"
+    }
+  }
+}

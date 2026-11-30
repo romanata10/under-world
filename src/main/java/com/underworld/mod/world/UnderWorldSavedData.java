@@ -34,6 +34,7 @@ public class UnderWorldSavedData extends SavedData {
     private int truthCooldownTicks = 12000;
     private int structureEventCooldownTicks = 1200;
     private long funWorldDayTime = 1000L;
+    private long coralReefDayTime = 1000L;
     private final Map<UUID, BlockPos> returnPositions = new HashMap<>();
     private final Map<UUID, Integer> errorReturnTimers = new HashMap<>();
     private final Set<UUID> pendingTruthPillars = new HashSet<>();
@@ -75,6 +76,7 @@ public class UnderWorldSavedData extends SavedData {
         data.truthCooldownTicks = tag.contains("TruthCooldownTicks") ? tag.getInt("TruthCooldownTicks") : 12000;
         data.structureEventCooldownTicks = tag.contains("StructureEventCooldownTicks") ? tag.getInt("StructureEventCooldownTicks") : 1200;
         data.funWorldDayTime = tag.contains("FunWorldDayTime") ? tag.getLong("FunWorldDayTime") : 1000L;
+        data.coralReefDayTime = tag.contains("CoralReefDayTime") ? tag.getLong("CoralReefDayTime") : 1000L;
 
         if (tag.contains("ReturnPositions", 10)) {
             CompoundTag returns = tag.getCompound("ReturnPositions");
@@ -191,6 +193,7 @@ public class UnderWorldSavedData extends SavedData {
         tag.putInt("TruthCooldownTicks", this.truthCooldownTicks);
         tag.putInt("StructureEventCooldownTicks", this.structureEventCooldownTicks);
         tag.putLong("FunWorldDayTime", this.funWorldDayTime);
+        tag.putLong("CoralReefDayTime", this.coralReefDayTime);
 
         CompoundTag returns = new CompoundTag();
         for (Map.Entry<UUID, BlockPos> entry : this.returnPositions.entrySet()) {
@@ -347,6 +350,15 @@ public class UnderWorldSavedData extends SavedData {
 
     public void setFunWorldDayTime(long funWorldDayTime) {
         this.funWorldDayTime = Math.max(0L, funWorldDayTime);
+        setDirty();
+    }
+
+    public long getCoralReefDayTime() {
+        return this.coralReefDayTime;
+    }
+
+    public void setCoralReefDayTime(long coralReefDayTime) {
+        this.coralReefDayTime = Math.max(0L, coralReefDayTime);
         setDirty();
     }
 

@@ -174,8 +174,9 @@ public class DemonFishEntity extends Monster implements GeoEntity {
         boolean playerInWater = target.isInWaterOrBubble() || level.getFluidState(target.blockPosition()).is(FluidTags.WATER)
                 || level.getFluidState(target.blockPosition().below()).is(FluidTags.WATER);
 
-        // Vanish if the player successfully climbs out onto dry land
-        if (!playerInWater && !playerInBoat && target.onGround()) {
+        // Vanish if the player successfully climbs out onto dry land (not during brief surface swims in The Coral Reef)
+        if (!com.underworld.mod.registry.ModDimensions.isCoralReef(level)
+                && !playerInWater && !playerInBoat && target.onGround()) {
             this.targetDryTicks++;
             if (this.targetDryTicks >= 35) {
                 vanishInWater(level);

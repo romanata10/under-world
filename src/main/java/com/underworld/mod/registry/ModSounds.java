@@ -101,6 +101,12 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> MUSIC_THE_VOID = register("music_the_void");
     public static final RegistryObject<SoundEvent> MUSIC_BRICK_WORLD = register("music_brick_world");
 
+    // v2.8.0 sounds
+    public static final RegistryObject<SoundEvent> INFECTED_WHISPER = register("infected_whisper");
+    public static final RegistryObject<SoundEvent> CAVE_SPIDER_REVEAL = register("cave_spider_reveal");
+    public static final RegistryObject<SoundEvent> CORAL_REEF_WARP = register("coral_reef_warp");
+    public static final RegistryObject<SoundEvent> MUSIC_CORAL_REEF = register("music_coral_reef");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> register(String name) {
