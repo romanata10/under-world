@@ -77,6 +77,12 @@ public final class ModItems {
     public static final RegistryObject<Item> THE_OLDER_MODELS_SPAWN_EGG = ITEMS.register("the_older_models_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.THE_OLDER_MODELS, 0xF5F5F7, 0x16161C, new Item.Properties()));
 
+    public static final RegistryObject<Item> THE_CUBE_SPAWN_EGG = ITEMS.register("the_cube_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.THE_CUBE, 0x050507, 0xE6ECEF, new Item.Properties()));
+
+    public static final RegistryObject<Item> LOVER_GAMES_SPAWN_EGG = ITEMS.register("lover_games_1337_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.LOVER_GAMES, 0xE8C838, 0x161620, new Item.Properties()));
+
     // Fun World & Maze block items
     public static final RegistryObject<Item> FUN_GRASS_BLOCK = blockItem("fun_grass_block", ModBlocks.FUN_GRASS_BLOCK);
     public static final RegistryObject<Item> FUN_DIRT = blockItem("fun_dirt", ModBlocks.FUN_DIRT);
@@ -148,6 +154,19 @@ public final class ModItems {
     public static final RegistryObject<Item> PIPES_PORTAL = blockItem("pipes_portal", ModBlocks.PIPES_PORTAL);
     public static final RegistryObject<Item> THE_RESTART_BUTTON = blockItem("the_restart_button", ModBlocks.THE_RESTART_BUTTON);
 
+    // v2.7.0 block items
+    public static final RegistryObject<Item> THE_VOID_EXIT_PORTAL = blockItem("the_void_exit_portal", ModBlocks.THE_VOID_EXIT_PORTAL);
+    public static final RegistryObject<Item> BRICK_WORLD_EXIT_PORTAL = blockItem("brick_world_exit_portal", ModBlocks.BRICK_WORLD_EXIT_PORTAL);
+    public static final RegistryObject<Item> BRICK_STUD_GRASS = blockItem("brick_stud_grass", ModBlocks.BRICK_STUD_GRASS);
+    public static final RegistryObject<Item> BRICK_STUD_PATH = blockItem("brick_stud_path", ModBlocks.BRICK_STUD_PATH);
+    public static final RegistryObject<Item> BRICK_HOUSE_WALL = blockItem("brick_house_wall", ModBlocks.BRICK_HOUSE_WALL);
+    public static final RegistryObject<Item> BRICK_HOUSE_ROOF = blockItem("brick_house_roof", ModBlocks.BRICK_HOUSE_ROOF);
+    public static final RegistryObject<Item> BRICK_STUD_YELLOW = blockItem("brick_stud_yellow", ModBlocks.BRICK_STUD_YELLOW);
+    public static final RegistryObject<Item> BRICK_STUD_RED = blockItem("brick_stud_red", ModBlocks.BRICK_STUD_RED);
+    public static final RegistryObject<Item> BRICK_STUD_BLUE = blockItem("brick_stud_blue", ModBlocks.BRICK_STUD_BLUE);
+    public static final RegistryObject<Item> BRICK_STUD_WHITE = blockItem("brick_stud_white", ModBlocks.BRICK_STUD_WHITE);
+    public static final RegistryObject<Item> BRICK_STUD_BLACK = blockItem("brick_stud_black", ModBlocks.BRICK_STUD_BLACK);
+
     public static final RegistryObject<CreativeModeTab> UNDER_WORLD_TAB = CREATIVE_TABS.register("under_world",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.under_world"))
@@ -171,6 +190,20 @@ public final class ModItems {
                         output.accept(WOOL_SANDWORM_SPAWN_EGG.get());
                         output.accept(PIPE_MASTER_200_SPAWN_EGG.get());
                         output.accept(THE_OLDER_MODELS_SPAWN_EGG.get());
+                        output.accept(THE_CUBE_SPAWN_EGG.get());
+                        output.accept(LOVER_GAMES_SPAWN_EGG.get());
+
+                        output.accept(THE_VOID_EXIT_PORTAL.get());
+                        output.accept(BRICK_WORLD_EXIT_PORTAL.get());
+                        output.accept(BRICK_STUD_GRASS.get());
+                        output.accept(BRICK_STUD_PATH.get());
+                        output.accept(BRICK_HOUSE_WALL.get());
+                        output.accept(BRICK_HOUSE_ROOF.get());
+                        output.accept(BRICK_STUD_YELLOW.get());
+                        output.accept(BRICK_STUD_RED.get());
+                        output.accept(BRICK_STUD_BLUE.get());
+                        output.accept(BRICK_STUD_WHITE.get());
+                        output.accept(BRICK_STUD_BLACK.get());
 
                         output.accept(PIPE_RED.get());
                         output.accept(PIPE_GREEN.get());
@@ -266,6 +299,8 @@ public final class ModItems {
             event.accept(WOOL_SANDWORM_SPAWN_EGG.get());
             event.accept(PIPE_MASTER_200_SPAWN_EGG.get());
             event.accept(THE_OLDER_MODELS_SPAWN_EGG.get());
+            event.accept(THE_CUBE_SPAWN_EGG.get());
+            event.accept(LOVER_GAMES_SPAWN_EGG.get());
         }
     }
 }

@@ -11,8 +11,10 @@ import com.underworld.mod.entity.FriendEntity;
 import com.underworld.mod.entity.HandsEntity;
 import com.underworld.mod.entity.HumansEntity;
 import com.underworld.mod.entity.LivingPylonEntity;
+import com.underworld.mod.entity.LoverGamesEntity;
 import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
+import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
@@ -73,7 +75,9 @@ public final class UnderWorldCommands {
                 .then(buildSpawnNode("humans", ModEntities.HUMANS, false))
                 .then(buildSpawnNode("wool_sandworm", ModEntities.WOOL_SANDWORM, false))
                 .then(buildSpawnNode("pipe_master_200", ModEntities.PIPE_MASTER_200, false))
-                .then(buildSpawnNode("the_older_models", ModEntities.THE_OLDER_MODELS, false));
+                .then(buildSpawnNode("the_older_models", ModEntities.THE_OLDER_MODELS, false))
+                .then(buildSpawnNode("the_cube", ModEntities.THE_CUBE, true))
+                .then(buildSpawnNode("lover_games_1337", ModEntities.LOVER_GAMES, false));
 
         // /underworld trigger <event> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> triggerCmd = Commands.literal("trigger")
@@ -146,7 +150,19 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("void_project_book")
                         .executes(ctx -> executeTriggerVoidProjectBook(ctx.getSource(), ctx.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeTriggerVoidProjectBook(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
+                                .executes(ctx -> executeTriggerVoidProjectBook(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("the_cube")
+                        .executes(ctx -> executeTriggerTheCube(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerTheCube(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("hands_mimic")
+                        .executes(ctx -> executeTriggerHandsMimic(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerHandsMimic(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("lover_games_1337")
+                        .executes(ctx -> executeTriggerLoverGames(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerLoverGames(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
 
         // /underworld tp <overworld|fun_world|maze|the_error|the_time|the_plains|the_wind_ocean|the_xp|the_browser> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> tpCmd = Commands.literal("tp")
@@ -213,7 +229,15 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("beta_ai_test_01_void_underinternet_404")
                         .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "beta_ai_test_01_void_underinternet_404"))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "beta_ai_test_01_void_underinternet_404"))));
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "beta_ai_test_01_void_underinternet_404"))))
+                .then(Commands.literal("the_void")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_void"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_void"))))
+                .then(Commands.literal("the_other_brick_world")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_other_brick_world"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_other_brick_world"))));
 
         // /underworld structure <name> [<player>] (all classic + lore + v2.4.0 structures)
         LiteralArgumentBuilder<CommandSourceStack> structureCmd = Commands.literal("structure")
@@ -513,6 +537,36 @@ public final class UnderWorldCommands {
         return 1;
     }
 
+    private static int executeTriggerTheCube(CommandSourceStack source, ServerPlayer target) {
+        TheCubeEntity entity = UnderWorldEventDirector.triggerTheCubeEncounter(target.serverLevel(), target);
+        if (entity == null) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.the_cube", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerHandsMimic(CommandSourceStack source, ServerPlayer target) {
+        HandsEntity entity = UnderWorldEventDirector.triggerHandsMimicEncounter(target.serverLevel(), target);
+        if (entity == null) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.hands_mimic", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerLoverGames(CommandSourceStack source, ServerPlayer target) {
+        LoverGamesEntity entity = UnderWorldEventDirector.triggerLoverGamesEncounter(target.serverLevel(), target);
+        if (entity == null) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.lover_games", target.getName()), true);
+        return 1;
+    }
+
     private static int executeRandomLoreStructure(CommandSourceStack source, ServerPlayer target) {
         String id = LoreStructureSpawner.LORE_STRUCTURE_IDS[
                 target.serverLevel().getRandom().nextInt(LoreStructureSpawner.LORE_STRUCTURE_IDS.length)
@@ -537,6 +591,8 @@ public final class UnderWorldCommands {
             case "the_pipes_dreams" -> ModDimensions.sendToPipesDreams(target);
             case "the_hall" -> ModDimensions.sendToHall(target, false);
             case "beta_ai_test_01_void_underinternet_404" -> ModDimensions.sendToBetaAi(target);
+            case "the_void" -> ModDimensions.sendToTheVoid(target);
+            case "the_other_brick_world" -> ModDimensions.sendToOtherBrickWorld(target);
             default -> ModDimensions.returnToOverworld(target);
         };
         if (!ok) {

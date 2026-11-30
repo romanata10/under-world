@@ -1,0 +1,10 @@
+{
+  "type": "under_world:the_other_brick_world",
+  "generator": {
+    "type": "under_world:the_other_brick_world",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:the_other_brick_world"
+    }
+  }
+}

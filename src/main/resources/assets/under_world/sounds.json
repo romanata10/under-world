@@ -635,5 +635,149 @@
         "stream": true
       }
     ]
+  },
+  "cube_angry": {
+    "subtitle": "subtitles.under_world.cube_angry",
+    "sounds": [
+      {
+        "name": "under_world:hands_glitch",
+        "pitch": 0.65,
+        "volume": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "cube_grab": {
+    "subtitle": "subtitles.under_world.cube_grab",
+    "sounds": [
+      {
+        "name": "under_world:the_sky_stomp",
+        "pitch": 0.72,
+        "volume": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "cube_step": {
+    "subtitle": "subtitles.under_world.cube_step",
+    "sounds": [
+      {
+        "name": "under_world:smile_step",
+        "pitch": 0.78,
+        "volume": 0.85,
+        "stream": false
+      }
+    ]
+  },
+  "lover_warn": {
+    "subtitle": "subtitles.under_world.lover_warn",
+    "sounds": [
+      {
+        "name": "under_world:xp_error",
+        "pitch": 0.72,
+        "volume": 0.9,
+        "stream": false
+      }
+    ]
+  },
+  "lover_rage": {
+    "subtitle": "subtitles.under_world.lover_rage",
+    "sounds": [
+      {
+        "name": "under_world:dot_com_roar",
+        "pitch": 0.85,
+        "volume": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "lover_step": {
+    "subtitle": "subtitles.under_world.lover_step",
+    "sounds": [
+      {
+        "name": "under_world:tree_step",
+        "pitch": 1.1,
+        "volume": 0.9,
+        "stream": false
+      }
+    ]
+  },
+  "void_warp": {
+    "subtitle": "subtitles.under_world.void_warp",
+    "sounds": [
+      {
+        "name": "under_world:the_ball_hum",
+        "pitch": 0.58,
+        "volume": 1.0,
+        "stream": false
+      }
+    ]
+  },
+  "brick_world_warp": {
+    "subtitle": "subtitles.under_world.brick_world_warp",
+    "sounds": [
+      {
+        "name": "under_world:xp_startup",
+        "pitch": 1.18,
+        "volume": 0.95,
+        "stream": false
+      }
+    ]
+  },
+  "music_the_void": {
+    "sounds": [
+      {
+        "name": "minecraft:music/game/calm1",
+        "pitch": 0.46,
+        "volume": 0.9,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/game/calm2",
+        "pitch": 0.54,
+        "volume": 0.9,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/game/calm3",
+        "pitch": 0.42,
+        "volume": 0.9,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/game/hal1",
+        "pitch": 0.58,
+        "volume": 0.85,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/game/hal2",
+        "pitch": 0.49,
+        "volume": 0.85,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/game/piano1",
+        "pitch": 0.62,
+        "volume": 0.85,
+        "stream": true
+      }
+    ]
+  },
+  "music_brick_world": {
+    "sounds": [
+      {
+        "name": "under_world:music_xp",
+        "pitch": 0.96,
+        "volume": 0.78,
+        "stream": true
+      },
+      {
+        "name": "minecraft:music/menu/menu2",
+        "pitch": 0.92,
+        "volume": 0.75,
+        "stream": true
+      }
+    ]
   }
 }

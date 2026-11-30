@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
 import com.underworld.mod.world.dimension.BetaAiChunkGenerator;
+import com.underworld.mod.world.dimension.BrickWorldChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
@@ -13,6 +14,7 @@ import com.underworld.mod.world.dimension.OldCityChunkGenerator;
 import com.underworld.mod.world.dimension.PipesDreamsChunkGenerator;
 import com.underworld.mod.world.dimension.PlainsChunkGenerator;
 import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
+import com.underworld.mod.world.dimension.TheVoidChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
 import com.underworld.mod.world.dimension.UnderVoidChunkGenerator;
 import com.underworld.mod.world.dimension.WindOceanChunkGenerator;
@@ -70,6 +72,12 @@ public final class ModChunkGenerators {
 
     public static final RegistryObject<Codec<BetaAiChunkGenerator>> BETA_AI =
             CHUNK_GENERATORS.register("beta_ai", () -> BetaAiChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<TheVoidChunkGenerator>> THE_VOID =
+            CHUNK_GENERATORS.register("the_void", () -> TheVoidChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<BrickWorldChunkGenerator>> THE_OTHER_BRICK_WORLD =
+            CHUNK_GENERATORS.register("the_other_brick_world", () -> BrickWorldChunkGenerator.CODEC);
 
     private ModChunkGenerators() {}
 }

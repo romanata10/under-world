@@ -465,5 +465,80 @@ public final class ModBlocks {
                     .lightLevel(s -> 15)
                     .sound(SoundType.AMETHYST)));
 
+    // v2.7.0 blocks ("the void" & "the other brick world")
+    public static final RegistryObject<Block> THE_VOID_EXIT_PORTAL = BLOCKS.register("the_void_exit_portal",
+            () -> new com.underworld.mod.block.TheVoidExitPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 14)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> BRICK_WORLD_EXIT_PORTAL = BLOCKS.register("brick_world_exit_portal",
+            () -> new com.underworld.mod.block.BrickWorldExitPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 12)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> BRICK_STUD_GRASS = BLOCKS.register("brick_stud_grass",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_GREEN)
+                    .strength(2.0F, 6.0F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> BRICK_STUD_PATH = BLOCKS.register("brick_stud_path",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_GRAY)
+                    .strength(2.2F, 6.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> BRICK_HOUSE_WALL = BLOCKS.register("brick_house_wall",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SAND)
+                    .strength(2.4F, 6.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> BRICK_HOUSE_ROOF = BLOCKS.register("brick_house_roof",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.2F, 6.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> BRICK_STUD_YELLOW = BLOCKS.register("brick_stud_yellow",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .strength(1.8F, 5.0F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> BRICK_STUD_RED = BLOCKS.register("brick_stud_red",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(1.8F, 5.0F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> BRICK_STUD_BLUE = BLOCKS.register("brick_stud_blue",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .strength(1.8F, 5.0F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> BRICK_STUD_WHITE = BLOCKS.register("brick_stud_white",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(1.8F, 5.0F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> BRICK_STUD_BLACK = BLOCKS.register("brick_stud_black",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(1.8F, 5.0F)
+                    .sound(SoundType.WOOD)));
+
     private ModBlocks() {}
 }

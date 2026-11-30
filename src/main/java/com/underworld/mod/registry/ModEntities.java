@@ -8,10 +8,12 @@ import com.underworld.mod.entity.FriendEntity;
 import com.underworld.mod.entity.HandsEntity;
 import com.underworld.mod.entity.HumansEntity;
 import com.underworld.mod.entity.LivingPylonEntity;
+import com.underworld.mod.entity.LoverGamesEntity;
 import com.underworld.mod.entity.OlderModelEntity;
 import com.underworld.mod.entity.PipeMasterEntity;
 import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
+import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
@@ -148,6 +150,20 @@ public final class ModEntities {
                     .clientTrackingRange(20)
                     .build(UnderWorldMod.id("the_older_models").toString()));
 
+    public static final RegistryObject<EntityType<TheCubeEntity>> THE_CUBE = ENTITIES.register("the_cube",
+            () -> EntityType.Builder.of(TheCubeEntity::new, MobCategory.MONSTER)
+                    .sized(0.85F, 2.35F)
+                    .clientTrackingRange(20)
+                    .updateInterval(1)
+                    .build(UnderWorldMod.id("the_cube").toString()));
+
+    public static final RegistryObject<EntityType<LoverGamesEntity>> LOVER_GAMES = ENTITIES.register("lover_games_1337",
+            () -> EntityType.Builder.of(LoverGamesEntity::new, MobCategory.MONSTER)
+                    .sized(0.75F, 2.1F)
+                    .clientTrackingRange(20)
+                    .updateInterval(1)
+                    .build(UnderWorldMod.id("lover_games_1337").toString()));
+
     private ModEntities() {}
 
     public static void registerAttributes(final EntityAttributeCreationEvent event) {
@@ -169,5 +185,7 @@ public final class ModEntities {
         event.put(WOOL_SANDWORM.get(), WoolSandwormEntity.createAttributes().build());
         event.put(PIPE_MASTER_200.get(), PipeMasterEntity.createAttributes().build());
         event.put(THE_OLDER_MODELS.get(), OlderModelEntity.createAttributes().build());
+        event.put(THE_CUBE.get(), TheCubeEntity.createAttributes().build());
+        event.put(LOVER_GAMES.get(), LoverGamesEntity.createAttributes().build());
     }
 }

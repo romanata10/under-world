@@ -56,7 +56,11 @@ public class UnderWorldTitleScreen extends TitleScreen {
             "jump off the pipes before he counts to one",
             "drown in the wind ocean to hear the music",
             "BETA_AI_TEST_01_VOID_UNDERINTERNET_404",
-            "the void project escaped in 2000"
+            "the void project escaped in 2000",
+            "don't hit the censored figure",
+            "you were never supposed to fall beneath the code",
+            "delete this brick world while you still can",
+            "that cow is breathing backwards"
     };
 
     private static final String[] SCENE_LABELS = {
@@ -73,7 +77,9 @@ public class UnderWorldTitleScreen extends TitleScreen {
             "THE FREEDOM // MONOLITH HORIZON",
             "THE PIPES DREAMS // PIPE_MASTER_200",
             "THE HALL // CLASSICAL ARCHES",
-            "BETA_AI_TEST_01 // THE OLDER MODELS"
+            "BETA_AI_TEST_01 // THE OLDER MODELS",
+            "THE VOID // SUB-CODE CHECKERBOARD",
+            "THE OTHER BRICK WORLD // LOVER_GAMES_1337"
     };
 
     private static final Random SCENE_RNG = new Random();
@@ -173,7 +179,7 @@ public class UnderWorldTitleScreen extends TitleScreen {
         }
 
         // Clean analog footer strings showing active scene
-        g.drawString(this.font, "Under World v2.6.0 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
+        g.drawString(this.font, "Under World v2.7.0 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
         String copy = "Minecraft 1.20.1 (Do not look away)";
         int cw = this.font.width(copy);
         g.drawString(this.font, copy, this.width - cw - 8, this.height - 14, 0xFF7A8494);
@@ -195,7 +201,9 @@ public class UnderWorldTitleScreen extends TitleScreen {
             case 10 -> renderFreedomScene(g, ms, timeSec, horizonY);
             case 11 -> renderPipesDreamsScene(g, ms, timeSec, horizonY);
             case 12 -> renderHallScene(g, ms, timeSec, horizonY);
-            default -> renderBetaAiScene(g, ms, timeSec, horizonY);
+            case 13 -> renderBetaAiScene(g, ms, timeSec, horizonY);
+            case 14 -> renderTheVoidScene(g, ms, timeSec, horizonY);
+            default -> renderBrickWorldScene(g, ms, timeSec, horizonY);
         }
     }
 
@@ -645,5 +653,69 @@ public class UnderWorldTitleScreen extends TitleScreen {
         g.fill(ox - 6, oy + 3, ox - 2, oy + 7, 0xFF20B8E8);
         g.fill(ox + 2, oy + 3, ox + 6, oy + 7, 0xFFF0C820);
         g.drawString(this.font, "BETA_AI_TEST_01_VOID_UNDERINTERNET_404", 8, 8, 0xFF7DF0FF);
+    }
+
+    private void renderTheVoidScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        // Pitch-black starry space above black-and-white checkerboard floor + glossy colored spheres
+        g.fill(0, 0, this.width, horizonY, 0xFF020205);
+        for (int i = 0; i < 60; i++) {
+            int sx = ((i * 97 + 19) % Math.max(1, this.width));
+            int sy = ((i * 53 + 11) % Math.max(1, horizonY - 6));
+            g.fill(sx, sy, sx + 1, sy + 1, (i % 4 == 0) ? 0xFFAADDFF : 0xFFEFEFF6);
+        }
+        int cell = 18;
+        for (int y = horizonY; y < this.height; y += cell) {
+            int row = (y - horizonY) / cell;
+            for (int x = 0; x < this.width; x += cell) {
+                int col = x / cell;
+                int c = ((row + col) & 1) == 0 ? 0xFFECEEF2 : 0xFF0A0A0E;
+                g.fill(x, y, x + cell, y + cell, c);
+            }
+        }
+        int[][] spheres = {
+                {this.width / 4, horizonY - 26, 22, 0xFFD8202C},
+                {this.width / 2 - 18, horizonY - 18, 16, 0xFF8C24CC},
+                {this.width / 2 + 48, horizonY - 30, 24, 0xFF1AA898},
+                {(this.width * 3) / 4 + 34, horizonY - 16, 15, 0xFF28B844}
+        };
+        for (int[] sp : spheres) {
+            int r = sp[2];
+            int bob = Math.round(Mth.sin(timeSec * 1.1F + sp[0]) * 3.0F);
+            g.fill(sp[0] - r, sp[1] - r + bob, sp[0] + r, sp[1] + r + bob, sp[3]);
+            g.fill(sp[0] - r / 2, sp[1] - r + 4 + bob, sp[0] - r / 4, sp[1] - r + 8 + bob, 0xCCFFFFFF);
+        }
+    }
+
+    private void renderBrickWorldScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        // Classic 2007 Roblox daylight sky + clouds + bright green baseplate + red-roof house & pine trees
+        g.fillGradient(0, 0, this.width, horizonY, 0xFF9AC8FA, 0xFFDDF0FF);
+        g.fill(0, horizonY, this.width, this.height, 0xFF39C839);
+        g.fill(0, horizonY + 12, this.width, horizonY + 26, 0xFF8E9094);
+        // Classic beige house with red gabled roof on left
+        int hx = Math.max(20, this.width / 6);
+        g.fill(hx, horizonY - 46, hx + 72, horizonY + 10, 0xFFE2C9A2);
+        g.fill(hx + 10, horizonY - 68, hx + 20, horizonY - 46, 0xFFE2C9A2);
+        for (int r = 0; r < 24; r += 3) {
+            g.fill(hx - 4 + r, horizonY - 46 - r, hx + 76 - r, horizonY - 43 - r, 0xFFC82820);
+        }
+        // Dark green pine trees in center
+        int cx = this.width / 2;
+        for (int t = -1; t <= 1; t++) {
+            int tx = cx + t * 22;
+            g.fill(tx - 3, horizonY - 12, tx + 3, horizonY + 2, 0xFF4C331A);
+            for (int y = 0; y < 34; y += 3) {
+                int hw = Math.max(2, (34 - y) / 2);
+                g.fill(tx - hw, horizonY - 12 - y, tx + hw, horizonY - 9 - y, 0xFF1D4F1D);
+            }
+        }
+        // Yellow & red brick cubes + lover_games_1337 silhouette on right
+        int bx = (this.width * 3) / 4;
+        g.fill(bx - 16, horizonY - 26, bx + 6, horizonY + 4, 0xFFE8C820);
+        g.fill(bx + 18, horizonY - 38, bx + 42, horizonY + 6, 0xFFDF2C2C);
+        int lx = this.width / 2 + 68;
+        g.fill(lx - 5, horizonY - 26, lx + 5, horizonY - 16, 0xFFE8C830);
+        g.fill(lx - 5, horizonY - 26, lx, horizonY - 16, 0xFF141418);
+        g.fill(lx - 6, horizonY - 16, lx + 6, horizonY - 4, 0xFF707478);
+        g.fill(lx - 6, horizonY - 4, lx + 6, horizonY + 8, 0xFF2858B8);
     }
 }
