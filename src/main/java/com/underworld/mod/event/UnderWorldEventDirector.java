@@ -774,8 +774,19 @@ public final class UnderWorldEventDirector {
             }
         }
 
-        // Surface encounters: The Sky, Tree?, Clock, The Mimic, The Ball, The Cube
+        // Surface encounters: Hands Mimic, The Sky, Tree?, Clock, The Mimic, The Ball, The Cube
         if (seeSky) {
+            if (UnderWorldConfigHolder.get().hands.handsEnabled.get()
+                    && UnderWorldConfigHolder.getHandsMimicChance() > 0.0D) {
+                double mimicHandsChance = UnderWorldConfigHolder.getHandsMimicChance() * 0.08D;
+                if (random.nextDouble() < mimicHandsChance) {
+                    if (triggerHandsMimicEncounter(overworld, target) != null) {
+                        data.setEventCooldownTicks(3200 + random.nextInt(3200));
+                        return;
+                    }
+                }
+            }
+
             if (UnderWorldConfigHolder.isTheCubeEnabled()) {
                 double cubeChance = UnderWorldConfigHolder.getTheCubeSpawnChance() * 0.20D;
                 if (random.nextDouble() < cubeChance) {
