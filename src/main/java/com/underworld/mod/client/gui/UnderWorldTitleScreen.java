@@ -190,7 +190,7 @@ public class UnderWorldTitleScreen extends TitleScreen {
         }
 
         // Clean analog footer strings showing active scene
-        g.drawString(this.font, "Under World v2.10.3 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
+        g.drawString(this.font, "Under World v2.10.4 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
         String copy = "Minecraft 1.20.1 (Do not look away)";
         int cw = this.font.width(copy);
         g.drawString(this.font, copy, this.width - cw - 8, this.height - 14, 0xFF7A8494);
