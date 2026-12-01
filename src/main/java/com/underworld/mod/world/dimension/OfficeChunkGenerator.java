@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.underworld.mod.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
@@ -12,6 +13,8 @@ import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -25,9 +28,14 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
- * The Office?: an endless glass-and-marble office block from the late 90s — white
- * columns, floor-to-ceiling windows, mezzanines, marble slabs and blue monitor glare.
- * Everything here is listened to, never seen, by worker.
+ * The Office? — an endless 1999 glass-and-marble office block, rebuilt for v2.10.3.
+ *
+ * <p>Each 48x48 sector is one floor of the building: a marble lobby, a glass-walled
+ * open-plan floor with identical desks and dead monitors, a boardroom with a long
+ * table, a server room humming with cables, a copy room, a break room and the sealed
+ * office where {@code worker} sits listening. Every sector is walled off on all four
+ * sides with a 5-wide doorway in the middle and a full-height glass curtain wall
+ * outside, so the building is one continuous, walkable floor plate.
  */
 public class OfficeChunkGenerator extends ChunkGenerator {
     public static final Codec<OfficeChunkGenerator> CODEC = RecordCodecBuilder.create(instance ->
@@ -37,8 +45,14 @@ public class OfficeChunkGenerator extends ChunkGenerator {
     );
 
     public static final int FLOOR_Y = 64;
-    public static final int CEILING_Y = FLOOR_Y + 13;
+    public static final int ROOM_HEIGHT = 8;         // usable interior height
+    public static final int CEILING_Y = FLOOR_Y + ROOM_HEIGHT + 1;
     public static final int SECTOR_SIZE = 48;
+    public static final int WALL_MAX = SECTOR_SIZE - 1;
+    public static final int DOOR_MIN = 22;
+    public static final int DOOR_MAX = 26;
+    public static final int DOOR_HEIGHT = 3;
+
     public static final int SPAWN_X = 8;
     public static final int SPAWN_Z = 8;
 
@@ -52,6 +66,15 @@ public class OfficeChunkGenerator extends ChunkGenerator {
     @Override
     protected Codec<? extends ChunkGenerator> codec() {
         return CODEC;
+    }
+
+    // 0 lobby, 1 worker's office, 2 open plan, 3 boardroom, 4 server room,
+    // 5 break room, 6 copy room, 7 empty floor
+    private static int sectorVariant(int sx, int sz) {
+        if (sx == 0 && sz == 0) return 0;
+        if (sx == OFFICE_SECTOR_X && sz == OFFICE_SECTOR_Z) return 1;
+        long h = sx * 5171L + sz * 8117L + sx * sz * 2417L;
+        return 2 + (int) Math.floorMod(h, 6);
     }
 
     @Override
@@ -88,149 +111,221 @@ public class OfficeChunkGenerator extends ChunkGenerator {
         return CompletableFuture.completedFuture(chunk);
     }
 
-    private static int sectorVariant(int sx, int sz) {
-        if (sx == 0 && sz == 0) return 0; // open lobby with marble floor
-        if (sx == OFFICE_SECTOR_X && sz == OFFICE_SECTOR_Z) return 1; // worker's office
-        return Math.floorMod(sx * 5 + sz * 11, 3);
-    }
-
     @Override
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager) {
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
-        int maxX = minX + 15;
-        int maxZ = minZ + 15;
+
+        fillSlab(chunk, minX, minZ);
 
         int sx0 = Math.floorDiv(minX, SECTOR_SIZE) - 1;
-        int sx1 = Math.floorDiv(maxX, SECTOR_SIZE) + 1;
+        int sx1 = Math.floorDiv(minX + 15, SECTOR_SIZE) + 1;
         int sz0 = Math.floorDiv(minZ, SECTOR_SIZE) - 1;
-        int sz1 = Math.floorDiv(maxZ, SECTOR_SIZE) + 1;
+        int sz1 = Math.floorDiv(minZ + 15, SECTOR_SIZE) + 1;
 
         for (int sx = sx0; sx <= sx1; sx++) {
             for (int sz = sz0; sz <= sz1; sz++) {
                 int bx = sx * SECTOR_SIZE;
                 int bz = sz * SECTOR_SIZE;
                 int variant = sectorVariant(sx, sz);
+                buildFloorPlate(chunk, minX, minZ, bx, bz, variant);
+                decorate(chunk, minX, minZ, bx, bz, variant, sx, sz);
+            }
+        }
+    }
 
-                placeFloor(chunk, minX, minZ, bx, bz, variant);
-                placeOuterWalls(chunk, minX, minZ, bx, bz, sx, sz);
-                switch (variant) {
-                    case 0 -> placeLobby(chunk, minX, minZ, bx, bz);
-                    case 1 -> placeWorkerOffice(chunk, minX, minZ, bx, bz);
-                    default -> placeOpenPlanFloor(chunk, minX, minZ, bx, bz, sx, sz);
+    /** Solid structural slab so nothing can fall out of the building. */
+    private void fillSlab(ChunkAccess chunk, int minX, int minZ) {
+        for (int lx = 0; lx < 16; lx++) {
+            for (int lz = 0; lz < 16; lz++) {
+                for (int y = 0; y <= FLOOR_Y - 1; y++) {
+                    BlockState s = (y >= FLOOR_Y - 2) ? Blocks.SMOOTH_STONE.defaultBlockState()
+                            : Blocks.STONE.defaultBlockState();
+                    chunk.setBlockState(new BlockPos(lx, y, lz), s, false);
+                }
+                for (int y = CEILING_Y + 1; y < 128; y++) {
+                    chunk.setBlockState(new BlockPos(lx, y, lz), Blocks.AIR.defaultBlockState(), false);
                 }
             }
         }
     }
 
-    private static void placeFloor(ChunkAccess chunk, int minX, int minZ, int bx, int bz, int variant) {
-        int tileSize = (variant == 0) ? 8 : 12;
+    private static BlockState floorTile(int variant, int x, int z) {
+        int segX = Math.floorDiv(x, 6);
+        int segZ = Math.floorDiv(z, 6);
+        return switch (variant) {
+            case 0 -> (Math.floorMod(segX * 3 + segZ * 5, 3) == 0)
+                    ? Blocks.POLISHED_DIORITE.defaultBlockState()
+                    : ModBlocks.OFFICE_FLOOR_TILE.get().defaultBlockState();
+            case 1 -> (Math.floorMod(segX + segZ, 2) == 0)
+                    ? Blocks.POLISHED_BLACKSTONE.defaultBlockState()
+                    : Blocks.POLISHED_ANDESITE.defaultBlockState();
+            case 4 -> (Math.floorMod(segX + segZ, 2) == 0)
+                    ? Blocks.POLISHED_ANDESITE.defaultBlockState()
+                    : Blocks.DEEPSLATE_TILES.defaultBlockState();
+            default -> (Math.floorMod(segX * 2 + segZ, 3) == 0)
+                    ? Blocks.WHITE_TERRACOTTA.defaultBlockState()
+                    : Blocks.SMOOTH_STONE.defaultBlockState();
+        };
+    }
+
+    /** Floor, ceiling, structural grid, curtains walls and four doorways. */
+    private void buildFloorPlate(ChunkAccess chunk, int minX, int minZ, int bx, int bz, int variant) {
+        BlockState ceilingTile = ModBlocks.OFFICE_CEILING_TILE.get().defaultBlockState();
+        BlockState column = Blocks.WHITE_CONCRETE.defaultBlockState();
+        BlockState glass = ModBlocks.OFFICE_GLASS_WALL.get().defaultBlockState();
+        BlockState mullion = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+
         for (int x = 0; x < SECTOR_SIZE; x++) {
             for (int z = 0; z < SECTOR_SIZE; z++) {
-                int segX = Math.floorDiv(x, tileSize);
-                int segZ = Math.floorDiv(z, tileSize);
-                BlockState state;
-                if (variant == 0) {
-                    // Glossy blue marble like the reference lobby
-                    state = Math.floorMod(segX * 3 + segZ * 5, 4) == 0
-                            ? Blocks.POLISHED_DIORITE.defaultBlockState()
-                            : ModBlocks.OFFICE_FLOOR_TILE.get().defaultBlockState();
-                } else if (variant == 1) {
-                    state = Math.floorMod(segX + segZ, 2) == 0
-                            ? Blocks.POLISHED_ANDESITE.defaultBlockState()
-                            : Blocks.STONE_BRICKS.defaultBlockState();
-                } else {
-                    state = Math.floorMod(segX * 2 + segZ, 3) == 0
-                            ? Blocks.WHITE_TERRACOTTA.defaultBlockState()
-                            : Blocks.SMOOTH_STONE.defaultBlockState();
-                }
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, state);
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y - 1, bz + z, Blocks.STONE.defaultBlockState());
-                setInChunk(chunk, minX, minZ, bx + x, CEILING_Y, bz + z,
-                        ModBlocks.OFFICE_CEILING_TILE.get().defaultBlockState());
-                for (int dy = 1; dy < CEILING_Y - FLOOR_Y; dy++) {
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + z, Blocks.AIR.defaultBlockState());
-                }
-            }
-        }
-    }
-
-    /** Outer glass curtain walls with structural columns every 8 blocks. */
-    private static void placeOuterWalls(ChunkAccess chunk, int minX, int minZ, int bx, int bz, int sx, int sz) {
-        BlockState glass = ModBlocks.OFFICE_GLASS_WALL.get().defaultBlockState();
-        BlockState white = Blocks.WHITE_CONCRETE.defaultBlockState();
-        BlockState slab = Blocks.QUARTZ_SLAB.defaultBlockState();
-
-        for (int i = 0; i < SECTOR_SIZE; i++) {
-            for (int side = 0; side < 4; side++) {
-                int x = switch (side) {
-                    case 0 -> i;
-                    case 1 -> i;
-                    case 2 -> 0;
-                    default -> SECTOR_SIZE - 1;
-                };
-                int z = switch (side) {
-                    case 0 -> 0;
-                    case 1 -> SECTOR_SIZE - 1;
-                    case 2 -> i;
-                    default -> i;
-                };
                 int wx = bx + x;
                 int wz = bz + z;
-                boolean column = (i % 8 == 0);
-                for (int dy = 1; dy <= CEILING_Y - FLOOR_Y; dy++) {
-                    if (column) {
-                        setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, white);
-                    } else if (dy <= 2 || dy >= CEILING_Y - FLOOR_Y - 1) {
-                        setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, slab);
-                    } else {
-                        setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, glass);
+                boolean border = (x == 0 || x == WALL_MAX || z == 0 || z == WALL_MAX);
+                boolean innerColumn = ((x % 16) == 8 && (z % 16) == 8);
+
+                set(chunk, minX, minZ, wx, FLOOR_Y, wz, floorTile(variant, x, z));
+                for (int dy = 1; dy <= ROOM_HEIGHT; dy++) {
+                    BlockState state = Blocks.AIR.defaultBlockState();
+                    if (border) {
+                        boolean doorway = (dy <= DOOR_HEIGHT) && inDoorSpan(x, z);
+                        boolean outerCurtain = (x == 0 || x == WALL_MAX) && (z == 0 || z == WALL_MAX);
+                        boolean mull = ((x % 6) == 0 || (z % 6) == 0);
+                        if (doorway) {
+                            state = Blocks.AIR.defaultBlockState();
+                        } else if (dy >= 3 && dy <= ROOM_HEIGHT - 1 && !outerCurtain) {
+                            // full-height glazing with concrete mullions
+                            state = mull ? mullion : glass;
+                        } else {
+                            state = (dy == ROOM_HEIGHT) ? Blocks.QUARTZ_SLAB.defaultBlockState() : Blocks.WHITE_CONCRETE.defaultBlockState();
+                        }
+                    } else if (innerColumn && dy <= ROOM_HEIGHT) {
+                        state = column;
                     }
+                    set(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, state);
+                }
+                set(chunk, minX, minZ, wx, CEILING_Y, wz, ceilingTile);
+            }
+        }
+
+        // door trim + ceiling lights on a grid
+        for (Direction side : new Direction[]{Direction.NORTH, Direction.SOUTH,
+                                              Direction.WEST, Direction.EAST}) {
+            frameDoorway(chunk, minX, minZ, bx, bz, side);
+        }
+        for (int x = 12; x < SECTOR_SIZE - 8; x += 12) {
+            for (int z = 12; z < SECTOR_SIZE - 8; z += 12) {
+                set(chunk, minX, minZ, bx + x, CEILING_Y - 1, bz + z, Blocks.LIGHT_BLUE_CONCRETE.defaultBlockState());
+                set(chunk, minX, minZ, bx + x, CEILING_Y - 1, bz + z - 1, Blocks.SEA_LANTERN.defaultBlockState());
+            }
+        }
+    }
+
+    private static boolean inDoorSpan(int x, int z) {
+        if (z == 0 || z == WALL_MAX) {
+            return x >= DOOR_MIN && x <= DOOR_MAX;
+        }
+        return z >= DOOR_MIN && z <= DOOR_MAX;
+    }
+
+    private void frameDoorway(ChunkAccess chunk, int minX, int minZ, int bx, int bz, Direction side) {
+        BlockState trim = Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState();
+        boolean alongX = (side.getAxis() == Direction.Axis.X);
+        int inwardX = -side.getStepX();
+        int inwardZ = -side.getStepZ();
+        int wallX = switch (side) {
+            case WEST -> 0;
+            case EAST -> WALL_MAX;
+            default -> -1;
+        };
+        int wallZ = switch (side) {
+            case NORTH -> 0;
+            case SOUTH -> WALL_MAX;
+            default -> -1;
+        };
+        for (int k = DOOR_MIN - 1; k <= DOOR_MAX + 1; k++) {
+            for (int dy = 1; dy <= DOOR_HEIGHT + 1; dy++) {
+                boolean opening = (k >= DOOR_MIN && k <= DOOR_MAX && dy <= DOOR_HEIGHT);
+                boolean jamb = (k == DOOR_MIN - 1 || k == DOOR_MAX + 1) && dy <= DOOR_HEIGHT + 1;
+                boolean lintel = (dy == DOOR_HEIGHT + 1);
+                if (opening || (!jamb && !lintel)) {
+                    continue;
+                }
+                for (int d = 0; d <= 1; d++) {
+                    int wx = alongX ? bx + k : bx + wallX + inwardX * d;
+                    int wz = alongX ? bz + wallZ + inwardZ * d : bz + k;
+                    set(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, trim);
                 }
             }
         }
     }
 
-    // image-50/54 vibes: tall open lobby with white columns, glass and blue marble
-    private static void placeLobby(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+    // ------------------------------------------------------------------ rooms
+
+    private void decorate(ChunkAccess chunk, int minX, int minZ, int bx, int bz,
+                          int variant, int sx, int sz) {
+        switch (variant) {
+            case 0 -> lobby(chunk, minX, minZ, bx, bz);
+            case 1 -> workerOffice(chunk, minX, minZ, bx, bz);
+            case 3 -> boardroom(chunk, minX, minZ, bx, bz);
+            case 4 -> serverRoom(chunk, minX, minZ, bx, bz);
+            case 5 -> breakRoom(chunk, minX, minZ, bx, bz);
+            case 6 -> copyRoom(chunk, minX, minZ, bx, bz);
+            case 7 -> emptyFloor(chunk, minX, minZ, bx, bz);
+            default -> openPlan(chunk, minX, minZ, bx, bz, sx, sz);
+        }
+    }
+
+    /** Blue marble lobby: reception desk, seating cubes, the exit screen. */
+    private void lobby(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
         BlockState quartz = Blocks.SMOOTH_QUARTZ.defaultBlockState();
         BlockState white = Blocks.WHITE_CONCRETE.defaultBlockState();
-
-        for (int cx = 8; cx <= 40; cx += 16) {
-            for (int cz = 8; cz <= 40; cz += 16) {
+        // four giant columns
+        for (int cx : new int[]{8, 36}) {
+            for (int cz : new int[]{8, 36}) {
                 for (int dx = 0; dx <= 1; dx++) {
                     for (int dz = 0; dz <= 1; dz++) {
-                        for (int dy = 1; dy < CEILING_Y - FLOOR_Y; dy++) {
-                            setInChunk(chunk, minX, minZ, bx + cx + dx, FLOOR_Y + dy, bz + cz + dz,
-                                    dy % 6 == 0 ? white : quartz);
+                        for (int dy = 1; dy <= ROOM_HEIGHT; dy++) {
+                            set(chunk, minX, minZ, bx + cx + dx, FLOOR_Y + dy, bz + cz + dz,
+                                    (dy % 5 == 0) ? white : quartz);
                         }
                     }
                 }
             }
         }
-        // Black cubic lounge seating around a glass table
-        for (int x = 22; x <= 28; x++) {
-            for (int z = 22; z <= 28; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.BLACK_CONCRETE.defaultBlockState());
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + z, Blocks.AIR.defaultBlockState());
+        // reception desk facing the entrance door
+        for (int x = 18; x <= 30; x++) {
+            for (int z = 14; z <= 16; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.SMOOTH_QUARTZ.defaultBlockState());
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + z, Blocks.POLISHED_DIORITE.defaultBlockState());
             }
         }
-        setInChunk(chunk, minX, minZ, bx + 24, FLOOR_Y + 2, bz + 24, Blocks.GLASS.defaultBlockState());
-        setInChunk(chunk, minX, minZ, bx + 25, FLOOR_Y + 2, bz + 24, Blocks.GLASS.defaultBlockState());
-        // Mezzanine band with white railing
-        for (int x = 0; x < SECTOR_SIZE; x++) {
-            for (int z = 0; z < SECTOR_SIZE; z++) {
-                if (x % 16 < 3 || z % 16 < 3) {
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 7, bz + z, Blocks.SMOOTH_QUARTZ.defaultBlockState());
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 8, bz + z, Blocks.WHITE_STAINED_GLASS_PANE.defaultBlockState());
-                }
+        set(chunk, minX, minZ, bx + 24, FLOOR_Y + 3, bz + 15, ModBlocks.OFFICE_MONITOR.get().defaultBlockState());
+        set(chunk, minX, minZ, bx + 21, FLOOR_Y + 3, bz + 15, Blocks.FLOWER_POT.defaultBlockState());
+        // seating cubes around a glass table
+        for (int x = 20; x <= 28; x++) {
+            for (int z = 26; z <= 32; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.BLACK_CONCRETE.defaultBlockState());
             }
         }
-        // The only way out: the same blue screen that brought you here, mounted on
-        // the lobby wall. Touching it spits you back into Sky City.
+        set(chunk, minX, minZ, bx + 23, FLOOR_Y + 2, bz + 28, Blocks.GLASS.defaultBlockState());
+        set(chunk, minX, minZ, bx + 25, FLOOR_Y + 2, bz + 28, Blocks.GLASS.defaultBlockState());
+        for (int x : new int[]{17, 31}) {
+            for (int z : new int[]{24, 34}) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.BLACK_CONCRETE.defaultBlockState());
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + z, Blocks.BLACK_CONCRETE.defaultBlockState());
+            }
+        }
+        // potted palms
+        for (int[] p : new int[][]{{6, 40}, {40, 6}, {40, 40}}) {
+            set(chunk, minX, minZ, bx + p[0], FLOOR_Y + 1, bz + p[1], Blocks.FLOWER_POT.defaultBlockState());
+            for (int dy = 2; dy <= 4; dy++) {
+                set(chunk, minX, minZ, bx + p[0], FLOOR_Y + dy, bz + p[1], Blocks.OAK_LEAVES.defaultBlockState());
+            }
+        }
+        // the blue screen you came in through, mounted on the north wall
         for (int dx = -1; dx <= 1; dx++) {
             for (int dy = 1; dy <= 3; dy++) {
-                setInChunk(chunk, minX, minZ, bx + 24 + dx, FLOOR_Y + dy, bz + 4,
+                set(chunk, minX, minZ, bx + 24 + dx, FLOOR_Y + dy, bz + 1,
                         ModBlocks.OFFICE_PORTAL.get().defaultBlockState());
             }
         }
@@ -239,111 +334,212 @@ public class OfficeChunkGenerator extends ChunkGenerator {
                 if (Math.abs(dx) <= 1 && dy >= 1 && dy <= 3) {
                     continue;
                 }
-                setInChunk(chunk, minX, minZ, bx + 24 + dx, FLOOR_Y + dy, bz + 3,
+                set(chunk, minX, minZ, bx + 24 + dx, FLOOR_Y + dy, bz,
                         Blocks.BLACK_CONCRETE.defaultBlockState());
             }
         }
-        setInChunk(chunk, minX, minZ, bx + 24, FLOOR_Y + 5, bz + 4,
-                Blocks.REDSTONE_LAMP.defaultBlockState());
-
-        // Monitor-blue glow strips along the ceiling
-        for (int x = 0; x < SECTOR_SIZE; x += 6) {
-            setInChunk(chunk, minX, minZ, bx + x, CEILING_Y - 1, bz + 12, Blocks.LIGHT_BLUE_CONCRETE.defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, CEILING_Y - 1, bz + 36, Blocks.LIGHT_BLUE_CONCRETE.defaultBlockState());
-        }
+        set(chunk, minX, minZ, bx + 24, FLOOR_Y + 4, bz + 1, Blocks.REDSTONE_LAMP.defaultBlockState());
+        set(chunk, minX, minZ, bx + 24, FLOOR_Y + 1, bz + 40, Blocks.LECTERN.defaultBlockState());
     }
 
-    private static void placeOpenPlanFloor(ChunkAccess chunk, int minX, int minZ, int bx, int bz, int sx, int sz) {
+    /** worker's office: desk, wall of dead monitors, cable tangle, and a working way out. */
+    private void workerOffice(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
         BlockState desk = ModBlocks.OFFICE_DESK.get().defaultBlockState();
         BlockState monitor = ModBlocks.OFFICE_MONITOR.get().defaultBlockState();
-        BlockState dark = Blocks.GRAY_CONCRETE.defaultBlockState();
+        BlockState partition = ModBlocks.OFFICE_PARTITION.get().defaultBlockState();
+        // inner glass-walled cubicle inset by 6 blocks on every side
+        for (int x = 6; x <= 41; x++) {
+            for (int z = 6; z <= 41; z++) {
+                boolean border = (x == 6 || x == 41 || z == 6 || z == 41);
+                for (int dy = 1; dy <= 4; dy++) {
+                    boolean doorway = (dy <= 3) && (x == 6 && z >= 20 && z <= 26);
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + z,
+                            doorway ? Blocks.AIR.defaultBlockState()
+                                    : (border ? ((dy <= 2) ? partition
+                                                : ModBlocks.OFFICE_GLASS_WALL.get().defaultBlockState())
+                                              : Blocks.AIR.defaultBlockState()));
+                }
+                if (border) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + 5, bz + z, Blocks.WHITE_CONCRETE.defaultBlockState());
+                }
+            }
+        }
+        // desk
+        for (int x = 20; x <= 30; x++) {
+            for (int z = 18; z <= 22; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, desk);
+            }
+        }
+        set(chunk, minX, minZ, bx + 25, FLOOR_Y + 2, bz + 20, monitor);
+        set(chunk, minX, minZ, bx + 22, FLOOR_Y + 2, bz + 20, Blocks.LECTERN.defaultBlockState());
+        // wall of dead monitors on the far side
+        for (int x = 18; x <= 30; x++) {
+            for (int dy = 2; dy <= 4; dy++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 38, monitor);
+            }
+        }
+        // cable tangle
+        for (int i = 0; i < 30; i++) {
+            int cx = 8 + Math.floorMod(i * 7, 32);
+            int cz = 8 + Math.floorMod(i * 11, 32);
+            set(chunk, minX, minZ, bx + cx, FLOOR_Y, bz + cz, Blocks.LIGHT_BLUE_CARPET.defaultBlockState());
+        }
+        set(chunk, minX, minZ, bx + 25, CEILING_Y - 1, bz + 20, Blocks.SEA_LANTERN.defaultBlockState());
+        set(chunk, minX, minZ, bx + 33, FLOOR_Y + 1, bz + 6, Blocks.BARREL.defaultBlockState());
+    }
 
-        // Rows of identical desks with dead monitors
-        for (int x = 6; x < SECTOR_SIZE - 6; x += 10) {
-            for (int z = 6; z < SECTOR_SIZE - 6; z += 10) {
+    private void openPlan(ChunkAccess chunk, int minX, int minZ, int bx, int bz, int sx, int sz) {
+        BlockState desk = ModBlocks.OFFICE_DESK.get().defaultBlockState();
+        BlockState monitor = ModBlocks.OFFICE_MONITOR.get().defaultBlockState();
+        BlockState chair = Blocks.GRAY_CONCRETE.defaultBlockState();
+        BlockState partition = ModBlocks.OFFICE_PARTITION.get().defaultBlockState();
+        int v = Math.floorMod(sx * 3 + sz * 7, 3);
+        for (int x = 6; x < SECTOR_SIZE - 8; x += 12) {
+            for (int z = 6; z < SECTOR_SIZE - 8; z += 12) {
                 for (int dx = 0; dx <= 3; dx++) {
                     for (int dz = 0; dz <= 2; dz++) {
-                        setInChunk(chunk, minX, minZ, bx + x + dx, FLOOR_Y + 1, bz + z + dz, desk);
+                        set(chunk, minX, minZ, bx + x + dx, FLOOR_Y + 1, bz + z + dz, desk);
                     }
                 }
-                setInChunk(chunk, minX, minZ, bx + x + 1, FLOOR_Y + 2, bz + z + 1, monitor);
-                setInChunk(chunk, minX, minZ, bx + x + 1, FLOOR_Y + 1, bz + z + 4, dark);
-                setInChunk(chunk, minX, minZ, bx + x + 2, FLOOR_Y + 1, bz + z + 4, dark);
+                set(chunk, minX, minZ, bx + x + 1, FLOOR_Y + 2, bz + z + 1, monitor);
+                set(chunk, minX, minZ, bx + x + 2, FLOOR_Y + 1, bz + z + 4, chair);
+                set(chunk, minX, minZ, bx + x + 3, FLOOR_Y + 1, bz + z + 4, chair);
+                set(chunk, minX, minZ, bx + x + 3, FLOOR_Y + 2, bz + z, Blocks.FLOWER_POT.defaultBlockState());
             }
         }
-        // Half-height partition walls making the floor plan feel wrong
-        int variant = Math.floorMod(sx * 3 + sz * 7, 3);
-        for (int i = 4; i < SECTOR_SIZE - 4; i++) {
+        for (int i = 6; i < SECTOR_SIZE - 6; i++) {
             for (int dy = 1; dy <= 4; dy++) {
-                BlockState partition = ModBlocks.OFFICE_PARTITION.get().defaultBlockState();
-                BlockState glassWall = ModBlocks.OFFICE_GLASS_WALL.get().defaultBlockState();
-                if (variant == 0 && i >= 12 && i <= 30) {
-                    setInChunk(chunk, minX, minZ, bx + i, FLOOR_Y + dy, bz + 18, partition);
-                } else if (variant == 1 && i >= 16 && i <= 36) {
-                    setInChunk(chunk, minX, minZ, bx + 26, FLOOR_Y + dy, bz + i, partition);
-                } else if (variant == 2 && i >= 20 && i <= 34) {
-                    setInChunk(chunk, minX, minZ, bx + i, FLOOR_Y + dy, bz + 30, glassWall);
+                if (v == 0 && i >= 12 && i <= 30) {
+                    set(chunk, minX, minZ, bx + i, FLOOR_Y + dy, bz + 18, partition);
+                } else if (v == 1 && i >= 14 && i <= 34) {
+                    set(chunk, minX, minZ, bx + 26, FLOOR_Y + dy, bz + i, partition);
+                } else if (v == 2 && i >= 18 && i <= 32) {
+                    set(chunk, minX, minZ, bx + i, FLOOR_Y + dy, bz + 32,
+                            ModBlocks.OFFICE_GLASS_WALL.get().defaultBlockState());
                 }
             }
         }
     }
 
-    /** worker's office: cable salad, a lone desk and the rare lore chest. */
-    private static void placeWorkerOffice(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
-        BlockState dark = Blocks.GRAY_CONCRETE.defaultBlockState();
-        BlockState desk = ModBlocks.OFFICE_DESK.get().defaultBlockState();
-
-        for (int x = 12; x <= 36; x++) {
-            for (int z = 12; z <= 36; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, Blocks.POLISHED_BLACKSTONE.defaultBlockState());
+    private void boardroom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+        for (int x = 10; x <= 38; x++) {
+            for (int z = 18; z <= 30; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.DARK_OAK_PLANKS.defaultBlockState());
             }
         }
-        for (int dy = 1; dy <= 6; dy++) {
-            BlockState part = ModBlocks.OFFICE_PARTITION.get().defaultBlockState();
-            for (int x = 12; x <= 36; x++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 12, dy <= 2 ? part : Blocks.WHITE_CONCRETE.defaultBlockState());
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 36, dy <= 2 ? part : Blocks.WHITE_CONCRETE.defaultBlockState());
-            }
-            for (int z = 12; z <= 36; z++) {
-                setInChunk(chunk, minX, minZ, bx + 12, FLOOR_Y + dy, bz + z, dy <= 2 ? part : Blocks.WHITE_CONCRETE.defaultBlockState());
-                setInChunk(chunk, minX, minZ, bx + 36, FLOOR_Y + dy, bz + z, dy <= 2 ? part : Blocks.WHITE_CONCRETE.defaultBlockState());
-            }
+        for (int x = 12; x <= 36; x += 4) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 16, Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                    .setValue(StairBlock.FACING, Direction.SOUTH));
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 32, Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                    .setValue(StairBlock.FACING, Direction.NORTH));
         }
-        for (int x = 13; x <= 35; x++) {
-            for (int z = 13; z <= 35; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 6, bz + z, Blocks.WHITE_CONCRETE.defaultBlockState());
+        for (int x = 10; x <= 38; x++) {
+            for (int z = 18; z <= 30; z++) {
+                if ((x + z) % 5 == 0) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + z, Blocks.LECTERN.defaultBlockState());
+                }
             }
         }
-        // Doorway back out toward the lobby
-        for (int dy = 1; dy <= 3; dy++) {
-            for (int z = 23; z <= 25; z++) {
-                setInChunk(chunk, minX, minZ, bx + 12, FLOOR_Y + dy, bz + z, Blocks.AIR.defaultBlockState());
+        // whiteboard wall + projector screen
+        for (int x = 14; x <= 34; x++) {
+            for (int dy = 4; dy <= 6; dy++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 4, Blocks.WHITE_CONCRETE.defaultBlockState());
             }
         }
-        // The desk, the chair and the wall of dead monitors
-        for (int x = 22; x <= 26; x++) {
-            for (int z = 20; z <= 22; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, desk);
-            }
-        }
-        for (int x = 22; x <= 27; x++) {
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + 34,
-                    ModBlocks.OFFICE_MONITOR.get().defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 3, bz + 34,
-                    ModBlocks.OFFICE_MONITOR.get().defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + 33, dark);
-        }
-        // Tangle of cable blocks across the floor
-        for (int i = 0; i < 26; i++) {
-            int cx = 14 + Math.floorMod(i * 7, 22);
-            int cz = 14 + Math.floorMod(i * 11, 22);
-            setInChunk(chunk, minX, minZ, bx + cx, FLOOR_Y + 1, bz + cz, Blocks.LIGHT_BLUE_CARPET.defaultBlockState());
-        }
-        // Ceiling light over the desk
-        setInChunk(chunk, minX, minZ, bx + 24, FLOOR_Y + 5, bz + 21, Blocks.LIGHT_BLUE_CONCRETE.defaultBlockState());
+        set(chunk, minX, minZ, bx + 24, FLOOR_Y + 7, bz + 8, Blocks.SEA_LANTERN.defaultBlockState());
+        set(chunk, minX, minZ, bx + 24, FLOOR_Y + 1, bz + 4, Blocks.LECTERN.defaultBlockState());
     }
 
-    private static void setInChunk(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, BlockState state) {
+    private void serverRoom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+        for (int x = 8; x <= 40; x += 4) {
+            for (int z = 8; z <= 40; z += 4) {
+                if ((x + z) % 8 == 0) {
+                    for (int dy = 1; dy <= 5; dy++) {
+                        set(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + z,
+                                (dy % 2 == 0) ? Blocks.BLACK_CONCRETE.defaultBlockState()
+                                              : Blocks.GRAY_CONCRETE.defaultBlockState());
+                    }
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + z + 1,
+                            Blocks.REDSTONE_LAMP.defaultBlockState());
+                }
+            }
+        }
+        // overhead cable trays
+        for (int x = 8; x <= 40; x++) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + ROOM_HEIGHT - 1, bz + 24,
+                    Blocks.LIGHT_BLUE_CARPET.defaultBlockState());
+        }
+        for (int i = 0; i < 26; i++) {
+            int cx = 4 + Math.floorMod(i * 13, 40);
+            int cz = 4 + Math.floorMod(i * 17, 40);
+            set(chunk, minX, minZ, bx + cx, FLOOR_Y, bz + cz, Blocks.LIGHT_BLUE_CARPET.defaultBlockState());
+        }
+        set(chunk, minX, minZ, bx + 24, FLOOR_Y + 1, bz + 4, ModBlocks.OFFICE_DESK.get().defaultBlockState());
+        set(chunk, minX, minZ, bx + 24, FLOOR_Y + 2, bz + 4, ModBlocks.OFFICE_MONITOR.get().defaultBlockState());
+    }
+
+    private void breakRoom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+        // kitchenette along the south wall
+        for (int x = 8; x <= 40; x++) {
+            for (int z = 38; z <= 41; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.WHITE_CONCRETE.defaultBlockState());
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + z, Blocks.SMOOTH_QUARTZ.defaultBlockState());
+            }
+        }
+        set(chunk, minX, minZ, bx + 14, FLOOR_Y + 1, bz + 39, Blocks.CAULDRON.defaultBlockState());
+        set(chunk, minX, minZ, bx + 20, FLOOR_Y + 1, bz + 39, Blocks.WATER.defaultBlockState());
+        set(chunk, minX, minZ, bx + 26, FLOOR_Y + 1, bz + 39, Blocks.FURNACE.defaultBlockState());
+        set(chunk, minX, minZ, bx + 34, FLOOR_Y + 3, bz + 35, Blocks.LANTERN.defaultBlockState()
+                .setValue(LanternBlock.HANGING, true));
+        // two vending machines
+        for (int dz = 0; dz <= 1; dz++) {
+            for (int dy = 1; dy <= 2; dy++) {
+                set(chunk, minX, minZ, bx + 8, FLOOR_Y + dy, bz + 30 + dz, Blocks.RED_CONCRETE.defaultBlockState());
+                set(chunk, minX, minZ, bx + 9, FLOOR_Y + dy, bz + 30 + dz, Blocks.LIGHT_BLUE_CONCRETE.defaultBlockState());
+            }
+        }
+        // tables and chairs
+        for (int[] t : new int[][]{{16, 16}, {32, 16}, {16, 28}, {32, 28}}) {
+            for (int dx = 0; dx <= 2; dx++) {
+                for (int dz = 0; dz <= 2; dz++) {
+                    set(chunk, minX, minZ, bx + t[0] + dx, FLOOR_Y + 2, bz + t[1] + dz,
+                            Blocks.SMOOTH_STONE.defaultBlockState());
+                }
+            }
+            for (int dx = -1; dx <= 3; dx += 4) {
+                set(chunk, minX, minZ, bx + t[0] + dx, FLOOR_Y + 1, bz + t[1] + 1,
+                        Blocks.GRAY_CONCRETE.defaultBlockState());
+            }
+        }
+    }
+
+    private void copyRoom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+        for (int x = 10; x <= 38; x += 6) {
+            for (int z = 12; z <= 36; z += 8) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.IRON_BLOCK.defaultBlockState());
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + z, Blocks.IRON_BLOCK.defaultBlockState());
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 3, bz + z, Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState());
+                set(chunk, minX, minZ, bx + x + 1, FLOOR_Y + 3, bz + z, Blocks.WHITE_CONCRETE.defaultBlockState());
+            }
+        }
+        // stacks of paper
+        for (int i = 0; i < 18; i++) {
+            int cx = 6 + Math.floorMod(i * 9, 36);
+            int cz = 6 + Math.floorMod(i * 15, 36);
+            set(chunk, minX, minZ, bx + cx, FLOOR_Y + 1, bz + cz, Blocks.WHITE_WOOL.defaultBlockState());
+        }
+        set(chunk, minX, minZ, bx + 24, CEILING_Y - 1, bz + 24, Blocks.SEA_LANTERN.defaultBlockState());
+    }
+
+    private void emptyFloor(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+        // nothing but the grid of columns and one abandoned crate
+        set(chunk, minX, minZ, bx + 24, FLOOR_Y + 1, bz + 24, Blocks.BARREL.defaultBlockState());
+        for (int x = 4; x < SECTOR_SIZE - 4; x += 8) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 4, Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState());
+        }
+    }
+
+    private static void set(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, BlockState state) {
         int lx = wx - minX;
         int lz = wz - minZ;
         if (lx >= 0 && lx < 16 && lz >= 0 && lz < 16 && wy >= 0 && wy < 128) {
@@ -362,7 +558,8 @@ public class OfficeChunkGenerator extends ChunkGenerator {
         int minY = level.getMinBuildHeight();
         BlockState[] states = new BlockState[height];
         for (int i = 0; i < height; i++) {
-            states[i] = Blocks.AIR.defaultBlockState();
+            int y = minY + i;
+            states[i] = (y <= FLOOR_Y) ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState();
         }
         return new NoiseColumn(minY, states);
     }
