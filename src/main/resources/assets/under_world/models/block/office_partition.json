@@ -5,12 +5,73 @@
     "particle": "under_world:block/office_partition"
   },
   "elements": [
-    {"from": [0, 0, 6], "to": [16, 13, 10], "faces": {
-      "north": {"uv": [0, 3, 16, 16], "texture": "#panel"},
-      "south": {"uv": [0, 3, 16, 16], "texture": "#panel"},
-      "east": {"uv": [6, 3, 10, 16], "texture": "#panel"},
-      "west": {"uv": [6, 3, 10, 16], "texture": "#panel"},
-      "up": {"uv": [0, 6, 16, 10], "texture": "#panel"},
-      "down": {"uv": [0, 6, 16, 10], "texture": "#panel"}}}
+    {
+      "from": [
+        0,
+        0,
+        6
+      ],
+      "to": [
+        16,
+        13,
+        10
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            3,
+            16,
+            16
+          ],
+          "texture": "#panel"
+        },
+        "south": {
+          "uv": [
+            0,
+            3,
+            16,
+            16
+          ],
+          "texture": "#panel"
+        },
+        "east": {
+          "uv": [
+            6,
+            3,
+            10,
+            16
+          ],
+          "texture": "#panel"
+        },
+        "west": {
+          "uv": [
+            6,
+            3,
+            10,
+            16
+          ],
+          "texture": "#panel"
+        },
+        "up": {
+          "uv": [
+            0,
+            6,
+            16,
+            10
+          ],
+          "texture": "#panel"
+        },
+        "down": {
+          "uv": [
+            0,
+            6,
+            16,
+            10
+          ],
+          "texture": "#panel"
+        }
+      }
+    }
   ]
 }
