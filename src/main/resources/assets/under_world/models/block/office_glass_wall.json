@@ -1,6 +1,17 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:translucent",
   "textures": {
-    "all": "under_world:block/office_glass_wall"
-  }
+    "glass": "under_world:block/office_glass_wall",
+    "particle": "under_world:block/office_glass_wall"
+  },
+  "elements": [
+    {"from": [0, 0, 7], "to": [16, 16, 9], "faces": {
+      "north": {"uv": [0, 0, 16, 16], "texture": "#glass", "tintindex": 0},
+      "south": {"uv": [0, 0, 16, 16], "texture": "#glass", "tintindex": 0},
+      "east": {"uv": [7, 0, 9, 16], "texture": "#glass"},
+      "west": {"uv": [7, 0, 9, 16], "texture": "#glass"},
+      "up": {"uv": [0, 7, 16, 9], "texture": "#glass"},
+      "down": {"uv": [0, 7, 16, 9], "texture": "#glass"}}}
+  ]
 }

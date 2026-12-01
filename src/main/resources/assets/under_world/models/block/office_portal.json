@@ -1,6 +1,33 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:cutout",
   "textures": {
-    "all": "under_world:block/office_portal"
-  }
+    "screen": "under_world:block/office_portal",
+    "casing": "minecraft:block/gray_concrete",
+    "dark": "minecraft:block/black_concrete",
+    "particle": "under_world:block/office_portal"
+  },
+  "elements": [
+    {"from": [0, 0, 8], "to": [16, 16, 10], "faces": {
+      "north": {"uv": [0, 0, 16, 16], "texture": "#casing"},
+      "south": {"uv": [0, 0, 16, 16], "texture": "#screen", "emissive": true},
+      "east": {"uv": [8, 0, 10, 16], "texture": "#dark"},
+      "west": {"uv": [8, 0, 10, 16], "texture": "#dark"},
+      "up": {"uv": [0, 8, 16, 10], "texture": "#casing"},
+      "down": {"uv": [0, 8, 16, 10], "texture": "#casing"}}},
+    {"from": [1, 1, 6], "to": [15, 15, 8], "faces": {
+      "north": {"uv": [1, 1, 15, 15], "texture": "#screen", "emissive": true},
+      "south": {"uv": [1, 1, 15, 15], "texture": "#casing"},
+      "east": {"uv": [6, 1, 8, 15], "texture": "#dark"},
+      "west": {"uv": [6, 1, 8, 15], "texture": "#dark"},
+      "up": {"uv": [1, 6, 15, 8], "texture": "#dark"},
+      "down": {"uv": [1, 6, 15, 8], "texture": "#dark"}}},
+    {"from": [6, 0, 4], "to": [10, 2, 6], "faces": {
+      "north": {"uv": [6, 14, 10, 16], "texture": "#casing"},
+      "south": {"uv": [6, 14, 10, 16], "texture": "#casing"},
+      "east": {"uv": [6, 14, 10, 16], "texture": "#casing"},
+      "west": {"uv": [6, 14, 10, 16], "texture": "#casing"},
+      "up": {"uv": [6, 4, 10, 6], "texture": "#dark"},
+      "down": {"uv": [6, 4, 10, 6], "texture": "#casing"}}}
+  ]
 }
