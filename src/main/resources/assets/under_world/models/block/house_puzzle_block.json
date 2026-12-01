@@ -6,18 +6,132 @@
     "particle": "under_world:block/house_puzzle_block"
   },
   "elements": [
-    {"from": [0, 0, 0], "to": [16, 15.5, 16], "faces": {
-      "north": {"uv": [0, 0, 16, 15.5], "texture": "#stone"},
-      "south": {"uv": [0, 0, 16, 15.5], "texture": "#stone"},
-      "east": {"uv": [0, 0, 16, 15.5], "texture": "#stone"},
-      "west": {"uv": [0, 0, 16, 15.5], "texture": "#stone"},
-      "up": {"uv": [0, 0, 16, 16], "texture": "#stone"},
-      "down": {"uv": [0, 0, 16, 16], "texture": "#stone"}}},
-    {"from": [4, 15.5, 4], "to": [12, 16, 12], "faces": {
-      "north": {"uv": [4, 15, 12, 16], "texture": "#glyph"},
-      "south": {"uv": [4, 15, 12, 16], "texture": "#glyph"},
-      "east": {"uv": [4, 15, 12, 16], "texture": "#glyph"},
-      "west": {"uv": [4, 15, 12, 16], "texture": "#glyph"},
-      "up": {"uv": [4, 4, 12, 12], "texture": "#glyph"}}}
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        16,
+        15.5,
+        16
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            16,
+            15.5
+          ],
+          "texture": "#stone"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            16,
+            15.5
+          ],
+          "texture": "#stone"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            16,
+            15.5
+          ],
+          "texture": "#stone"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            16,
+            15.5
+          ],
+          "texture": "#stone"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#stone"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            16,
+            16
+          ],
+          "texture": "#stone"
+        }
+      }
+    },
+    {
+      "from": [
+        4,
+        15.5,
+        4
+      ],
+      "to": [
+        12,
+        16,
+        12
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            4,
+            15,
+            12,
+            16
+          ],
+          "texture": "#glyph"
+        },
+        "south": {
+          "uv": [
+            4,
+            15,
+            12,
+            16
+          ],
+          "texture": "#glyph"
+        },
+        "east": {
+          "uv": [
+            4,
+            15,
+            12,
+            16
+          ],
+          "texture": "#glyph"
+        },
+        "west": {
+          "uv": [
+            4,
+            15,
+            12,
+            16
+          ],
+          "texture": "#glyph"
+        },
+        "up": {
+          "uv": [
+            4,
+            4,
+            12,
+            12
+          ],
+          "texture": "#glyph"
+        }
+      }
+    }
   ]
 }

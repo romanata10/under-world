@@ -25,8 +25,7 @@
             16,
             16
           ],
-          "texture": "#void",
-          "emissive": true
+          "texture": "#void"
         },
         "south": {
           "uv": [
