@@ -2,10 +2,10 @@ package com.underworld.mod.world.dimension;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.underworld.mod.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
@@ -39,6 +39,10 @@ public class SkyCityChunkGenerator extends ChunkGenerator {
     public static final int SECTOR_SIZE = 48;
     public static final int SPAWN_X = 8;
     public static final int SPAWN_Z = 8;
+
+    /** The cobblestone office sits on the spawn island, a short walk from the spawn pad. */
+    public static final int OFFICE_OFFSET_X = 10;
+    public static final int OFFICE_OFFSET_Z = -9;
 
     public SkyCityChunkGenerator(BiomeSource biomeSource) {
         super(biomeSource);
@@ -210,7 +214,10 @@ public class SkyCityChunkGenerator extends ChunkGenerator {
                     placeSkyscraper(chunk, minX, minZ, spec.centerX() - 12, spec.topY(), spec.centerZ() - 10, 9, 9, 32, 0, true);
                     placeSkyscraper(chunk, minX, minZ, spec.centerX() + 11, spec.topY(), spec.centerZ() + 7, 10, 10, 42, 1, false);
                     placeSkyscraper(chunk, minX, minZ, spec.centerX() - 11, spec.topY(), spec.centerZ() + 10, 8, 8, 22, 2, false);
-                    placeAlphaTree(chunk, minX, minZ, spec.centerX() + 5, spec.topY() + 1, spec.centerZ() - 7);
+                    placeAlphaTree(chunk, minX, minZ, spec.centerX() - 3, spec.topY() + 1, spec.centerZ() + 12);
+                    // v2.10.0: the cobblestone office hiding the blue screen of death
+                    placeCobblestoneOffice(chunk, minX, minZ,
+                            spec.centerX() + OFFICE_OFFSET_X, spec.topY(), spec.centerZ() + OFFICE_OFFSET_Z);
                 } else if (spec.hasSkyscraper()) {
                     long s = spec.seed();
                     int w = 7 + (int) Math.floorMod(s, 6);
@@ -297,6 +304,79 @@ public class SkyCityChunkGenerator extends ChunkGenerator {
                 }
             }
         }
+    }
+
+    /**
+     * A squat cobblestone office hut with a glass door and the blue-screen-of-death
+     * monitor that pulls players into The Office?. Also exposes the exact world
+     * coordinates of the screen so the runtime ticker can guarantee it exists.
+     */
+    public static BlockPos officeScreenPos() {
+        int cx = 8 + OFFICE_OFFSET_X;
+        int cz = 8 + OFFICE_OFFSET_Z;
+        return new BlockPos(cx, officeGroundY() + 2, cz - 5);
+    }
+
+    /** Ground level of the cobblestone office on the spawn island. */
+    public static int officeGroundY() {
+        int top = getIslandTopY(8 + OFFICE_OFFSET_X, 8 + OFFICE_OFFSET_Z);
+        return top >= 0 ? top : 64;
+    }
+
+    private static void placeCobblestoneOffice(ChunkAccess chunk, int minX, int minZ, int cx, int groundY, int cz) {
+        if (cx + 7 < minX || cx - 7 >= minX + 16 || cz + 7 < minZ || cz - 7 >= minZ + 16) {
+            return;
+        }
+        final int half = 5;
+        BlockState cobble = Blocks.COBBLESTONE.defaultBlockState();
+        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
+        BlockState slab = Blocks.STONE_SLAB.defaultBlockState();
+        BlockState glass = Blocks.GLASS.defaultBlockState();
+
+        for (int dx = -half; dx <= half; dx++) {
+            for (int dz = -half; dz <= half; dz++) {
+                setInChunk(chunk, minX, minZ, cx + dx, groundY, cz + dz, planks);
+                for (int dy = 1; dy <= 5; dy++) {
+                    boolean edge = (Math.abs(dx) == half || Math.abs(dz) == half);
+                    boolean doorway = (dz == half && Math.abs(dx) <= 1 && dy <= 2);
+                    boolean window = (Math.abs(dx) == half && Math.abs(dz) <= 2 && dy == 3);
+                    BlockState state = Blocks.AIR.defaultBlockState();
+                    if (edge && !doorway) {
+                        state = window ? glass : cobble;
+                    }
+                    setInChunk(chunk, minX, minZ, cx + dx, groundY + dy, cz + dz, state);
+                }
+                setInChunk(chunk, minX, minZ, cx + dx, groundY + 6, cz + dz, slab);
+            }
+        }
+        // Interior: desk row, chairs and the CRTs. The north wall carries the blue screen.
+        for (int dx = -3; dx <= 3; dx++) {
+            setInChunk(chunk, minX, minZ, cx + dx, groundY + 1, cz - 2, Blocks.OAK_SLAB.defaultBlockState());
+        }
+        for (int dx = -3; dx <= 3; dx += 3) {
+            setInChunk(chunk, minX, minZ, cx + dx, groundY + 2, cz - 2, Blocks.LIGHT_BLUE_CONCRETE.defaultBlockState());
+            setInChunk(chunk, minX, minZ, cx + dx, groundY + 1, cz, Blocks.GRAY_CONCRETE.defaultBlockState());
+        }
+        // Blue-screen-of-death monitor centered on the north wall: 3x3 portal screen
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = 0; dy <= 2; dy++) {
+                setInChunk(chunk, minX, minZ, cx + dx, groundY + 1 + dy, cz - 5,
+                        ModBlocks.OFFICE_PORTAL.get().defaultBlockState());
+            }
+        }
+        // Monitor casing and status lights
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dy = -1; dy <= 3; dy++) {
+                if (Math.abs(dx) <= 1 && dy >= 0 && dy <= 2) {
+                    continue;
+                }
+                setInChunk(chunk, minX, minZ, cx + dx, groundY + 1 + dy, cz - 5,
+                        Blocks.BLACK_CONCRETE.defaultBlockState());
+            }
+        }
+        setInChunk(chunk, minX, minZ, cx + 2, groundY + 1, cz - 5, Blocks.REDSTONE_BLOCK.defaultBlockState());
+        setInChunk(chunk, minX, minZ, cx + 2, groundY + 1, cz - 4, Blocks.EMERALD_BLOCK.defaultBlockState());
+        setInChunk(chunk, minX, minZ, cx, groundY + 5, cz, Blocks.REDSTONE_LAMP.defaultBlockState());
     }
 
     private static void placeAlphaTree(ChunkAccess chunk, int minX, int minZ, int cx, int baseY, int cz) {

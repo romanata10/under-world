@@ -12,6 +12,8 @@ import com.underworld.mod.client.dimension.ErrorDimensionEffects;
 import com.underworld.mod.client.dimension.FreedomDimensionEffects;
 import com.underworld.mod.client.dimension.FunWorldDimensionEffects;
 import com.underworld.mod.client.dimension.HallDimensionEffects;
+import com.underworld.mod.client.dimension.HouseDimensionEffects;
+import com.underworld.mod.client.dimension.OfficeDimensionEffects;
 import com.underworld.mod.client.dimension.InfiniteCavesDimensionEffects;
 import com.underworld.mod.client.dimension.MazeDimensionEffects;
 import com.underworld.mod.client.dimension.OldCityDimensionEffects;
@@ -50,6 +52,7 @@ import com.underworld.mod.client.renderer.TheBallRenderer;
 import com.underworld.mod.client.renderer.TheCubeRenderer;
 import com.underworld.mod.client.renderer.TheDotComRenderer;
 import com.underworld.mod.client.renderer.TheInfectedRenderer;
+import com.underworld.mod.client.renderer.TheBuilderPro2Renderer;
 import com.underworld.mod.client.renderer.TheJoyRenderer;
 import com.underworld.mod.client.renderer.TheMimicRenderer;
 import com.underworld.mod.client.renderer.TheSkyRenderer;
@@ -58,6 +61,7 @@ import com.underworld.mod.client.renderer.TreeMimicRenderer;
 import com.underworld.mod.client.renderer.VoidPlayerRenderer;
 import com.underworld.mod.client.renderer.WindTurbineStalkerRenderer;
 import com.underworld.mod.client.renderer.WoolSandwormRenderer;
+import com.underworld.mod.client.renderer.WorkerRenderer;
 import com.underworld.mod.registry.ModBlockEntities;
 import com.underworld.mod.registry.ModEntities;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -108,6 +112,8 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntities.CAVE_GIANT_SPIDER.get(), CaveGiantSpiderRenderer::new);
         event.registerEntityRenderer(ModEntities.VOID_PLAYER.get(), VoidPlayerRenderer::new);
         event.registerEntityRenderer(ModEntities.THE_JOY.get(), TheJoyRenderer::new);
+        event.registerEntityRenderer(ModEntities.THE_BUILDER_PRO2.get(), TheBuilderPro2Renderer::new);
+        event.registerEntityRenderer(ModEntities.WORKER.get(), WorkerRenderer::new);
 
         event.registerBlockEntityRenderer(ModBlockEntities.FUN_FLOWER.get(), context -> new FunFlowerBlockRenderer());
         event.registerBlockEntityRenderer(ModBlockEntities.GLITCH_BLOCK.get(), GlitchBlockRenderer::new);
@@ -135,6 +141,8 @@ public final class ClientSetup {
         event.register(UnderWorldMod.id("infinite_caves"), new InfiniteCavesDimensionEffects());
         event.register(UnderWorldMod.id("voidcraft"), new VoidcraftDimensionEffects());
         event.register(UnderWorldMod.id("the_playground"), new PlaygroundDimensionEffects());
+        event.register(UnderWorldMod.id("the_house"), new HouseDimensionEffects());
+        event.register(UnderWorldMod.id("the_office"), new OfficeDimensionEffects());
     }
 
     private static void onRegisterGuiOverlays(final RegisterGuiOverlaysEvent event) {

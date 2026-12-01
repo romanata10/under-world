@@ -18,6 +18,7 @@ import com.underworld.mod.entity.TheBallEntity;
 import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
 import com.underworld.mod.entity.TheInfectedEntity;
+import com.underworld.mod.entity.TheBuilderPro2Entity;
 import com.underworld.mod.entity.TheJoyEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
@@ -26,6 +27,7 @@ import com.underworld.mod.entity.TreeMimicEntity;
 import com.underworld.mod.entity.VoidPlayerEntity;
 import com.underworld.mod.entity.WindTurbineStalkerEntity;
 import com.underworld.mod.entity.WoolSandwormEntity;
+import com.underworld.mod.entity.WorkerEntity;
 import com.underworld.mod.event.UnderWorldEventDirector;
 import com.underworld.mod.network.NetworkHandler;
 import com.underworld.mod.registry.ModDimensions;
@@ -85,7 +87,10 @@ public final class UnderWorldCommands {
                 .then(buildSpawnNode("the_infected", ModEntities.THE_INFECTED, false))
                 .then(buildSpawnNode("cave_giant_spider", ModEntities.CAVE_GIANT_SPIDER, true))
                 .then(buildSpawnNode("void_player", ModEntities.VOID_PLAYER, true))
-                .then(buildSpawnNode("the_joy", ModEntities.THE_JOY, false));
+                .then(buildSpawnNode("the_joy", ModEntities.THE_JOY, false))
+                .then(buildSpawnNode("the_builder_pro2", ModEntities.THE_BUILDER_PRO2, false))
+                .then(buildSpawnNode("builder", ModEntities.THE_BUILDER_PRO2, false))
+                .then(buildSpawnNode("worker", ModEntities.WORKER, false));
 
         // /underworld trigger <event> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> triggerCmd = Commands.literal("trigger")
@@ -186,7 +191,15 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("the_joy")
                         .executes(ctx -> executeTriggerTheJoy(ctx.getSource(), ctx.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeTriggerTheJoy(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
+                                .executes(ctx -> executeTriggerTheJoy(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("the_builder_pro2")
+                        .executes(ctx -> executeTriggerBuilder(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerBuilder(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("worker")
+                        .executes(ctx -> executeTriggerWorker(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerWorker(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
 
         // /underworld tp <overworld|fun_world|maze|the_error|the_time|the_plains|the_wind_ocean|the_xp|the_browser> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> tpCmd = Commands.literal("tp")
@@ -277,7 +290,15 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("the_playground")
                         .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_playground"))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_playground"))));
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_playground"))))
+                .then(Commands.literal("the_house")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_house"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_house"))))
+                .then(Commands.literal("the_office")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_office"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_office"))));
 
         // /underworld structure <name> [<player>] (all classic + lore + v2.4.0 + v2.9.0 structures)
         LiteralArgumentBuilder<CommandSourceStack> structureCmd = Commands.literal("structure")
@@ -638,6 +659,26 @@ public final class UnderWorldCommands {
         return 1;
     }
 
+    private static int executeTriggerBuilder(CommandSourceStack source, ServerPlayer target) {
+        TheBuilderPro2Entity entity = UnderWorldEventDirector.triggerBuilderEncounter(target.serverLevel(), target);
+        if (entity == null) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.the_builder_pro2", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerWorker(CommandSourceStack source, ServerPlayer target) {
+        WorkerEntity entity = UnderWorldEventDirector.triggerWorkerEncounter(target.serverLevel(), target);
+        if (entity == null) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.worker", target.getName()), true);
+        return 1;
+    }
+
     private static int executeTriggerTheJoy(CommandSourceStack source, ServerPlayer target) {
         TheJoyEntity entity = UnderWorldEventDirector.triggerTheJoyEncounter(target.serverLevel(), target);
         if (entity == null) {
@@ -678,6 +719,8 @@ public final class UnderWorldCommands {
             case "infinite_caves" -> ModDimensions.sendToInfiniteCaves(target);
             case "voidcraft" -> ModDimensions.sendToVoidcraft(target);
             case "the_playground" -> ModDimensions.sendToPlayground(target);
+            case "the_house" -> ModDimensions.sendToTheHouse(target);
+            case "the_office" -> ModDimensions.sendToTheOffice(target);
             default -> ModDimensions.returnToOverworld(target);
         };
         if (!ok) {

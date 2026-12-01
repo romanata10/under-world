@@ -133,6 +133,13 @@ public final class UnderWorldConfigHolder {
             c.voidPlayerSpawnChance.set(fzzyConfig.voidPlayer.voidPlayerSpawnChance.get());
             c.voidPlayerKickOnKill.set(fzzyConfig.voidPlayer.voidPlayerKickOnKill.get());
 
+            c.theBuilderEnabled.set(fzzyConfig.theBuilder.theBuilderEnabled.get());
+            c.theBuilderSpawnChance.set(fzzyConfig.theBuilder.theBuilderSpawnChance.get());
+            c.theBuilderBreakBlocks.set(fzzyConfig.theBuilder.theBuilderBreakBlocks.get());
+            c.workerEnabled.set(fzzyConfig.worker.workerEnabled.get());
+            c.workerSpawnChance.set(fzzyConfig.worker.workerSpawnChance.get());
+            c.workerBreakBlocks.set(fzzyConfig.worker.workerBreakBlocks.get());
+
             c.theJoyEnabled.set(fzzyConfig.theJoy.theJoyEnabled.get());
             c.theJoySpawnChance.set(fzzyConfig.theJoy.theJoySpawnChance.get());
             c.joyDurationTicks.set(fzzyConfig.theJoy.joyDurationTicks.get());
@@ -247,6 +254,13 @@ public final class UnderWorldConfigHolder {
             fzzyConfig.voidPlayer.voidPlayerSpawnChance.trySet(c.voidPlayerSpawnChance.get());
             fzzyConfig.voidPlayer.voidPlayerKickOnKill.trySet(c.voidPlayerKickOnKill.get());
 
+            fzzyConfig.theBuilder.theBuilderEnabled.trySet(c.theBuilderEnabled.get());
+            fzzyConfig.theBuilder.theBuilderSpawnChance.trySet(c.theBuilderSpawnChance.get());
+            fzzyConfig.theBuilder.theBuilderBreakBlocks.trySet(c.theBuilderBreakBlocks.get());
+            fzzyConfig.worker.workerEnabled.trySet(c.workerEnabled.get());
+            fzzyConfig.worker.workerSpawnChance.trySet(c.workerSpawnChance.get());
+            fzzyConfig.worker.workerBreakBlocks.trySet(c.workerBreakBlocks.get());
+
             fzzyConfig.theJoy.theJoyEnabled.trySet(c.theJoyEnabled.get());
             fzzyConfig.theJoy.theJoySpawnChance.trySet(c.theJoySpawnChance.get());
             fzzyConfig.theJoy.joyDurationTicks.trySet(c.joyDurationTicks.get());
@@ -345,6 +359,10 @@ public final class UnderWorldConfigHolder {
         return fzzyConfig == null || fzzyConfig.demonFish.demonFishBreakBlocks.get();
     }
 
+    public static double getTheBallSpawnChance() {
+        return fzzyConfig == null ? 0.06D : fzzyConfig.theBall.theBallSpawnChance.get();
+    }
+
     public static int getTheBallEffectDurationTicks() {
         return fzzyConfig == null ? 400 : fzzyConfig.theBall.theBallEffectDurationTicks.get();
     }
@@ -415,5 +433,29 @@ public final class UnderWorldConfigHolder {
 
     public static int getJoyDurationTicks() {
         return fzzyConfig == null ? 320 : fzzyConfig.theJoy.joyDurationTicks.get();
+    }
+
+    public static boolean isBuilderEnabled() {
+        return fzzyConfig == null || fzzyConfig.theBuilder.theBuilderEnabled.get();
+    }
+
+    public static double getBuilderSpawnChance() {
+        return fzzyConfig == null ? 0.35D : fzzyConfig.theBuilder.theBuilderSpawnChance.get();
+    }
+
+    public static boolean isBuilderBreakBlocksEnabled() {
+        return fzzyConfig == null || fzzyConfig.theBuilder.theBuilderBreakBlocks.get();
+    }
+
+    public static boolean isWorkerEnabled() {
+        return fzzyConfig == null || fzzyConfig.worker.workerEnabled.get();
+    }
+
+    public static double getWorkerSpawnChance() {
+        return fzzyConfig == null ? 0.35D : fzzyConfig.worker.workerSpawnChance.get();
+    }
+
+    public static boolean isWorkerBreakBlocksEnabled() {
+        return fzzyConfig == null || fzzyConfig.worker.workerBreakBlocks.get();
     }
 }

@@ -110,6 +110,12 @@ public final class DimensionMusicHandler {
         if (ModDimensions.isThePlayground(level)) {
             return createMusic(ModSounds.MUSIC_PLAYGROUND.get(), 40, 220);
         }
+        if (ModDimensions.isTheHouse(level)) {
+            return createMusic(ModSounds.MUSIC_THE_HOUSE.get(), 20, 140);
+        }
+        if (ModDimensions.isTheOffice(level)) {
+            return createMusic(ModSounds.MUSIC_THE_OFFICE.get(), 40, 220);
+        }
         if (level.dimension().equals(Level.OVERWORLD) && UnderWorldConfigHolder.isOverworldCustomMusicEnabled()) {
             return createMusic(ModSounds.MUSIC_OVERWORLD.get(), 120, 600);
         }

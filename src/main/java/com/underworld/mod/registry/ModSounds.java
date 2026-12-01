@@ -122,6 +122,24 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> JOY_LAUGH = register("joy_laugh");
     public static final RegistryObject<SoundEvent> MUSIC_PLAYGROUND = register("music_playground");
 
+    // v2.10.0 sounds (The House & The Office?)
+    public static final RegistryObject<SoundEvent> HOUSE_WARP = register("house_warp");
+    public static final RegistryObject<SoundEvent> HOUSE_GATE = register("house_gate");
+    public static final RegistryObject<SoundEvent> HOUSE_AMBIENT = register("house_ambient");
+    public static final RegistryObject<SoundEvent> HOUSE_LEVER = register("house_lever");
+    public static final RegistryObject<SoundEvent> BUILDER_WATCH = register("builder_watch");
+    public static final RegistryObject<SoundEvent> BUILDER_SIPHON = register("builder_siphon");
+    public static final RegistryObject<SoundEvent> BUILDER_SCREAM = register("builder_scream");
+    public static final RegistryObject<SoundEvent> BUILDER_KILL = register("builder_kill");
+    public static final RegistryObject<SoundEvent> OFFICE_WARP = register("office_warp");
+    public static final RegistryObject<SoundEvent> OFFICE_AMBIENT = register("office_ambient");
+    public static final RegistryObject<SoundEvent> WORKER_LISTEN = register("worker_listen");
+    public static final RegistryObject<SoundEvent> WORKER_TAIL = register("worker_tail");
+    public static final RegistryObject<SoundEvent> WORKER_STRIKE = register("worker_strike");
+    public static final RegistryObject<SoundEvent> WORKER_ALERT = register("worker_alert");
+    public static final RegistryObject<SoundEvent> MUSIC_THE_HOUSE = register("music_the_house");
+    public static final RegistryObject<SoundEvent> MUSIC_THE_OFFICE = register("music_the_office");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> register(String name) {

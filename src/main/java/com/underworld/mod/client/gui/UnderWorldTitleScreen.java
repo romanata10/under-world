@@ -63,7 +63,10 @@ public class UnderWorldTitleScreen extends TitleScreen {
             "that cow is breathing backwards",
             "don't climb down the endless ladder",
             "the darkness in voidcraft only bends for torches",
-            "jump into the ball pit — no, wait, it's moving"
+            "jump into the ball pit — no, wait, it's moving",
+            "the levers decide who leaves the house",
+            "be quiet — he only has ears",
+            "the_builder_pro2 was a player too"
     };
 
     private static final String[] SCENE_LABELS = {
@@ -85,7 +88,9 @@ public class UnderWorldTitleScreen extends TitleScreen {
             "THE OTHER BRICK WORLD // LOVER_GAMES_1337",
             "INFINITE CAVES // SPIDERS & HANDS",
             "VOIDCRAFT // VOID PLAYER & TORCHES",
-            "THE PLAYGROUND // THE JOY & BALL POOL"
+            "THE PLAYGROUND // THE JOY & BALL POOL",
+            "THE HOUSE // THE_BUILDER_PRO2 & LAMPS",
+            "THE OFFICE? // WORKER LISTENS"
     };
 
     private static final Random SCENE_RNG = new Random();
@@ -185,7 +190,7 @@ public class UnderWorldTitleScreen extends TitleScreen {
         }
 
         // Clean analog footer strings showing active scene
-        g.drawString(this.font, "Under World v2.9.0 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
+        g.drawString(this.font, "Under World v2.10.0 // " + SCENE_LABELS[this.sceneIndex], 8, this.height - 14, 0xFF98A6B8);
         String copy = "Minecraft 1.20.1 (Do not look away)";
         int cw = this.font.width(copy);
         g.drawString(this.font, copy, this.width - cw - 8, this.height - 14, 0xFF7A8494);
@@ -212,6 +217,9 @@ public class UnderWorldTitleScreen extends TitleScreen {
             case 15 -> renderBrickWorldScene(g, ms, timeSec, horizonY);
             case 16 -> renderInfiniteCavesScene(g, ms, timeSec, horizonY);
             case 17 -> renderVoidcraftScene(g, ms, timeSec, horizonY);
+            case 18 -> renderTheHouseScene(g, ms, timeSec, horizonY);
+            case 19 -> renderTheOfficeScene(g, ms, timeSec, horizonY);
+            case 20 -> renderPlaygroundScene(g, ms, timeSec, horizonY);
             default -> renderPlaygroundScene(g, ms, timeSec, horizonY);
         }
     }
@@ -815,5 +823,101 @@ public class UnderWorldTitleScreen extends TitleScreen {
         g.fill(jx - 6, jy - 4, jx - 2, jy, 0xFF0A0A0F);
         g.fill(jx + 2, jy - 4, jx + 6, jy, 0xFF0A0A0F);
         g.fill(jx - 6, jy + 3, jx + 6, jy + 7, 0xFF0A0A0F);
+    }
+
+    // v2.10.0 scene: the endless dark house lit only by lamps after the lever puzzle
+    private void renderTheHouseScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        g.fillGradient(0, 0, this.width, this.height, 0xFF0A0806, 0xFF141010);
+        // Dirt ceiling with coarse speckles
+        int ceilingY = Math.max(24, this.height / 6);
+        g.fill(0, 0, this.width, ceilingY, 0xFF3A2E24);
+        for (int x = 0; x < this.width; x += 7) {
+            for (int y = 2; y < ceilingY; y += 7) {
+                int shade = ((x * 13 + y * 7) % 5 == 0) ? 0xFF4A3A2C : 0xFF2C231B;
+                g.fill(x, y, x + 3, y + 3, shade);
+            }
+        }
+        // Flower meadow floor
+        for (int x = 0; x < this.width; x += 6) {
+            int y = horizonY + Math.round(Mth.sin(x * 0.03F) * 3.0F);
+            g.fill(x, y, x + 6, this.height, 0xFF2E4020);
+        }
+        for (int i = 0; i < 46; i++) {
+            int fx = (i * 53) % Math.max(1, this.width);
+            int fy = horizonY + 12 + ((i * 29) % Math.max(20, this.height - horizonY - 24));
+            int c = (i % 3 == 0) ? 0xFFFFE14A : (i % 3 == 1 ? 0xFF4A9CFF : 0xFF6CE05A);
+            g.fill(fx, fy, fx + 3, fy + 4, c);
+            g.fill(fx + 1, fy + 4, fx + 2, fy + 8, 0xFF2E6A2A);
+        }
+        // Warm lamp pools along the corridor
+        for (int i = 0; i < 4; i++) {
+            int lx = 50 + i * Math.max(70, this.width / 5);
+            int ly = horizonY - 46;
+            int pulse = 40 + Math.round(Mth.sin(timeSec * 1.6F + i) * 10.0F);
+            g.fill(lx - 6, ly - 6, lx + 6, ly + 6, 0xFFFFE9A0);
+            g.fill(lx - 26 - pulse / 3, ly - 22, lx + 26 + pulse / 3, ly + 26, 0x22FFD870);
+        }
+        // the_builder_pro2 silhouette staring at the camera
+        int bx = this.width / 2 + Math.round(Mth.sin(timeSec * 0.5F) * 10.0F);
+        int by = horizonY + 26;
+        g.fill(bx - 9, by - 58, bx + 9, by - 38, 0xFFE03038); // red mask
+        g.fill(bx - 7, by - 56, bx - 3, by - 52, 0xFF141014);
+        g.fill(bx + 3, by - 56, bx + 7, by - 52, 0xFF141014);
+        g.fill(bx - 10, by - 38, bx + 10, by - 4, 0xFF26303A); // torso
+        g.fill(bx - 10, by - 4, bx + 10, by + 30, 0xFF2848A0); // jeans
+        for (int ant = 0; ant < 3; ant++) {
+            int ay = by - 62 - ant * 6;
+            g.fill(bx - 16 - ant * 4, ay, bx - 8, ay + 2, 0xFF20180F);
+            g.fill(bx + 8, ay, bx + 16 + ant * 4, ay + 2, 0xFF20180F);
+        }
+    }
+
+    // v2.10.0 scene: glass office block with worker's CRT head
+    private void renderTheOfficeScene(GuiGraphics g, long ms, float timeSec, int horizonY) {
+        g.fillGradient(0, 0, this.width, horizonY, 0xFFB6D4EC, 0xFFE4F0FA);
+        g.fillGradient(0, horizonY, this.width, this.height, 0xFF8FA6BC, 0xFF6C8296);
+        // Curtain glass wall with white columns
+        for (int x = 0; x < this.width; x += 46) {
+            g.fill(x, 0, x + 10, this.height, 0xFFF0F2F4);
+            g.fill(x + 10, 0, x + 44, horizonY, 0x33FFFFFF);
+        }
+        for (int y = 12; y < horizonY; y += 26) {
+            g.fill(0, y, this.width, y + 2, 0x66FFFFFF);
+        }
+        // Blue marble floor reflections
+        for (int y = horizonY; y < this.height; y += 5) {
+            float t = (float) (y - horizonY) / Math.max(1, this.height - horizonY);
+            int w = Math.round(10 + t * 120);
+            int cx = this.width / 2 + Math.round(Mth.sin(t * 3.2F) * 30.0F);
+            g.fill(cx - w, y, cx + w, y + 4, 0x2238A0E0);
+        }
+        // Rows of identical desks and dead monitors
+        for (int row = 0; row < 3; row++) {
+            int dy = horizonY + 14 + row * 22;
+            for (int x = 40 + row * 18; x < this.width - 40; x += 96) {
+                g.fill(x, dy, x + 44, dy + 6, 0xFF8A6A46);
+                g.fill(x + 12, dy - 16, x + 34, dy, 0xFF2A3E58);
+                g.fill(x + 14, dy - 14, x + 32, dy - 2, 0xFF3C6EA8);
+            }
+        }
+        // worker: black suit, CRT head, cable tail with plug
+        int wx = this.width / 2 + Math.round(Mth.sin(timeSec * 0.7F) * 24.0F);
+        int wy = horizonY + 34;
+        g.fill(wx - 12, wy - 34, wx + 12, wy + 6, 0xFF0E0E12);
+        g.fill(wx - 4, wy - 30, wx + 4, wy - 12, 0xFFE4E8EE);
+        g.fill(wx - 2, wy - 26, wx + 2, wy - 12, 0xFFD23A3A);
+        g.fill(wx - 12, wy + 6, wx - 2, wy + 40, 0xFF0E0E12);
+        g.fill(wx + 2, wy + 6, wx + 12, wy + 40, 0xFF0E0E12);
+        // CRT monitor head with flickering status glyphs
+        g.fill(wx - 20, wy - 66, wx + 20, wy - 34, 0xFFE8EAEE);
+        g.fill(wx - 16, wy - 62, wx + 16, wy - 38, 0xFF12203A);
+        String glyph = ((ms / 700L) % 2L == 0L) ? "???" : ")))";
+        g.drawString(this.font, glyph, wx - 14, wy - 56, 0xFF7CE0FF, false);
+        g.fill(wx + 14, wy - 62, wx + 18, wy - 58, 0xFFE03A3A);
+        g.fill(wx + 14, wy - 54, wx + 18, wy - 50, 0xFF3AE05A);
+        // Cable tail dragging away
+        g.fill(wx + 6, wy + 38, wx + 10, wy + 40, 0xFF0E0E12);
+        g.fill(wx + 10, wy + 38, wx + 56, wy + 42, 0xFF0E0E12);
+        g.fill(wx + 54, wy + 34, wx + 66, wy + 46, 0xFFC8CCD2);
     }
 }

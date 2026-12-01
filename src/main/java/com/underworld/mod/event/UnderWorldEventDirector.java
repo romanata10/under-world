@@ -15,6 +15,7 @@ import com.underworld.mod.entity.OlderModelEntity;
 import com.underworld.mod.entity.PipeMasterEntity;
 import com.underworld.mod.entity.SmileEntity;
 import com.underworld.mod.entity.TheBallEntity;
+import com.underworld.mod.entity.TheBuilderPro2Entity;
 import com.underworld.mod.entity.TheCubeEntity;
 import com.underworld.mod.entity.TheDotComEntity;
 import com.underworld.mod.entity.TheInfectedEntity;
@@ -26,6 +27,7 @@ import com.underworld.mod.entity.TreeMimicEntity;
 import com.underworld.mod.entity.VoidPlayerEntity;
 import com.underworld.mod.entity.WindTurbineStalkerEntity;
 import com.underworld.mod.entity.WoolSandwormEntity;
+import com.underworld.mod.entity.WorkerEntity;
 import com.underworld.mod.network.BedrockMiningPacket;
 import com.underworld.mod.network.NetworkHandler;
 import com.underworld.mod.registry.ModBlocks;
@@ -41,9 +43,10 @@ import com.underworld.mod.world.dimension.BrowserChunkGenerator;
 import com.underworld.mod.world.dimension.CoralReefChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
+import com.underworld.mod.world.dimension.HouseChunkGenerator;
+import com.underworld.mod.world.dimension.OfficeChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
-import com.underworld.mod.world.dimension.PipesDreamsChunkGenerator;
 import com.underworld.mod.world.dimension.PlaygroundChunkGenerator;
 import com.underworld.mod.world.dimension.SkyCityChunkGenerator;
 import com.underworld.mod.world.dimension.TimeChunkGenerator;
@@ -88,6 +91,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.AttachFace;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -231,10 +238,364 @@ public final class UnderWorldEventDirector {
         }
     }
 
+    // ------------------------------------------------------------------
+    // v2.10.0 — The House & The Office? directors
+    // ------------------------------------------------------------------
+
+    private static final Map<UUID, Long> OFFICE_CHEST_SEEDED = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> HOUSE_CHEST_SEEDED = new ConcurrentHashMap<>();
+    private static boolean housePuzzleSolved = false;
+
+    /** The Voidcraft abyss now spits you into a stair-tunnel that leads to The House. */
+    private static void tickVoidcraftHouseShaft(MinecraftServer server) {
+        ServerLevel voidcraft = server.getLevel(ModDimensions.VOIDCRAFT);
+        if (voidcraft == null || voidcraft.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(voidcraft.players())) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive() || player.isOnPortalCooldown()) {
+                continue;
+            }
+            if (player.getY() < voidcraft.getMinBuildHeight() + 6.0D) {
+                player.setPortalCooldown(120);
+                player.fallDistance = 0.0F;
+                ModDimensions.sendToHouseEntrance(player);
+            }
+        }
+    }
+
+    private static void tickTheHouseDimension(MinecraftServer server) {
+        ServerLevel house = server.getLevel(ModDimensions.THE_HOUSE);
+        if (house == null || house.players().isEmpty()) {
+            housePuzzleSolved = false;
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(house.players())) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
+                continue;
+            }
+            player.fallDistance = 0.0F;
+
+            // The house has no floor beyond its rooms: whoever slips into the void is
+            // dropped back into the flower room instead of falling forever.
+            if (player.getY() < 4.0D) {
+                BlockPos back = new BlockPos(HouseChunkGenerator.SPAWN_X, HouseChunkGenerator.FLOOR_Y + 1,
+                        HouseChunkGenerator.SPAWN_Z);
+                player.teleportTo(back.getX() + 0.5D, back.getY(), back.getZ() + 0.5D);
+                house.playSound(null, back, ModSounds.HOUSE_AMBIENT.get(), SoundSource.AMBIENT, 1.1F, 0.7F);
+                player.displayClientMessage(Component.translatable("message.under_world.house_void_return"), true);
+                continue;
+            }
+
+            // Demon Fish wait in the flooded cellar pools and The Ball drifts through the halls
+            AABB nearby = AABB.ofSize(player.position(), 72.0D, 44.0D, 72.0D);
+            int fish = house.getEntitiesOfClass(DemonFishEntity.class, nearby).size();
+            if (fish < 2 && house.getRandom().nextFloat() < 0.16F) {
+                BlockPos water = findWaterSpotAround(house, player, 10, 26);
+                if (water != null) {
+                    DemonFishEntity f = ModEntities.DEMON_FISH.get().create(house);
+                    if (f != null) {
+                        f.moveTo(water.getX() + 0.5D, water.getY(), water.getZ() + 0.5D,
+                                house.getRandom().nextFloat() * 360.0F, 0.0F);
+                        f.finalizeSpawn(house, house.getCurrentDifficultyAt(water), MobSpawnType.NATURAL, null, null);
+                        f.setTarget(player);
+                        house.addFreshEntity(f);
+                    }
+                }
+            }
+            if (house.getEntitiesOfClass(TheBallEntity.class, nearby).isEmpty()
+                    && house.getRandom().nextFloat() < UnderWorldConfigHolder.getTheBallSpawnChance()) {
+                triggerTheBallEncounter(house, player);
+            }
+            if (UnderWorldConfigHolder.isVoidPlayerEnabled()
+                    && house.getEntitiesOfClass(VoidPlayerEntity.class, nearby).isEmpty()
+                    && house.getRandom().nextFloat() < 0.10F) {
+                BlockPos spot = findSpawnPosAroundPlayer(house, player, 12, 24, false);
+                if (spot != null) {
+                    VoidPlayerEntity vp = ModEntities.VOID_PLAYER.get().create(house);
+                    if (vp != null) {
+                        vp.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D,
+                                house.getRandom().nextFloat() * 360.0F, 0.0F);
+                        vp.finalizeSpawn(house, house.getCurrentDifficultyAt(spot), MobSpawnType.EVENT, null, null);
+                        house.addFreshEntity(vp);
+                    }
+                }
+            }
+            // the_builder_pro2 – the former player who never left
+            if (UnderWorldConfigHolder.isBuilderEnabled()
+                    && house.getEntitiesOfClass(TheBuilderPro2Entity.class, nearby).isEmpty()
+                    && house.getRandom().nextDouble() < UnderWorldConfigHolder.getBuilderSpawnChance()) {
+                BlockPos spot = findSpawnPosAroundPlayer(house, player, 14, 26, false);
+                if (spot != null) {
+                    TheBuilderPro2Entity builder = ModEntities.THE_BUILDER_PRO2.get().create(house);
+                    if (builder != null) {
+                        builder.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D, 0.0F, 0.0F);
+                        builder.finalizeSpawn(house, house.getCurrentDifficultyAt(spot), MobSpawnType.EVENT, null, null);
+                        house.addFreshEntity(builder);
+                        house.playSound(null, spot, ModSounds.BUILDER_WATCH.get(), SoundSource.AMBIENT, 1.1F, 0.75F);
+                    }
+                }
+            }
+            // Chests left behind by players who never found the way out
+            Long seeded = HOUSE_CHEST_SEEDED.get(player.getUUID());
+            if (seeded == null) {
+                seedHouseLoreChest(house, player);
+                HOUSE_CHEST_SEEDED.put(player.getUUID(), 1L);
+            }
+            if (server.getTickCount() % 240 == 0) {
+                house.playSound(null, player.blockPosition(), ModSounds.HOUSE_AMBIENT.get(),
+                        SoundSource.AMBIENT, 0.85F, 0.9F);
+            }
+        }
+    }
+
+    private static void tickTheOfficeDimension(MinecraftServer server) {
+        ServerLevel office = server.getLevel(ModDimensions.THE_OFFICE);
+        if (office == null || office.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(office.players())) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
+                continue;
+            }
+            AABB nearby = AABB.ofSize(player.position(), 80.0D, 32.0D, 80.0D);
+            if (UnderWorldConfigHolder.isWorkerEnabled()
+                    && office.getEntitiesOfClass(WorkerEntity.class, nearby).isEmpty()
+                    && office.getRandom().nextDouble() < UnderWorldConfigHolder.getWorkerSpawnChance()) {
+                BlockPos spot = findSpawnPosAroundPlayer(office, player, 16, 30, false);
+                if (spot != null) {
+                    WorkerEntity worker = ModEntities.WORKER.get().create(office);
+                    if (worker != null) {
+                        worker.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D,
+                                office.getRandom().nextFloat() * 360.0F, 0.0F);
+                        worker.finalizeSpawn(office, office.getCurrentDifficultyAt(spot), MobSpawnType.EVENT, null, null);
+                        office.addFreshEntity(worker);
+                        office.playSound(null, spot, ModSounds.WORKER_LISTEN.get(), SoundSource.AMBIENT, 1.0F, 0.85F);
+                    }
+                }
+            }
+            // The rare chest that remembers the_computer_boy_
+            long key = player.getUUID().getLeastSignificantBits();
+            Long seeded = OFFICE_CHEST_SEEDED.get(player.getUUID());
+            if (seeded == null || seeded != key) {
+                seedOfficeLoreChest(office, player);
+                OFFICE_CHEST_SEEDED.put(player.getUUID(), key);
+            }
+            if (server.getTickCount() % 300 == 0) {
+                office.playSound(null, player.blockPosition(), ModSounds.OFFICE_AMBIENT.get(),
+                        SoundSource.AMBIENT, 0.8F, 1.0F);
+            }
+        }
+    }
+
+    private static void seedOfficeLoreChest(ServerLevel office, ServerPlayer player) {
+        RandomSource rng = office.getRandom();
+        for (int attempt = 0; attempt < 24; attempt++) {
+            int tx = player.getBlockX() + rng.nextInt(48) - 24;
+            int tz = player.getBlockZ() + rng.nextInt(48) - 24;
+            BlockPos base = new BlockPos(tx, OfficeChunkGenerator.FLOOR_Y + 1, tz);
+            office.getChunkAt(base);
+            if (!office.getBlockState(base).isAir() || !office.getBlockState(base.above()).isAir()) {
+                continue;
+            }
+            if (!office.getBlockState(base.below()).isSolidRender(office, base.below())) {
+                continue;
+            }
+            ItemStack note = StructureBuildUtil.createLoreBook("computer_boy_note", "a note", "???", 2);
+            StructureBuildUtil.placeChestWithItems(office,
+                    new net.minecraft.world.level.levelgen.structure.BoundingBox(base.getX(), base.getY(),
+                            base.getZ(), base.getX(), base.getY(), base.getZ()),
+                    base, Direction.SOUTH, office.getRandom(), null, note);
+            office.playSound(null, base, SoundEvents.CHEST_OPEN, SoundSource.BLOCKS, 0.6F, 1.4F);
+            return;
+        }
+    }
+
+    private static void seedHouseLoreChest(ServerLevel house, ServerPlayer player) {
+        RandomSource rng = house.getRandom();
+        for (int attempt = 0; attempt < 24; attempt++) {
+            int tx = player.getBlockX() + rng.nextInt(40) - 20;
+            int tz = player.getBlockZ() + rng.nextInt(40) - 20;
+            BlockPos base = new BlockPos(tx, HouseChunkGenerator.FLOOR_Y + 1, tz);
+            house.getChunkAt(base);
+            if (!house.getBlockState(base).isAir() || !house.getBlockState(base.above()).isAir()) {
+                continue;
+            }
+            if (!house.getBlockState(base.below()).isSolidRender(house, base.below())) {
+                continue;
+            }
+            ItemStack note = StructureBuildUtil.createLoreBook("house_note", "a note", "???", 2);
+            StructureBuildUtil.placeChestWithItems(house,
+                    new net.minecraft.world.level.levelgen.structure.BoundingBox(base.getX(), base.getY(),
+                            base.getZ(), base.getX(), base.getY(), base.getZ()),
+                    base, Direction.SOUTH, house.getRandom(), null, note);
+            return;
+        }
+    }
+
+    /**
+     * The House lever puzzle (jungle-temple style): three levers on the dais must be
+     * flipped in the right order. Once solved the ceiling lamps light up and the iron
+     * gate in the sealed exit room unlocks.
+     */
+    private static void tickTheHousePuzzle(MinecraftServer server) {
+        ServerLevel house = server.getLevel(ModDimensions.THE_HOUSE);
+        if (house == null || house.players().isEmpty()) {
+            return;
+        }
+        if (server.getTickCount() % 20 != 0) {
+            return;
+        }
+        BlockPos[] levers = puzzleLeverPositions();
+        for (BlockPos lever : levers) {
+            house.getChunkAt(lever);
+            if (!house.getBlockState(lever.below()).isSolidRender(house, lever.below())) {
+                house.setBlock(lever.below(), Blocks.CHISELED_STONE_BRICKS.defaultBlockState(), 3);
+            }
+            if (!house.getBlockState(lever).is(Blocks.LEVER)) {
+                house.setBlock(lever, Blocks.LEVER.defaultBlockState()
+                        .setValue(LeverBlock.FACE, AttachFace.FLOOR)
+                        .setValue(LeverBlock.FACING, Direction.NORTH)
+                        .setValue(LeverBlock.POWERED, false), 3);
+            }
+        }
+
+        // The iron gate itself lives in the sealed exit chamber
+        BlockPos gate = new BlockPos(HouseChunkGenerator.GATE_X, HouseChunkGenerator.FLOOR_Y + 1,
+                HouseChunkGenerator.GATE_Z);
+        house.getChunkAt(gate);
+        for (int dy = 0; dy <= 2; dy++) {
+            BlockPos p = gate.above(dy);
+            if (!house.getBlockState(p).is(ModBlocks.HOUSE_GATE.get())) {
+                house.setBlock(p, ModBlocks.HOUSE_GATE.get().defaultBlockState(), 3);
+            }
+        }
+
+        checkHousePuzzle(house);
+    }
+
+    /**
+     * Correct sequence (jungle-temple style): outer levers up, middle lever down.
+     * Called both by the slow puzzle ticker and right after a lever is flipped.
+     */
+    public static void checkHousePuzzle(ServerLevel house) {
+        if (house == null) {
+            return;
+        }
+        BlockPos[] levers = puzzleLeverPositions();
+        int poweredCount = 0;
+        boolean middle = false;
+        for (int i = 0; i < levers.length; i++) {
+            house.getChunkAt(levers[i]);
+            BlockState st = house.getBlockState(levers[i]);
+            boolean on = st.is(Blocks.LEVER) && st.getValue(LeverBlock.POWERED);
+            if (i == 1) {
+                middle = on;
+            } else if (on) {
+                poweredCount++;
+            }
+        }
+        boolean solved = poweredCount == 2 && !middle;
+        if (solved && !housePuzzleSolved) {
+            housePuzzleSolved = true;
+            applyHousePuzzleSolved(house);
+        } else if (!solved) {
+            housePuzzleSolved = false;
+        }
+    }
+
+    private static BlockPos[] puzzleLeverPositions() {
+        int bx = HouseChunkGenerator.PUZZLE_SECTOR_X * HouseChunkGenerator.SECTOR_SIZE;
+        int bz = HouseChunkGenerator.PUZZLE_SECTOR_Z * HouseChunkGenerator.SECTOR_SIZE;
+        return new BlockPos[]{
+                new BlockPos(bx + 30, HouseChunkGenerator.FLOOR_Y + 2, bz + 41),
+                new BlockPos(bx + 32, HouseChunkGenerator.FLOOR_Y + 2, bz + 41),
+                new BlockPos(bx + 34, HouseChunkGenerator.FLOOR_Y + 2, bz + 41)
+        };
+    }
+
+
+    /** Lights every lamp in the puzzle and exit rooms and unlocks the iron gate. */
+    public static void applyHousePuzzleSolved(ServerLevel house) {
+        BlockPos gate = new BlockPos(HouseChunkGenerator.GATE_X, HouseChunkGenerator.FLOOR_Y + 1,
+                HouseChunkGenerator.GATE_Z);
+        house.getChunkAt(gate);
+        BlockState gateState = ModBlocks.HOUSE_GATE.get().defaultBlockState();
+        for (int dy = 0; dy <= 2; dy++) {
+            house.setBlock(gate.above(dy), gateState.setValue(
+                    com.underworld.mod.block.HouseGateBlock.UNLOCKED, true), 3);
+        }
+        int fromX = HouseChunkGenerator.PUZZLE_SECTOR_X * HouseChunkGenerator.SECTOR_SIZE;
+        int toX = HouseChunkGenerator.GATE_X + 8;
+        int fromZ = HouseChunkGenerator.EXIT_SECTOR_Z * HouseChunkGenerator.SECTOR_SIZE + 16;
+        int toZ = fromZ + 40;
+        for (int x = fromX; x <= toX; x++) {
+            for (int z = fromZ; z <= toZ; z++) {
+                for (int dy = 0; dy <= 8; dy++) {
+                    BlockPos p = new BlockPos(x, HouseChunkGenerator.FLOOR_Y + 1 + dy, z);
+                    BlockState st = house.getBlockState(p);
+                    if (st.is(ModBlocks.HOUSE_LAMP.get()) && !st.getValue(
+                            com.underworld.mod.block.HouseLampBlock.LIT)) {
+                        house.setBlock(p, st.setValue(com.underworld.mod.block.HouseLampBlock.LIT, true), 3);
+                    }
+                }
+            }
+        }
+        house.playSound(null, gate, ModSounds.HOUSE_GATE.get(), SoundSource.BLOCKS, 2.0F, 0.7F);
+        for (ServerPlayer p : house.players()) {
+            p.displayClientMessage(Component.translatable("message.under_world.house_puzzle_solved"), false);
+        }
+    }
+
+    public static void onWorkerDefeated(ServerLevel level, BlockPos pos) {
+        for (ServerPlayer p : level.players()) {
+            p.displayClientMessage(Component.translatable("message.under_world.worker_defeated")
+                    .withStyle(ChatFormatting.DARK_GRAY), false);
+        }
+        level.playSound(null, pos, ModSounds.WORKER_ALERT.get(), SoundSource.HOSTILE, 1.4F, 0.6F);
+    }
+
+    @Nullable
+    private static BlockPos findWaterSpotAround(ServerLevel level, ServerPlayer player, int minDist, int maxDist) {
+        RandomSource random = level.getRandom();
+        for (int attempt = 0; attempt < 40; attempt++) {
+            double angle = random.nextDouble() * Math.PI * 2.0D;
+            double dist = minDist + random.nextDouble() * (maxDist - minDist);
+            int tx = (int) Math.floor(player.getX() + Math.cos(angle) * dist);
+            int tz = (int) Math.floor(player.getZ() + Math.sin(angle) * dist);
+            for (int dy = 2; dy >= -3; dy--) {
+                BlockPos cand = new BlockPos(tx, player.blockPosition().getY() + dy, tz);
+                if (level.getFluidState(cand).is(FluidTags.WATER)
+                        && level.getFluidState(cand.above()).is(FluidTags.WATER)) {
+                    return cand;
+                }
+            }
+        }
+        return null;
+    }
+
     @SubscribeEvent
     public static void onBlockBreak(final BlockEvent.BreakEvent event) {
         if (event.getPlayer() != null && ModDimensions.isUnderVoid(event.getPlayer().level())) {
             event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLeverFlip(final PlayerInteractEvent.RightClickBlock event) {
+        Level level = event.getLevel();
+        if (!ModDimensions.isTheHouse(level) || level.isClientSide) {
+            return;
+        }
+        BlockPos pos = event.getPos();
+        if (level.getBlockState(pos).is(Blocks.LEVER)) {
+            level.playSound(null, pos, ModSounds.HOUSE_LEVER.get(), SoundSource.BLOCKS, 1.2F, 0.9F);
+            // Levers only toggle on the next tick, so check the pattern a moment later
+            schedule(2, () -> {
+                if (level.getServer() != null) {
+                    checkHousePuzzle(level.getServer().getLevel(ModDimensions.THE_HOUSE));
+                }
+            });
         }
     }
 
@@ -275,7 +636,8 @@ public final class UnderWorldEventDirector {
             }
             return;
         }
-        if (ModDimensions.isVoidcraft(level) || ModDimensions.isThePlayground(level)) {
+        if (ModDimensions.isVoidcraft(level) || ModDimensions.isThePlayground(level)
+                || ModDimensions.isTheHouse(level) || ModDimensions.isTheOffice(level)) {
             if (event.getEntity() instanceof Mob mob && !isUnderWorldEntity(mob)) {
                 event.setCanceled(true);
             }
@@ -355,7 +717,9 @@ public final class UnderWorldEventDirector {
                 && !ModDimensions.isTheVoid(level)
                 && !ModDimensions.isSkyCity(level)
                 && !ModDimensions.isPipesDreams(level)
-                && !ModDimensions.isBetaAi(level);
+                && !ModDimensions.isBetaAi(level)
+                && !ModDimensions.isTheHouse(level)
+                && !ModDimensions.isTheOffice(level);
     }
 
     private static boolean isCoralReefDemonFishKill(ServerPlayer player, DamageSource source) {
@@ -389,7 +753,9 @@ public final class UnderWorldEventDirector {
         if (handsKick || truthKick
                 || src instanceof TheCubeEntity || dir instanceof TheCubeEntity
                 || src instanceof TheJoyEntity || dir instanceof TheJoyEntity
-                || src instanceof VoidPlayerEntity || dir instanceof VoidPlayerEntity) {
+                || src instanceof VoidPlayerEntity || dir instanceof VoidPlayerEntity
+                || src instanceof TheBuilderPro2Entity || dir instanceof TheBuilderPro2Entity
+                || src instanceof WorkerEntity || dir instanceof WorkerEntity) {
             return false;
         }
 
@@ -742,6 +1108,9 @@ public final class UnderWorldEventDirector {
         tickBrickWorldDimension(server);
         // v2.9.0 Bedrockless void-fall redirect to Voidcraft & new dimension directors
         tickBedrocklessVoidFall(server);
+        // v2.10.0 The House escape shaft from the Voidcraft abyss
+        tickVoidcraftHouseShaft(server);
+        tickTheHousePuzzle(server);
         if (server.getTickCount() % 80 == 0) {
             tickFunWorld(server);
             tickMaze(server);
@@ -751,6 +1120,8 @@ public final class UnderWorldEventDirector {
             tickInfiniteCavesDimension(server);
             tickVoidcraftDimension(server);
             tickPlaygroundDimension(server);
+            tickTheHouseDimension(server);
+            tickTheOfficeDimension(server);
         }
 
         if (!UnderWorldConfigHolder.isModEnabled() || data.areEventsPaused()) {
@@ -1435,6 +1806,44 @@ public final class UnderWorldEventDirector {
     }
 
     @Nullable
+    public static TheBuilderPro2Entity triggerBuilderEncounter(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = findSpawnPosAroundPlayer(level, player, 14, 26, false);
+        if (pos == null) {
+            return null;
+        }
+        TheBuilderPro2Entity builder = ModEntities.THE_BUILDER_PRO2.get().create(level);
+        if (builder == null) {
+            return null;
+        }
+        double dx = player.getX() - (pos.getX() + 0.5D);
+        double dz = player.getZ() - (pos.getZ() + 0.5D);
+        float yaw = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
+        builder.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, yaw, 0.0F);
+        builder.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        level.addFreshEntity(builder);
+        level.playSound(null, pos, ModSounds.BUILDER_WATCH.get(), SoundSource.AMBIENT, 1.2F, 0.75F);
+        return builder;
+    }
+
+    @Nullable
+    public static WorkerEntity triggerWorkerEncounter(ServerLevel level, ServerPlayer player) {
+        BlockPos pos = findSpawnPosAroundPlayer(level, player, 16, 28, false);
+        if (pos == null) {
+            return null;
+        }
+        WorkerEntity worker = ModEntities.WORKER.get().create(level);
+        if (worker == null) {
+            return null;
+        }
+        worker.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D,
+                level.getRandom().nextFloat() * 360.0F, 0.0F);
+        worker.finalizeSpawn(level, level.getCurrentDifficultyAt(pos), MobSpawnType.EVENT, null, null);
+        level.addFreshEntity(worker);
+        level.playSound(null, pos, ModSounds.WORKER_LISTEN.get(), SoundSource.AMBIENT, 1.1F, 0.9F);
+        return worker;
+    }
+
+    @Nullable
     public static TheJoyEntity triggerTheJoyEncounter(ServerLevel level, ServerPlayer player) {
         int minY = player.getY() >= PlaygroundChunkGenerator.POOL_FLOOR_Y
                 ? PlaygroundChunkGenerator.POOL_SURFACE_Y : PlaygroundChunkGenerator.FLOOR_Y;
@@ -1573,7 +1982,26 @@ public final class UnderWorldEventDirector {
                 if (count < 8) {
                     triggerHumansEncounter(skyCity, player);
                 }
+                ensureSkyCityOffice(skyCity);
             }
+        }
+    }
+
+    /** Makes sure the cobblestone office & its blue-screen portal always exist on spawn island. */
+    public static void ensureSkyCityOffice(ServerLevel skyCity) {
+        BlockPos screen = SkyCityChunkGenerator.officeScreenPos();
+        skyCity.getChunkAt(screen);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = 0; dy <= 2; dy++) {
+                BlockPos p = screen.offset(dx, dy, 0);
+                if (skyCity.getBlockState(p).isAir()) {
+                    skyCity.setBlock(p, ModBlocks.OFFICE_PORTAL.get().defaultBlockState(), 3);
+                }
+            }
+        }
+        BlockPos floor = screen.below(2);
+        if (skyCity.getBlockState(floor).isAir()) {
+            skyCity.setBlock(floor, Blocks.OAK_PLANKS.defaultBlockState(), 3);
         }
     }
 

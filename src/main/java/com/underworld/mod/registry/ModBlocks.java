@@ -812,5 +812,75 @@ public final class ModBlocks {
                             .strength(100.0F)
                             .noLootTable()));
 
+    // v2.10.0 blocks: The House, The Office? & their portals
+    public static final RegistryObject<Block> HOUSE_PORTAL = BLOCKS.register("house_portal",
+            () -> new com.underworld.mod.block.HousePortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 8)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> HOUSE_LAMP = BLOCKS.register("house_lamp",
+            () -> new com.underworld.mod.block.HouseLampBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_YELLOW)
+                    .strength(0.6F)
+                    .lightLevel(s -> s.getValue(com.underworld.mod.block.HouseLampBlock.LIT) ? 15 : 0)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> HOUSE_GATE = BLOCKS.register("house_gate",
+            () -> new com.underworld.mod.block.HouseGateBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.METAL)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .noOcclusion()
+                    .lightLevel(s -> s.getValue(com.underworld.mod.block.HouseGateBlock.UNLOCKED) ? 10 : 0)
+                    .sound(SoundType.METAL)));
+
+    public static final RegistryObject<Block> HOUSE_SEALED_WALL = BLOCKS.register("house_sealed_wall",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> HOUSE_PUZZLE_BLOCK = BLOCKS.register("house_puzzle_block",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SAND)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> OFFICE_FLOOR_TILE = BLOCKS.register("office_floor_tile",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(1.4F, 6.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> OFFICE_GLASS_WALL = BLOCKS.register("office_glass_wall",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_CYAN)
+                    .strength(0.5F)
+                    .noOcclusion()
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> OFFICE_PARTITION = BLOCKS.register("office_partition",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(1.2F, 6.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> OFFICE_PORTAL = BLOCKS.register("office_portal",
+            () -> new com.underworld.mod.block.OfficePortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .noCollission()
+                    .noOcclusion()
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 13)
+                    .sound(SoundType.GLASS)));
+
     private ModBlocks() {}
 }

@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "unlocked=false": {
+      "model": "under_world:block/house_gate"
+    },
+    "unlocked=true": {
+      "model": "under_world:block/house_gate_unlocked"
+    }
+  }
+}

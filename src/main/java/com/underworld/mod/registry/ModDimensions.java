@@ -12,6 +12,8 @@ import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
 import com.underworld.mod.world.dimension.HallChunkGenerator;
+import com.underworld.mod.world.dimension.HouseChunkGenerator;
+import com.underworld.mod.world.dimension.OfficeChunkGenerator;
 import com.underworld.mod.world.dimension.InfiniteCavesChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
@@ -105,6 +107,10 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("voidcraft"));
     public static final ResourceKey<Level> THE_PLAYGROUND =
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_playground"));
+    public static final ResourceKey<Level> THE_HOUSE =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_house"));
+    public static final ResourceKey<Level> THE_OFFICE =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_office"));
 
     public static final ResourceKey<DimensionType> THE_FUN_WORLD_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_fun_world"));
@@ -148,6 +154,10 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("voidcraft"));
     public static final ResourceKey<DimensionType> THE_PLAYGROUND_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_playground"));
+    public static final ResourceKey<DimensionType> THE_HOUSE_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_house"));
+    public static final ResourceKey<DimensionType> THE_OFFICE_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_office"));
 
     private ModDimensions() {}
 
@@ -237,6 +247,14 @@ public final class ModDimensions {
 
     public static boolean isPlayground(@Nullable Level level) {
         return isThePlayground(level);
+    }
+
+    public static boolean isTheHouse(@Nullable Level level) {
+        return level != null && level.dimension().equals(THE_HOUSE);
+    }
+
+    public static boolean isTheOffice(@Nullable Level level) {
+        return level != null && level.dimension().equals(THE_OFFICE);
     }
 
     public static boolean isAnyUnderWorldDimension(@Nullable Level level) {
@@ -926,6 +944,120 @@ public final class ModDimensions {
         return true;
     }
 
+    public static boolean sendToTheHouse(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(THE_HOUSE);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        BlockPos landPos = new BlockPos(HouseChunkGenerator.SPAWN_X, HouseChunkGenerator.FLOOR_Y + 1,
+                HouseChunkGenerator.SPAWN_Z);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, Blocks.GRASS_BLOCK.defaultBlockState());
+        // Entrance arrives in the flower room; the shaft sits in the neighbouring sector
+        dest.getChunkAt(new BlockPos(HouseChunkGenerator.SHAFT_X, HouseChunkGenerator.SHAFT_BOTTOM_Y,
+                HouseChunkGenerator.SHAFT_Z));
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(100);
+        player.changeDimension(dest, fixedTeleporter(
+                new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -45.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.HOUSE_WARP.get(), SoundSource.AMBIENT, 1.4F, 0.78F);
+        player.displayClientMessage(Component.translatable("message.under_world.the_house_entered"), true);
+        return true;
+    }
+
+    public static boolean sendToHouseEntrance(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(THE_HOUSE);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        BlockPos landPos = new BlockPos(HouseChunkGenerator.SHAFT_X, HouseChunkGenerator.SHAFT_TOP_Y,
+                HouseChunkGenerator.SHAFT_Z);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, Blocks.COBBLESTONE.defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(100);
+        player.changeDimension(dest, fixedTeleporter(
+                new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), 180.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.HOUSE_WARP.get(), SoundSource.AMBIENT, 1.4F, 0.7F);
+        player.displayClientMessage(Component.translatable("message.under_world.the_house_entered"), true);
+        return true;
+    }
+
+    public static boolean returnFromTheHouse(ServerPlayer player) {
+        return returnToOverworldWithEffect(player, Component.translatable("message.under_world.the_house_escaped"),
+                ModSounds.HOUSE_GATE.get(), 1.3F, 1.1F);
+    }
+
+    public static boolean sendToTheOffice(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(THE_OFFICE);
+        if (dest == null || player.level() == dest) return false;
+        if (player.level().dimension().equals(Level.OVERWORLD)) {
+            UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        }
+        BlockPos landPos = new BlockPos(OfficeChunkGenerator.SPAWN_X, OfficeChunkGenerator.FLOOR_Y + 1,
+                OfficeChunkGenerator.SPAWN_Z);
+        dest.getChunkAt(landPos);
+        ensureClearStandArea(dest, landPos, Blocks.LIGHT_BLUE_CONCRETE.defaultBlockState());
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(100);
+        player.changeDimension(dest, fixedTeleporter(
+                new Vec3(landPos.getX() + 0.5D, landPos.getY(), landPos.getZ() + 0.5D), -45.0F, 0.0F));
+        dest.playSound(null, landPos, ModSounds.OFFICE_WARP.get(), SoundSource.AMBIENT, 1.35F, 0.95F);
+        player.displayClientMessage(Component.translatable("message.under_world.the_office_entered"), true);
+        return true;
+    }
+
+    /** Random spot somewhere in Voidcraft — used by the red bed after v2.10.0. */
+    public static boolean sendToRandomVoidcraftSpot(ServerPlayer player, ServerLevel voidcraft) {
+        if (voidcraft == null || player.isRemoved() || !player.isAlive()) return false;
+        var random = voidcraft.getRandom();
+        BlockPos found = null;
+        for (int attempt = 0; attempt < 48 && found == null; attempt++) {
+            int sectorX = random.nextInt(9) - 4;
+            int sectorZ = random.nextInt(9) - 4;
+            int baseX = sectorX * VoidcraftChunkGenerator.SECTOR_SIZE;
+            int baseZ = sectorZ * VoidcraftChunkGenerator.SECTOR_SIZE;
+            int tx = baseX + 12 + random.nextInt(8);
+            int tz = baseZ + 12 + random.nextInt(8);
+            for (int dy = 0; dy <= 2; dy++) {
+                BlockPos cand = new BlockPos(tx, VoidcraftChunkGenerator.FLOOR_Y + 1 + dy, tz);
+                voidcraft.getChunkAt(cand);
+                if (isSafeStandPos(voidcraft, cand)) {
+                    found = cand;
+                    break;
+                }
+            }
+        }
+        if (found == null) {
+            found = new BlockPos(8, VoidcraftChunkGenerator.FLOOR_Y + 1, 14);
+            ensureClearStandArea(voidcraft, found, ModBlocks.ITS_NOT_GRASS.get().defaultBlockState());
+        }
+
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(120);
+        player.changeDimension(voidcraft, fixedTeleporter(
+                new Vec3(found.getX() + 0.5D, found.getY(), found.getZ() + 0.5D),
+                player.getRandom().nextFloat() * 360.0F, 0.0F));
+        voidcraft.playSound(null, found, ModSounds.VOIDCRAFT_BED_WAKE.get(), SoundSource.AMBIENT, 1.25F, 0.9F);
+        player.displayClientMessage(Component.translatable("message.under_world.voidcraft_bed_random"), true);
+        return true;
+    }
+
     public static boolean wakeUpFromVoidcraft(ServerPlayer player) {
         MinecraftServer server = player.getServer();
         if (server == null || player.isRemoved() || !player.isAlive()) return false;
@@ -1011,6 +1143,8 @@ public final class ModDimensions {
         if (!current.equals(INFINITE_CAVES)) pool.add(ModDimensions::sendToInfiniteCaves);
         if (!current.equals(VOIDCRAFT)) pool.add(ModDimensions::sendToVoidcraft);
         if (!current.equals(THE_PLAYGROUND)) pool.add(ModDimensions::sendToPlayground);
+        if (!current.equals(THE_HOUSE)) pool.add(ModDimensions::sendToTheHouse);
+        if (!current.equals(THE_OFFICE)) pool.add(ModDimensions::sendToTheOffice);
         if (pool.isEmpty()) {
             return false;
         }
@@ -1204,6 +1338,9 @@ public final class ModDimensions {
                 || block == ModBlocks.CAVES_OLD_CITY_PORTAL.get()
                 || block == ModBlocks.PLAYGROUND_PORTAL.get()
                 || block == ModBlocks.PLAYGROUND_EXIT_PORTAL.get()
+                || block == ModBlocks.HOUSE_PORTAL.get()
+                || block == ModBlocks.OFFICE_PORTAL.get()
+                || block == ModBlocks.HOUSE_GATE.get()
                 || block == Blocks.NETHER_PORTAL
                 || block == Blocks.END_PORTAL;
     }

@@ -980,5 +980,177 @@
         "stream": true
       }
     ]
+  },
+  "house_warp": {
+    "subtitle": "subtitles.under_world.house_warp",
+    "sounds": [
+      {
+        "name": "under_world:error_warp",
+        "pitch": 0.82,
+        "volume": 1.0
+      }
+    ]
+  },
+  "house_gate": {
+    "subtitle": "subtitles.under_world.house_gate",
+    "sounds": [
+      {
+        "name": "minecraft:block.iron_door.open",
+        "pitch": 0.6,
+        "volume": 1.0
+      }
+    ]
+  },
+  "house_ambient": {
+    "subtitle": "subtitles.under_world.house_ambient",
+    "sounds": [
+      {
+        "name": "under_world:fun_world_warp",
+        "pitch": 0.55,
+        "volume": 0.55
+      }
+    ]
+  },
+  "house_lever": {
+    "subtitle": "subtitles.under_world.house_lever",
+    "sounds": [
+      {
+        "name": "minecraft:block.lever.click",
+        "pitch": 0.8,
+        "volume": 1.0
+      }
+    ]
+  },
+  "builder_watch": {
+    "subtitle": "subtitles.under_world.builder_watch",
+    "sounds": [
+      {
+        "name": "under_world:void_player_transform",
+        "pitch": 0.62,
+        "volume": 1.0
+      }
+    ]
+  },
+  "builder_siphon": {
+    "subtitle": "subtitles.under_world.builder_siphon",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.hurt",
+        "pitch": 0.7,
+        "volume": 0.9
+      }
+    ]
+  },
+  "builder_scream": {
+    "subtitle": "subtitles.under_world.builder_scream",
+    "sounds": [
+      {
+        "name": "under_world:smile_roar",
+        "pitch": 0.62,
+        "volume": 1.0
+      }
+    ]
+  },
+  "builder_kill": {
+    "subtitle": "subtitles.under_world.builder_kill",
+    "sounds": [
+      {
+        "name": "under_world:eyes_of_fun_kill",
+        "pitch": 0.6,
+        "volume": 1.0
+      }
+    ]
+  },
+  "office_warp": {
+    "subtitle": "subtitles.under_world.office_warp",
+    "sounds": [
+      {
+        "name": "under_world:xp_startup",
+        "pitch": 0.78,
+        "volume": 1.0
+      }
+    ]
+  },
+  "office_ambient": {
+    "subtitle": "subtitles.under_world.office_ambient",
+    "sounds": [
+      {
+        "name": "under_world:xp_error",
+        "pitch": 0.62,
+        "volume": 0.6
+      }
+    ]
+  },
+  "worker_listen": {
+    "subtitle": "subtitles.under_world.worker_listen",
+    "sounds": [
+      {
+        "name": "under_world:older_model_code",
+        "pitch": 1.3,
+        "volume": 0.9
+      }
+    ]
+  },
+  "worker_tail": {
+    "subtitle": "subtitles.under_world.worker_tail",
+    "sounds": [
+      {
+        "name": "minecraft:block.chain.place",
+        "pitch": 0.55,
+        "volume": 0.9
+      }
+    ]
+  },
+  "worker_strike": {
+    "subtitle": "subtitles.under_world.worker_strike",
+    "sounds": [
+      {
+        "name": "under_world:demon_fish_ambush",
+        "pitch": 1.35,
+        "volume": 1.0
+      }
+    ]
+  },
+  "worker_alert": {
+    "subtitle": "subtitles.under_world.worker_alert",
+    "sounds": [
+      {
+        "name": "under_world:xp_error",
+        "pitch": 0.45,
+        "volume": 1.0
+      }
+    ]
+  },
+  "music_the_house": {
+    "sounds": [
+      {
+        "name": "under_world:music_the_void",
+        "pitch": 0.72,
+        "volume": 0.7,
+        "stream": true
+      },
+      {
+        "name": "under_world:music_voidcraft",
+        "pitch": 0.9,
+        "volume": 0.6,
+        "stream": true
+      }
+    ]
+  },
+  "music_the_office": {
+    "sounds": [
+      {
+        "name": "under_world:music_xp",
+        "pitch": 0.86,
+        "volume": 0.7,
+        "stream": true
+      },
+      {
+        "name": "under_world:music_browser",
+        "pitch": 0.94,
+        "volume": 0.6,
+        "stream": true
+      }
+    ]
   }
 }
