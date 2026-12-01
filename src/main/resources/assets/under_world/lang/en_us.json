@@ -1061,5 +1061,19 @@
   "item.under_world.office_portal": "Blue Screen of Death",
   "command.under_world.trigger.the_builder_pro2": "the_builder_pro2 is watching %s",
   "command.under_world.trigger.worker": "worker is listening for %s",
-  "message.under_world.house_void_return": "The house puts you back in the flower room. It does not want you below."
+  "message.under_world.house_void_return": "The house puts you back in the flower room. It does not want you below.",
+  "block.under_world.house_wallpaper": "House Wallpaper",
+  "item.under_world.house_wallpaper": "House Wallpaper",
+  "block.under_world.house_carpet_tile": "House Carpet Tile",
+  "item.under_world.house_carpet_tile": "House Carpet Tile",
+  "block.under_world.house_pond_tile": "House Pond Tile",
+  "item.under_world.house_pond_tile": "House Pond Tile",
+  "block.under_world.house_doorframe": "House Door Frame",
+  "item.under_world.house_doorframe": "House Door Frame",
+  "block.under_world.office_ceiling_tile": "Office Ceiling Tile",
+  "item.under_world.office_ceiling_tile": "Office Ceiling Tile",
+  "block.under_world.office_desk": "Office Desk",
+  "item.under_world.office_desk": "Office Desk",
+  "block.under_world.office_monitor": "Dead Office Monitor",
+  "item.under_world.office_monitor": "Dead Office Monitor"
 }

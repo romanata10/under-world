@@ -25,6 +25,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 import javax.annotation.Nullable;
 import java.util.HashMap;
@@ -36,7 +42,14 @@ import java.util.UUID;
  * with a long tail ending in a wall plug. He is completely blind but hears almost
  * everything, so The Office? has to be crossed in total silence.
  */
-public class WorkerEntity extends Monster {
+public class WorkerEntity extends Monster implements GeoEntity {
+    private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("misc.idle");
+    private static final RawAnimation ANIM_WALK = RawAnimation.begin().thenLoop("move.walk");
+    private static final RawAnimation ANIM_LISTEN = RawAnimation.begin().thenLoop("misc.listen");
+    private static final RawAnimation ANIM_STRIKE = RawAnimation.begin().thenPlay("misc.strike");
+
+    private final AnimatableInstanceCache animCache = GeckoLibUtil.createInstanceCache(this);
+
     public static final int STATE_IDLE = 0;      // volume icon
     public static final int STATE_SEARCHING = 1; // question marks
     public static final int STATE_HUNTING = 2;   // sprinting at the noise
@@ -199,6 +212,7 @@ public class WorkerEntity extends Monster {
                 this.attackCooldown = 24;
                 p.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE));
                 sl.playSound(null, p.blockPosition(), ModSounds.WORKER_STRIKE.get(), SoundSource.HOSTILE, 1.9F, 1.1F);
+                this.triggerAnim("Actions", "strike");
                 sl.sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2D, p.getZ(), 14, 0.35D, 0.5D, 0.35D, 0.08D);
             }
         }
@@ -316,6 +330,26 @@ public class WorkerEntity extends Monster {
     @Override
     public void playStepSound(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
         // intentionally silent: his own footsteps never betray him
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "State", 3, state -> {
+            if (state.isMoving()) {
+                return state.setAndContinue(ANIM_WALK);
+            }
+            if (this.hasHeardSomething() || this.getWorkerState() == STATE_SEARCHING) {
+                return state.setAndContinue(ANIM_LISTEN);
+            }
+            return state.setAndContinue(ANIM_IDLE);
+        }));
+        controllers.add(new AnimationController<>(this, "Actions", state -> software.bernie.geckolib.core.object.PlayState.STOP)
+                .triggerableAnim("strike", ANIM_STRIKE));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.animCache;
     }
 
     public static boolean isHearingEnabled() {

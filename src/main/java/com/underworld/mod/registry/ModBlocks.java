@@ -818,6 +818,8 @@ public final class ModBlocks {
                     .mapColor(MapColor.COLOR_BLACK)
                     .noCollission()
                     .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
                     .strength(-1.0F, 3600000.0F)
                     .noLootTable()
                     .lightLevel(s -> 8)
@@ -826,6 +828,7 @@ public final class ModBlocks {
     public static final RegistryObject<Block> HOUSE_LAMP = BLOCKS.register("house_lamp",
             () -> new com.underworld.mod.block.HouseLampBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_YELLOW)
+                    .noOcclusion()
                     .strength(0.6F)
                     .lightLevel(s -> s.getValue(com.underworld.mod.block.HouseLampBlock.LIT) ? 15 : 0)
                     .sound(SoundType.GLASS)));
@@ -836,6 +839,8 @@ public final class ModBlocks {
                     .strength(-1.0F, 3600000.0F)
                     .noLootTable()
                     .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
                     .lightLevel(s -> s.getValue(com.underworld.mod.block.HouseGateBlock.UNLOCKED) ? 10 : 0)
                     .sound(SoundType.METAL)));
 
@@ -864,19 +869,67 @@ public final class ModBlocks {
                     .mapColor(MapColor.COLOR_CYAN)
                     .strength(0.5F)
                     .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
                     .sound(SoundType.GLASS)));
 
     public static final RegistryObject<Block> OFFICE_PARTITION = BLOCKS.register("office_partition",
             () -> new Block(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.SNOW)
+                    .noOcclusion()
                     .strength(1.2F, 6.0F)
                     .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> HOUSE_WALLPAPER = BLOCKS.register("house_wallpaper",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BROWN)
+                    .strength(0.8F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> HOUSE_CARPET_TILE = BLOCKS.register("house_carpet_tile",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(0.5F)
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> HOUSE_POND_TILE = BLOCKS.register("house_pond_tile",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .strength(1.2F, 6.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> HOUSE_DOORFRAME = BLOCKS.register("house_doorframe",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(1.0F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> OFFICE_CEILING_TILE = BLOCKS.register("office_ceiling_tile",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(0.6F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> OFFICE_DESK = BLOCKS.register("office_desk",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WOOD)
+                    .strength(1.0F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> OFFICE_MONITOR = BLOCKS.register("office_monitor",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .strength(0.6F)
+                    .lightLevel(s -> 6)
+                    .sound(SoundType.GLASS)));
 
     public static final RegistryObject<Block> OFFICE_PORTAL = BLOCKS.register("office_portal",
             () -> new com.underworld.mod.block.OfficePortalBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_BLUE)
                     .noCollission()
                     .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
                     .strength(-1.0F, 3600000.0F)
                     .noLootTable()
                     .lightLevel(s -> 13)

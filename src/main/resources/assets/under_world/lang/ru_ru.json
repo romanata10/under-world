@@ -857,5 +857,19 @@
   "item.under_world.office_portal": "Синий экран смерти",
   "command.under_world.trigger.the_builder_pro2": "the_builder_pro2 наблюдает за %s",
   "command.under_world.trigger.worker": "worker прислушивается к %s",
-  "message.under_world.house_void_return": "Дом возвращает тебя в цветочную комнату. Он не хочет, чтобы ты был ниже."
+  "message.under_world.house_void_return": "Дом возвращает тебя в цветочную комнату. Он не хочет, чтобы ты был ниже.",
+  "block.under_world.house_wallpaper": "Обои дома",
+  "item.under_world.house_wallpaper": "Обои дома",
+  "block.under_world.house_carpet_tile": "Ковровая плитка дома",
+  "item.under_world.house_carpet_tile": "Ковровая плитка дома",
+  "block.under_world.house_pond_tile": "Плитка пруда",
+  "item.under_world.house_pond_tile": "Плитка пруда",
+  "block.under_world.house_doorframe": "Дверная рама дома",
+  "item.under_world.house_doorframe": "Дверная рама дома",
+  "block.under_world.office_ceiling_tile": "Потолочная плитка офиса",
+  "item.under_world.office_ceiling_tile": "Потолочная плитка офиса",
+  "block.under_world.office_desk": "Офисный стол",
+  "item.under_world.office_desk": "Офисный стол",
+  "block.under_world.office_monitor": "Мёртвый офисный монитор",
+  "item.under_world.office_monitor": "Мёртвый офисный монитор"
 }

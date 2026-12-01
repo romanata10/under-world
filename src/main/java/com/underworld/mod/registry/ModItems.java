@@ -242,6 +242,14 @@ public final class ModItems {
     public static final RegistryObject<Item> OFFICE_PARTITION = blockItem("office_partition", ModBlocks.OFFICE_PARTITION);
     public static final RegistryObject<Item> OFFICE_PORTAL = blockItem("office_portal", ModBlocks.OFFICE_PORTAL);
 
+    public static final RegistryObject<Item> HOUSE_WALLPAPER = blockItem("house_wallpaper", ModBlocks.HOUSE_WALLPAPER);
+    public static final RegistryObject<Item> HOUSE_CARPET_TILE = blockItem("house_carpet_tile", ModBlocks.HOUSE_CARPET_TILE);
+    public static final RegistryObject<Item> HOUSE_POND_TILE = blockItem("house_pond_tile", ModBlocks.HOUSE_POND_TILE);
+    public static final RegistryObject<Item> HOUSE_DOORFRAME = blockItem("house_doorframe", ModBlocks.HOUSE_DOORFRAME);
+    public static final RegistryObject<Item> OFFICE_CEILING_TILE = blockItem("office_ceiling_tile", ModBlocks.OFFICE_CEILING_TILE);
+    public static final RegistryObject<Item> OFFICE_DESK = blockItem("office_desk", ModBlocks.OFFICE_DESK);
+    public static final RegistryObject<Item> OFFICE_MONITOR = blockItem("office_monitor", ModBlocks.OFFICE_MONITOR);
+
     public static final RegistryObject<Item> THE_BUILDER_PRO2_SPAWN_EGG = ITEMS.register("the_builder_pro2_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.THE_BUILDER_PRO2, 0x1A1A1E, 0xE63946, new Item.Properties()));
 
@@ -323,6 +331,13 @@ public final class ModItems {
                         output.accept(OFFICE_FLOOR_TILE.get());
                         output.accept(OFFICE_GLASS_WALL.get());
                         output.accept(OFFICE_PARTITION.get());
+                        output.accept(HOUSE_WALLPAPER.get());
+                        output.accept(HOUSE_CARPET_TILE.get());
+                        output.accept(HOUSE_POND_TILE.get());
+                        output.accept(HOUSE_DOORFRAME.get());
+                        output.accept(OFFICE_CEILING_TILE.get());
+                        output.accept(OFFICE_DESK.get());
+                        output.accept(OFFICE_MONITOR.get());
 
                         output.accept(CORAL_LIMESTONE.get());
                         output.accept(GLOW_CORAL_BLOCK.get());

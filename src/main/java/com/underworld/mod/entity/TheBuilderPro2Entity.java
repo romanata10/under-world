@@ -30,6 +30,12 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import software.bernie.geckolib.animatable.GeoEntity;
+import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
+import software.bernie.geckolib.core.animation.AnimatableManager;
+import software.bernie.geckolib.core.animation.AnimationController;
+import software.bernie.geckolib.core.animation.RawAnimation;
+import software.bernie.geckolib.util.GeckoLibUtil;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -41,7 +47,14 @@ import java.util.UUID;
  * then screams {@code VOID VOID VOID VOID} into chat in pitch-black text, breaks through
  * the walls while sprinting at his victim and tears them apart on contact.
  */
-public class TheBuilderPro2Entity extends Monster {
+public class TheBuilderPro2Entity extends Monster implements GeoEntity {
+    private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("misc.idle");
+    private static final RawAnimation ANIM_WALK = RawAnimation.begin().thenLoop("move.walk");
+    private static final RawAnimation ANIM_WATCH = RawAnimation.begin().thenLoop("misc.watch");
+    private static final RawAnimation ANIM_SCREAM = RawAnimation.begin().thenPlay("misc.scream");
+
+    private final AnimatableInstanceCache animCache = GeckoLibUtil.createInstanceCache(this);
+    private boolean screamAnimPending = false;
     public static final int PHASE_WATCHING = 0;
     public static final int PHASE_HUNTING = 1;
 
@@ -265,6 +278,7 @@ public class TheBuilderPro2Entity extends Monster {
         this.watchTicks = 0;
         this.chatCooldown = 0;
         level.playSound(null, this.blockPosition(), ModSounds.BUILDER_SCREAM.get(), SoundSource.HOSTILE, 2.6F, 0.6F);
+        this.triggerAnim("Actions", "scream");
         level.sendParticles(ParticleTypes.SQUID_INK, this.getX(), this.getY() + 1.2D, this.getZ(),
                 42, 0.6D, 1.2D, 0.6D, 0.08D);
         broadcastVoidChant(level);
@@ -341,6 +355,26 @@ public class TheBuilderPro2Entity extends Monster {
     @Override
     public boolean causeFallDamage(float fallDistance, float multiplier, DamageSource source) {
         return false;
+    }
+
+    @Override
+    public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
+        controllers.add(new AnimationController<>(this, "State", 3, state -> {
+            if (this.isHunting()) {
+                return state.setAndContinue(state.isMoving() ? ANIM_WALK : ANIM_WATCH);
+            }
+            if (state.isMoving()) {
+                return state.setAndContinue(ANIM_WALK);
+            }
+            return state.setAndContinue(ANIM_WATCH);
+        }));
+        controllers.add(new AnimationController<>(this, "Actions", state -> software.bernie.geckolib.core.object.PlayState.STOP)
+                .triggerableAnim("scream", ANIM_SCREAM));
+    }
+
+    @Override
+    public AnimatableInstanceCache getAnimatableInstanceCache() {
+        return this.animCache;
     }
 
     public float getWatchSway(float partialTick) {

@@ -1,6 +1,7 @@
 {
-  "parent": "minecraft:block/cube_all",
+  "parent": "under_world:block/house_gate",
   "textures": {
-    "all": "under_world:block/house_gate_unlocked"
+    "metal": "under_world:block/house_gate_unlocked",
+    "particle": "under_world:block/house_gate_unlocked"
   }
 }

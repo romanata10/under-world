@@ -14,6 +14,7 @@ import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.StandingSignBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -170,6 +171,11 @@ public class HouseChunkGenerator extends ChunkGenerator {
         return Blocks.DIRT.defaultBlockState();
     }
 
+    /** Our own wallpaper block for the upper walls, vanilla plaster below. */
+    private static BlockState wallpaper() {
+        return ModBlocks.HOUSE_WALLPAPER.get().defaultBlockState();
+    }
+
     private static BlockState ceiling() {
         return Blocks.COARSE_DIRT.defaultBlockState();
     }
@@ -196,7 +202,8 @@ public class HouseChunkGenerator extends ChunkGenerator {
                     if (dy == ROOM_HEIGHT + 1) {
                         setInChunk(chunk, minX, minZ, wx, wy, wz, ceiling());
                     } else if (border) {
-                        BlockState state = (dy <= 2) ? Blocks.OAK_PLANKS.defaultBlockState() : wall();
+                        BlockState state = (dy <= 2) ? Blocks.OAK_PLANKS.defaultBlockState()
+                                : (dy % 4 == 3 ? wallpaper() : wall());
                         if (variant == 5) {
                             state = Blocks.STONE_BRICKS.defaultBlockState();
                         }
@@ -269,7 +276,8 @@ public class HouseChunkGenerator extends ChunkGenerator {
             for (int z = 18; z <= 26; z++) {
                 boolean rim = (x == 38 || x == 46 || z == 18 || z == 26);
                 if (rim) {
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, Blocks.DIRT.defaultBlockState());
+                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z,
+                            ModBlocks.HOUSE_POND_TILE.get().defaultBlockState());
                     setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.AIR.defaultBlockState());
                 } else {
                     setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, Blocks.WATER.defaultBlockState());
@@ -399,11 +407,19 @@ public class HouseChunkGenerator extends ChunkGenerator {
                 setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 51, bricks);
             }
         }
-        // Red carpet down the middle
+        // Carpet tile border, then the red carpet runner down the middle
+        for (int x = 14; x <= 50; x++) {
+            for (int z = 26; z <= 38; z++) {
+                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z,
+                        ModBlocks.HOUSE_CARPET_TILE.get().defaultBlockState());
+            }
+        }
         for (int x = 16; x <= 48; x++) {
             for (int z = 30; z <= 34; z++) {
                 setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, Blocks.RED_WOOL.defaultBlockState());
             }
+            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 29, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 35, Blocks.DARK_OAK_PLANKS.defaultBlockState());
         }
         // Grand staircase climbing toward the back wall with plank treads and brick risers
         for (int step = 0; step < 8; step++) {
@@ -450,12 +466,25 @@ public class HouseChunkGenerator extends ChunkGenerator {
             placeDoor(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 40, Direction.SOUTH);
             setInChunk(chunk, minX, minZ, bx + x + 2, FLOOR_Y + 3, bz + 25, Blocks.TORCH.defaultBlockState());
             setInChunk(chunk, minX, minZ, bx + x + 2, FLOOR_Y + 3, bz + 39, Blocks.TORCH.defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 25, Blocks.YELLOW_CONCRETE.defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 39, Blocks.YELLOW_CONCRETE.defaultBlockState());
+            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 25,
+                    ModBlocks.HOUSE_WALLPAPER.get().defaultBlockState());
+            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 39,
+                    ModBlocks.HOUSE_WALLPAPER.get().defaultBlockState());
+            // name plates nailed beside each door
+            setInChunk(chunk, minX, minZ, bx + x - 1, FLOOR_Y + 3, bz + 24, Blocks.BIRCH_SIGN.defaultBlockState()
+                    .setValue(StandingSignBlock.ROTATION, 8));
+            setInChunk(chunk, minX, minZ, bx + x - 1, FLOOR_Y + 3, bz + 40, Blocks.BIRCH_SIGN.defaultBlockState()
+                    .setValue(StandingSignBlock.ROTATION, 0));
         }
     }
 
     private static void placeDoor(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, Direction facing) {
+        // our own frame trim around the doorway
+        for (int dy = 0; dy <= 2; dy++) {
+            setInChunk(chunk, minX, minZ, wx - 1, wy + dy, wz, ModBlocks.HOUSE_DOORFRAME.get().defaultBlockState());
+            setInChunk(chunk, minX, minZ, wx + 1, wy + dy, wz, ModBlocks.HOUSE_DOORFRAME.get().defaultBlockState());
+        }
+        setInChunk(chunk, minX, minZ, wx, wy + 2, wz, ModBlocks.HOUSE_DOORFRAME.get().defaultBlockState());
         BlockState lower = Blocks.SPRUCE_DOOR.defaultBlockState()
                 .setValue(DoorBlock.FACING, facing)
                 .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
@@ -481,6 +510,15 @@ public class HouseChunkGenerator extends ChunkGenerator {
                             border ? (dy % 3 == 0 ? mossy : stone) : Blocks.AIR.defaultBlockState());
                 }
                 setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + ROOM_HEIGHT + 1, bz + z, ceiling());
+            }
+        }
+        // Glyph tiles inlaid in the floor around the dais
+        for (int x = 20; x <= 44; x++) {
+            for (int z = 20; z <= 44; z++) {
+                if ((x + z) % 9 == 0 || Math.abs(x - 32) == Math.abs(z - 32)) {
+                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z,
+                            ModBlocks.HOUSE_PUZZLE_BLOCK.get().defaultBlockState());
+                }
             }
         }
         // Raised stone dais with three lever sockets
@@ -521,6 +559,13 @@ public class HouseChunkGenerator extends ChunkGenerator {
                     }
                 }
             }
+        }
+        // A glowing frame band around the chamber made of our sealed blocks
+        for (int x = ROOM_MIN; x <= ROOM_MAX; x++) {
+            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + ROOM_MIN,
+                    ModBlocks.HOUSE_SEALED_WALL.get().defaultBlockState());
+            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + ROOM_MAX,
+                    ModBlocks.HOUSE_SEALED_WALL.get().defaultBlockState());
         }
         // Doorway stub in the west wall so the corridor still connects into the chamber
         for (int dy = 1; dy <= 3; dy++) {
@@ -587,6 +632,15 @@ public class HouseChunkGenerator extends ChunkGenerator {
                 }
                 setInChunk(chunk, minX, minZ, wx, SHAFT_BOTTOM_Y + 6, wz, stone);
             }
+        }
+        // Glyph pillars flanking the way down
+        for (int step = 0; step < 30; step += 5) {
+            int wy = SHAFT_TOP_Y - 1 - step;
+            int wz = topZ - step;
+            setInChunk(chunk, minX, minZ, bx + topX - 2, wy + 1, bz + wz,
+                    ModBlocks.HOUSE_PUZZLE_BLOCK.get().defaultBlockState());
+            setInChunk(chunk, minX, minZ, bx + topX + 2, wy + 1, bz + wz,
+                    ModBlocks.HOUSE_PUZZLE_BLOCK.get().defaultBlockState());
         }
         // A Minecraft door turned into a rift: stone-brick frame around the portal blocks
         int doorZ = endZ - 4;
