@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "lit=false": {
+      "model": "under_world:block/house_lamp"
+    },
+    "lit=true": {
+      "model": "under_world:block/house_lamp_lit"
+    }
+  }
+}

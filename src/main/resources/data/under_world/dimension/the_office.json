@@ -1,0 +1,10 @@
+{
+  "type": "under_world:the_office",
+  "generator": {
+    "type": "under_world:the_office",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:the_office"
+    }
+  }
+}

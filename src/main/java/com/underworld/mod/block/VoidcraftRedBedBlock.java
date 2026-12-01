@@ -1,6 +1,7 @@
 package com.underworld.mod.block;
 
 import com.underworld.mod.registry.ModDimensions;
+import net.minecraft.server.level.ServerLevel;
 import com.underworld.mod.registry.ModSounds;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -97,6 +98,12 @@ public class VoidcraftRedBedBlock extends HorizontalDirectionalBlock {
     private static void wakeUp(Level level, BlockPos pos, ServerPlayer player) {
         player.setPortalCooldown(80);
         level.playSound(null, pos, ModSounds.VOIDCRAFT_BED_WAKE.get(), SoundSource.BLOCKS, 1.3F, 1.0F);
+        // v2.10.0: the red bed no longer wakes you in the Overworld — it drops you
+        // somewhere else entirely inside Voidcraft.
+        if (level instanceof ServerLevel serverLevel && ModDimensions.isVoidcraft(serverLevel)) {
+            ModDimensions.sendToRandomVoidcraftSpot(player, serverLevel);
+            return;
+        }
         ModDimensions.returnToOverworldFromNewDim(player, "message.under_world.voidcraft_wake");
     }
 }

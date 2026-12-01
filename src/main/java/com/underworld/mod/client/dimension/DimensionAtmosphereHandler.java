@@ -116,6 +116,14 @@ public final class DimensionAtmosphereHandler {
                 event.setGreen(0.86F);
                 event.setBlue(0.96F);
             }
+        } else if (ModDimensions.isTheHouse(level)) {
+            event.setRed(0.020F);
+            event.setGreen(0.018F);
+            event.setBlue(0.016F);
+        } else if (ModDimensions.isTheOffice(level)) {
+            event.setRed(0.80F);
+            event.setGreen(0.87F);
+            event.setBlue(0.95F);
         }
     }
 
@@ -216,6 +224,14 @@ public final class DimensionAtmosphereHandler {
         } else if (ModDimensions.isThePlayground(level)) {
             event.setNearPlaneDistance(22.0F);
             event.setFarPlaneDistance(96.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isTheHouse(level)) {
+            event.setNearPlaneDistance(1.5F);
+            event.setFarPlaneDistance(18.0F);
+            event.setCanceled(true);
+        } else if (ModDimensions.isTheOffice(level)) {
+            event.setNearPlaneDistance(20.0F);
+            event.setFarPlaneDistance(88.0F);
             event.setCanceled(true);
         }
     }

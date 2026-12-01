@@ -21,7 +21,9 @@ import com.underworld.mod.entity.TheJoyEntity;
 import com.underworld.mod.entity.TheMimicEntity;
 import com.underworld.mod.entity.TheSkyEntity;
 import com.underworld.mod.entity.TheTruthEntity;
+import com.underworld.mod.entity.TheBuilderPro2Entity;
 import com.underworld.mod.entity.TreeMimicEntity;
+import com.underworld.mod.entity.WorkerEntity;
 import com.underworld.mod.entity.VoidPlayerEntity;
 import com.underworld.mod.entity.WindTurbineStalkerEntity;
 import com.underworld.mod.entity.WoolSandwormEntity;
@@ -196,6 +198,21 @@ public final class ModEntities {
                     .updateInterval(1)
                     .build(UnderWorldMod.id("the_joy").toString()));
 
+    // v2.10.0 entities: the_builder_pro2 (The House) & worker (The Office?)
+    public static final RegistryObject<EntityType<TheBuilderPro2Entity>> THE_BUILDER_PRO2 = ENTITIES.register("the_builder_pro2",
+            () -> EntityType.Builder.of(TheBuilderPro2Entity::new, MobCategory.MONSTER)
+                    .sized(0.6F, 1.95F)
+                    .clientTrackingRange(24)
+                    .updateInterval(1)
+                    .build(UnderWorldMod.id("the_builder_pro2").toString()));
+
+    public static final RegistryObject<EntityType<WorkerEntity>> WORKER = ENTITIES.register("worker",
+            () -> EntityType.Builder.of(WorkerEntity::new, MobCategory.MONSTER)
+                    .sized(0.7F, 2.05F)
+                    .clientTrackingRange(24)
+                    .updateInterval(1)
+                    .build(UnderWorldMod.id("worker").toString()));
+
     private ModEntities() {}
 
     public static void registerAttributes(final EntityAttributeCreationEvent event) {
@@ -223,5 +240,7 @@ public final class ModEntities {
         event.put(CAVE_GIANT_SPIDER.get(), CaveGiantSpiderEntity.createAttributes().build());
         event.put(VOID_PLAYER.get(), VoidPlayerEntity.createAttributes().build());
         event.put(THE_JOY.get(), TheJoyEntity.createAttributes().build());
+        event.put(THE_BUILDER_PRO2.get(), TheBuilderPro2Entity.createAttributes().build());
+        event.put(WORKER.get(), WorkerEntity.createAttributes().build());
     }
 }

@@ -102,6 +102,14 @@ public final class UnderWorldForgeConfig {
         public final ForgeConfigSpec.DoubleValue voidPlayerSpawnChance;
         public final ForgeConfigSpec.BooleanValue voidPlayerKickOnKill;
 
+        public final ForgeConfigSpec.BooleanValue theBuilderEnabled;
+        public final ForgeConfigSpec.DoubleValue theBuilderSpawnChance;
+        public final ForgeConfigSpec.BooleanValue theBuilderBreakBlocks;
+
+        public final ForgeConfigSpec.BooleanValue workerEnabled;
+        public final ForgeConfigSpec.DoubleValue workerSpawnChance;
+        public final ForgeConfigSpec.BooleanValue workerBreakBlocks;
+
         public final ForgeConfigSpec.BooleanValue theJoyEnabled;
         public final ForgeConfigSpec.DoubleValue theJoySpawnChance;
         public final ForgeConfigSpec.IntValue joyDurationTicks;
@@ -406,6 +414,30 @@ public final class UnderWorldForgeConfig {
             this.joyDurationTicks = builder
                     .comment("Duration in ticks of the lethal Joy status effect (320 = 16 seconds).")
                     .defineInRange("joyDurationTicks", 320, 100, 1200);
+            builder.pop();
+
+            builder.push("the_builder");
+            this.theBuilderEnabled = builder
+                    .comment("Enables the_builder_pro2 (the former player who watches, drains HP and chants VOID VOID VOID VOID) inside The House.")
+                    .define("theBuilderEnabled", true);
+            this.theBuilderSpawnChance = builder
+                    .comment("Chance per The House check for the_builder_pro2 to appear.")
+                    .defineInRange("theBuilderSpawnChance", 0.35D, 0.0D, 1.0D);
+            this.theBuilderBreakBlocks = builder
+                    .comment("Lets the_builder_pro2 smash through blocks while sprinting at his victim.")
+                    .define("theBuilderBreakBlocks", true);
+            builder.pop();
+
+            builder.push("worker");
+            this.workerEnabled = builder
+                    .comment("Enables worker (the_computer_boy_) inside The Office?.")
+                    .define("workerEnabled", true);
+            this.workerSpawnChance = builder
+                    .comment("Chance per The Office? check for worker to appear.")
+                    .defineInRange("workerSpawnChance", 0.35D, 0.0D, 1.0D);
+            this.workerBreakBlocks = builder
+                    .comment("Allows worker to break blocks toward the sounds he heard.")
+                    .define("workerBreakBlocks", true);
             builder.pop();
 
             builder.push("dimensions");

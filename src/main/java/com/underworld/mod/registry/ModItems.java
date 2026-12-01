@@ -231,6 +231,23 @@ public final class ModItems {
     public static final RegistryObject<Item> PLAYGROUND_PLASTIC_BLUE = blockItem("playground_plastic_blue", ModBlocks.PLAYGROUND_PLASTIC_BLUE);
     public static final RegistryObject<Item> PLAYGROUND_PLASTIC_YELLOW = blockItem("playground_plastic_yellow", ModBlocks.PLAYGROUND_PLASTIC_YELLOW);
 
+    // v2.10.0 block items (The House & The Office?)
+    public static final RegistryObject<Item> HOUSE_PORTAL = blockItem("house_portal", ModBlocks.HOUSE_PORTAL);
+    public static final RegistryObject<Item> HOUSE_LAMP = blockItem("house_lamp", ModBlocks.HOUSE_LAMP);
+    public static final RegistryObject<Item> HOUSE_GATE = blockItem("house_gate", ModBlocks.HOUSE_GATE);
+    public static final RegistryObject<Item> HOUSE_SEALED_WALL = blockItem("house_sealed_wall", ModBlocks.HOUSE_SEALED_WALL);
+    public static final RegistryObject<Item> HOUSE_PUZZLE_BLOCK = blockItem("house_puzzle_block", ModBlocks.HOUSE_PUZZLE_BLOCK);
+    public static final RegistryObject<Item> OFFICE_FLOOR_TILE = blockItem("office_floor_tile", ModBlocks.OFFICE_FLOOR_TILE);
+    public static final RegistryObject<Item> OFFICE_GLASS_WALL = blockItem("office_glass_wall", ModBlocks.OFFICE_GLASS_WALL);
+    public static final RegistryObject<Item> OFFICE_PARTITION = blockItem("office_partition", ModBlocks.OFFICE_PARTITION);
+    public static final RegistryObject<Item> OFFICE_PORTAL = blockItem("office_portal", ModBlocks.OFFICE_PORTAL);
+
+    public static final RegistryObject<Item> THE_BUILDER_PRO2_SPAWN_EGG = ITEMS.register("the_builder_pro2_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.THE_BUILDER_PRO2, 0x1A1A1E, 0xE63946, new Item.Properties()));
+
+    public static final RegistryObject<Item> WORKER_SPAWN_EGG = ITEMS.register("worker_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.WORKER, 0x0C0C10, 0xD8DCE2, new Item.Properties()));
+
     public static final RegistryObject<CreativeModeTab> UNDER_WORLD_TAB = CREATIVE_TABS.register("under_world",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.under_world"))
@@ -260,6 +277,8 @@ public final class ModItems {
                         output.accept(CAVE_GIANT_SPIDER_SPAWN_EGG.get());
                         output.accept(VOID_PLAYER_SPAWN_EGG.get());
                         output.accept(THE_JOY_SPAWN_EGG.get());
+                        output.accept(THE_BUILDER_PRO2_SPAWN_EGG.get());
+                        output.accept(WORKER_SPAWN_EGG.get());
                         output.accept(DISTORTED_SPIDER_EYE.get());
                         output.accept(PLASTIC_BALLS_BUCKET.get());
 
@@ -294,6 +313,16 @@ public final class ModItems {
                         output.accept(PLAYGROUND_PLASTIC_RED.get());
                         output.accept(PLAYGROUND_PLASTIC_BLUE.get());
                         output.accept(PLAYGROUND_PLASTIC_YELLOW.get());
+
+                        output.accept(HOUSE_PORTAL.get());
+                        output.accept(HOUSE_LAMP.get());
+                        output.accept(HOUSE_GATE.get());
+                        output.accept(HOUSE_SEALED_WALL.get());
+                        output.accept(HOUSE_PUZZLE_BLOCK.get());
+                        output.accept(OFFICE_PORTAL.get());
+                        output.accept(OFFICE_FLOOR_TILE.get());
+                        output.accept(OFFICE_GLASS_WALL.get());
+                        output.accept(OFFICE_PARTITION.get());
 
                         output.accept(CORAL_LIMESTONE.get());
                         output.accept(GLOW_CORAL_BLOCK.get());
@@ -416,6 +445,8 @@ public final class ModItems {
             event.accept(CAVE_GIANT_SPIDER_SPAWN_EGG.get());
             event.accept(VOID_PLAYER_SPAWN_EGG.get());
             event.accept(THE_JOY_SPAWN_EGG.get());
+            event.accept(THE_BUILDER_PRO2_SPAWN_EGG.get());
+            event.accept(WORKER_SPAWN_EGG.get());
         }
     }
 }

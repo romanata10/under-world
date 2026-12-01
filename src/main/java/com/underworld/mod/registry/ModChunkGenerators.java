@@ -10,6 +10,8 @@ import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
 import com.underworld.mod.world.dimension.HallChunkGenerator;
+import com.underworld.mod.world.dimension.HouseChunkGenerator;
+import com.underworld.mod.world.dimension.OfficeChunkGenerator;
 import com.underworld.mod.world.dimension.InfiniteCavesChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
@@ -94,6 +96,12 @@ public final class ModChunkGenerators {
 
     public static final RegistryObject<Codec<PlaygroundChunkGenerator>> THE_PLAYGROUND =
             CHUNK_GENERATORS.register("the_playground", () -> PlaygroundChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<HouseChunkGenerator>> THE_HOUSE =
+            CHUNK_GENERATORS.register("the_house", () -> HouseChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<OfficeChunkGenerator>> THE_OFFICE =
+            CHUNK_GENERATORS.register("the_office", () -> OfficeChunkGenerator.CODEC);
 
     private ModChunkGenerators() {}
 }

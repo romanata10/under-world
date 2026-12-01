@@ -31,6 +31,8 @@ public class UnderWorldConfig extends Config {
     public CaveGiantSpiderSection caveGiantSpider = new CaveGiantSpiderSection();
     public VoidPlayerSection voidPlayer = new VoidPlayerSection();
     public TheJoySection theJoy = new TheJoySection();
+    public TheBuilderSection theBuilder = new TheBuilderSection();
+    public WorkerSection worker = new WorkerSection();
     public DimensionsSection dimensions = new DimensionsSection();
 
     public UnderWorldConfig() {
@@ -274,6 +276,28 @@ public class UnderWorldConfig extends Config {
 
         @Comment("Duration in ticks of the lethal Joy status effect (320 = 16 seconds).")
         public ValidatedInt joyDurationTicks = new ValidatedInt(320, 1200, 100);
+    }
+
+    public static class TheBuilderSection extends ConfigSection {
+        @Comment("Enables the_builder_pro2 (the former player who watches, drains HP and chants VOID VOID VOID VOID) inside The House.")
+        public ValidatedBoolean theBuilderEnabled = new ValidatedBoolean(true);
+
+        @Comment("Chance per The House check for the_builder_pro2 to appear.")
+        public ValidatedDouble theBuilderSpawnChance = new ValidatedDouble(0.35D, 1.0D, 0.0D);
+
+        @Comment("Lets the_builder_pro2 smash through blocks while sprinting at his victim.")
+        public ValidatedBoolean theBuilderBreakBlocks = new ValidatedBoolean(true);
+    }
+
+    public static class WorkerSection extends ConfigSection {
+        @Comment("Enables worker (the_computer_boy_, the blind but sharp-eared former player) inside The Office?.")
+        public ValidatedBoolean workerEnabled = new ValidatedBoolean(true);
+
+        @Comment("Chance per The Office? check for worker to appear.")
+        public ValidatedDouble workerSpawnChance = new ValidatedDouble(0.35D, 1.0D, 0.0D);
+
+        @Comment("Allows worker to break blocks toward sounds he heard.")
+        public ValidatedBoolean workerBreakBlocks = new ValidatedBoolean(true);
     }
 
     public static class DimensionsSection extends ConfigSection {
