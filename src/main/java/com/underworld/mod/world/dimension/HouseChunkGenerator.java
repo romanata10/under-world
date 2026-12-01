@@ -12,10 +12,14 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.StandingSignBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
@@ -29,11 +33,16 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
- * The House: an endless, dim liminal house stitched together out of rooms that only
- * half-remember being a home — a flower meadow under a dirt ceiling, a porch with a
- * painted sky wall, a staircase hall with red carpet, and long plank corridors with
- * spruce doors and torches. Lamps stay dark until the lever puzzle is solved, and the
- * exit room is sealed in unbreakable blocks so there is no way out but the gate.
+ * The House — an endless liminal home rebuilt for v2.10.3.
+ *
+ * <p>Every 64x64 sector is one room of a normal suburban house that has forgotten how
+ * to be a house: a grass meadow growing indoors, a living room with a fireplace that
+ * is always warm, a staircase hall with red carpet, a kitchen, a study, a bedroom
+ * corridor, a tiled bathroom, a jungle-temple puzzle chamber and finally the sealed
+ * exit room with the iron gate. The floor is solid all the way down, the walls are
+ * point-blank one sector thick and every wall carries a 5-block doorway, so the
+ * house is one single connected labyrinth — walk in any direction and you will keep
+ * finding rooms.
  */
 public class HouseChunkGenerator extends ChunkGenerator {
     public static final Codec<HouseChunkGenerator> CODEC = RecordCodecBuilder.create(instance ->
@@ -43,10 +52,13 @@ public class HouseChunkGenerator extends ChunkGenerator {
     );
 
     public static final int FLOOR_Y = 64;
+    public static final int ROOM_HEIGHT = 10;
+    public static final int CEIL_Y = FLOOR_Y + ROOM_HEIGHT;
     public static final int SECTOR_SIZE = 64;
-    public static final int ROOM_MIN = 8;
-    public static final int ROOM_MAX = 56;
-    public static final int ROOM_HEIGHT = 9;
+    public static final int WALL_MAX = SECTOR_SIZE - 1;
+    public static final int DOOR_MIN = 30;
+    public static final int DOOR_MAX = 34;
+    public static final int DOOR_HEIGHT = 3;
 
     public static final int SPAWN_X = 8;
     public static final int SPAWN_Z = 8;
@@ -57,7 +69,7 @@ public class HouseChunkGenerator extends ChunkGenerator {
     public static final int SHAFT_TOP_Y = FLOOR_Y + 1;
     public static final int SHAFT_X = SHAFT_SECTOR_X * SECTOR_SIZE + 28;
     public static final int SHAFT_Z = SHAFT_SECTOR_Z * SECTOR_SIZE + 52;
-    public static final int SHAFT_BOTTOM_Y = FLOOR_Y - 30;
+    public static final int SHAFT_BOTTOM_Y = FLOOR_Y - 26;
 
     /** Lever puzzle room sector. */
     public static final int PUZZLE_SECTOR_X = 4;
@@ -77,17 +89,23 @@ public class HouseChunkGenerator extends ChunkGenerator {
         return CODEC;
     }
 
+    // ------------------------------------------------------------------ layout
+
+    /** 0 meadow, 1 living room, 2 staircase hall, 3 bedroom corridor, 4 puzzle,
+     *  5 exit, 6 entrance shaft, 7 kitchen, 8 study, 9 bathroom, 10 nursery. */
     private static int roomVariant(int sx, int sz) {
-        if (sx == 0 && sz == 0) return 0;      // flower meadow entry room
-        if (sx == 1 && sz == 0) return 1;      // porch + painted sky wall
-        if (sx == 2 && sz == 0) return 2;      // staircase hall with carpet
-        if (sx == 3 && sz == 0) return 3;      // corridor of spruce doors
-        if (sx == PUZZLE_SECTOR_X && sz == PUZZLE_SECTOR_Z) return 4; // lever puzzle
-        if (sx == EXIT_SECTOR_X && sz == EXIT_SECTOR_Z) return 5;     // sealed exit room
-        if (sx == SHAFT_SECTOR_X && sz == SHAFT_SECTOR_Z) return 6;   // entrance shaft
-        if (sz == 0) return Math.floorMod(sx, 4);
-        return Math.floorMod(sx * 7 + sz * 13, 4);
+        if (sx == 0 && sz == 0) return 0;
+        if (sx == 1 && sz == 0) return 1;
+        if (sx == 2 && sz == 0) return 2;
+        if (sx == 3 && sz == 0) return 3;
+        if (sx == PUZZLE_SECTOR_X && sz == PUZZLE_SECTOR_Z) return 4;
+        if (sx == EXIT_SECTOR_X && sz == EXIT_SECTOR_Z) return 5;
+        if (sx == SHAFT_SECTOR_X && sz == SHAFT_SECTOR_Z) return 6;
+        long h = sx * 7349L + sz * 9127L + (sx * sz) * 3571L;
+        return 7 + (int) Math.floorMod(h, 3) + ((sz == 0 || sx == 0) ? 0 : 0);
     }
+
+    // ------------------------------------------------------------------ worldgen
 
     @Override
     public void applyCarvers(WorldGenRegion level, long seed, RandomState random, BiomeManager biomeManager,
@@ -127,552 +145,807 @@ public class HouseChunkGenerator extends ChunkGenerator {
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager) {
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
-        int maxX = minX + 15;
-        int maxZ = minZ + 15;
+
+        // 1. solid ground all the way down — falling out of the house is impossible now
+        fillGround(chunk, minX, minZ);
 
         int sx0 = Math.floorDiv(minX, SECTOR_SIZE) - 1;
-        int sx1 = Math.floorDiv(maxX, SECTOR_SIZE) + 1;
+        int sx1 = Math.floorDiv(minX + 15, SECTOR_SIZE) + 1;
         int sz0 = Math.floorDiv(minZ, SECTOR_SIZE) - 1;
-        int sz1 = Math.floorDiv(maxZ, SECTOR_SIZE) + 1;
+        int sz1 = Math.floorDiv(minZ + 15, SECTOR_SIZE) + 1;
 
+        // 2. rooms
         for (int sx = sx0; sx <= sx1; sx++) {
             for (int sz = sz0; sz <= sz1; sz++) {
                 int bx = sx * SECTOR_SIZE;
                 int bz = sz * SECTOR_SIZE;
                 int variant = roomVariant(sx, sz);
-
-                if (variant == 6) {
-                    placeEntranceShaft(chunk, minX, minZ, bx, bz);
-                    continue;
+                buildShell(chunk, minX, minZ, bx, bz, variant);
+                if (variant != 6) {
+                    decorate(chunk, minX, minZ, bx, bz, variant, sx, sz);
                 }
+            }
+        }
 
-                placeRoomShell(chunk, minX, minZ, bx, bz, variant);
-                placeCorridors(chunk, minX, minZ, bx, bz);
-                switch (variant) {
-                    case 0 -> placeFlowerRoom(chunk, minX, minZ, bx, bz);
-                    case 1 -> placePorchRoom(chunk, minX, minZ, bx, bz);
-                    case 2 -> placeStairHall(chunk, minX, minZ, bx, bz);
-                    case 3 -> placeDoorCorridor(chunk, minX, minZ, bx, bz);
-                    case 4 -> placePuzzleRoom(chunk, minX, minZ, bx, bz);
-                    case 5 -> placeExitRoom(chunk, minX, minZ, bx, bz);
-                    default -> placeFlowerRoom(chunk, minX, minZ, bx, bz);
-                }
-                // Rooms build their own walls, so the corridor mouths have to be cut open
-                // again afterwards — otherwise every room would be sealed. The exit room
-                // (variant 5) is deliberately left sealed except for its own doorway.
-                if (variant != 5) {
-                    carveCorridorPassages(chunk, minX, minZ, bx, bz);
+        // 3. entrance tunnel from Voidcraft
+        placeEntranceShaft(chunk, minX, minZ,
+                SHAFT_SECTOR_X * SECTOR_SIZE, SHAFT_SECTOR_Z * SECTOR_SIZE);
+
+        // 4. little signs of life on top of the build
+        decorateThresholds(chunk, minX, minZ, sx0, sx1, sz0, sz1);
+    }
+
+    private void fillGround(ChunkAccess chunk, int minX, int minZ) {
+        BlockState stone = Blocks.STONE.defaultBlockState();
+        BlockState deep = Blocks.DEEPSLATE.defaultBlockState();
+        BlockState dirt = Blocks.DIRT.defaultBlockState();
+        for (int lx = 0; lx < 16; lx++) {
+            for (int lz = 0; lz < 16; lz++) {
+                for (int y = 0; y < FLOOR_Y - 1; y++) {
+                    BlockState s = (y < FLOOR_Y - 6) ? ((y < 20) ? deep : stone) : dirt;
+                    chunk.setBlockState(new BlockPos(lx, y, lz), s, false);
                 }
             }
         }
     }
 
-    private static BlockState wall() {
-        return Blocks.DIRT.defaultBlockState();
-    }
+    // ------------------------------------------------------------------ shell
 
-    /** Our own wallpaper block for the upper walls, vanilla plaster below. */
     private static BlockState wallpaper() {
         return ModBlocks.HOUSE_WALLPAPER.get().defaultBlockState();
     }
 
-    private static BlockState ceiling() {
-        return Blocks.COARSE_DIRT.defaultBlockState();
-    }
-
-    private static BlockState floor() {
+    private static BlockState planks() {
         return Blocks.OAK_PLANKS.defaultBlockState();
     }
 
-    /** Dark room shell: plank floor, dirt walls with plank wainscot, dirt ceiling. */
-    private static void placeRoomShell(ChunkAccess chunk, int minX, int minZ, int bx, int bz, int variant) {
-        BlockState floorState = (variant == 0) ? Blocks.GRASS_BLOCK.defaultBlockState()
-                : (variant == 5 ? Blocks.STONE_BRICKS.defaultBlockState() : floor());
-        for (int x = ROOM_MIN; x <= ROOM_MAX; x++) {
-            for (int z = ROOM_MIN; z <= ROOM_MAX; z++) {
+    private static BlockState lamp(boolean lit) {
+        return ModBlocks.HOUSE_LAMP.get().defaultBlockState()
+                .setValue(com.underworld.mod.block.HouseLampBlock.LIT, lit);
+    }
+
+    /** Floor, four walls with doorways, a ceiling with lamps, and a wainscot. */
+    private void buildShell(ChunkAccess chunk, int minX, int minZ, int bx, int bz, int variant) {
+        boolean stoneRoom = (variant == 4 || variant == 5);
+        BlockState floor = switch (variant) {
+            case 0 -> Blocks.GRASS_BLOCK.defaultBlockState();
+            case 4 -> ModBlocks.HOUSE_PUZZLE_BLOCK.get().defaultBlockState();
+            case 5 -> Blocks.POLISHED_ANDESITE.defaultBlockState();
+            case 9 -> Blocks.SMOOTH_QUARTZ.defaultBlockState();
+            case 7 -> Blocks.SMOOTH_STONE.defaultBlockState();
+            case 2 -> Blocks.DARK_OAK_PLANKS.defaultBlockState();
+            default -> planks();
+        };
+        boolean lampsLit = (variant != 4 && variant != 5);
+
+        for (int x = 0; x < SECTOR_SIZE; x++) {
+            for (int z = 0; z < SECTOR_SIZE; z++) {
                 int wx = bx + x;
                 int wz = bz + z;
-                setInChunk(chunk, minX, minZ, wx, FLOOR_Y - 2, wz, Blocks.DIRT.defaultBlockState());
-                setInChunk(chunk, minX, minZ, wx, FLOOR_Y - 1, wz, Blocks.DIRT.defaultBlockState());
-                setInChunk(chunk, minX, minZ, wx, FLOOR_Y, wz, floorState);
+                boolean border = (x == 0 || x == WALL_MAX || z == 0 || z == WALL_MAX);
 
-                boolean border = (x == ROOM_MIN || x == ROOM_MAX || z == ROOM_MIN || z == ROOM_MAX);
-                for (int dy = 1; dy <= ROOM_HEIGHT + 1; dy++) {
+                set(chunk, minX, minZ, wx, FLOOR_Y, wz, floor);
+                for (int dy = 1; dy <= ROOM_HEIGHT; dy++) {
                     int wy = FLOOR_Y + dy;
-                    if (dy == ROOM_HEIGHT + 1) {
-                        setInChunk(chunk, minX, minZ, wx, wy, wz, ceiling());
-                    } else if (border) {
-                        BlockState state = (dy <= 2) ? Blocks.OAK_PLANKS.defaultBlockState()
-                                : (dy % 4 == 3 ? wallpaper() : wall());
-                        if (variant == 5) {
-                            state = Blocks.STONE_BRICKS.defaultBlockState();
+                    if (border) {
+                        boolean doorway = (dy <= DOOR_HEIGHT) && inDoorSpan(x, z);
+                        if (doorway) {
+                            set(chunk, minX, minZ, wx, wy, wz, Blocks.AIR.defaultBlockState());
+                        } else {
+                            set(chunk, minX, minZ, wx, wy, wz, wallState(dy, stoneRoom));
                         }
-                        setInChunk(chunk, minX, minZ, wx, wy, wz, state);
                     } else {
-                        setInChunk(chunk, minX, minZ, wx, wy, wz, Blocks.AIR.defaultBlockState());
+                        set(chunk, minX, minZ, wx, wy, wz, Blocks.AIR.defaultBlockState());
                     }
                 }
+                // ceiling
+                set(chunk, minX, minZ, wx, CEIL_Y, wz,
+                        stoneRoom ? Blocks.STONE_BRICKS.defaultBlockState() : Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            }
+        }
+
+        frameAllDoors(chunk, minX, minZ, bx, bz, stoneRoom);
+        placeDoorLamps(chunk, minX, minZ, bx, bz, lampsLit, stoneRoom);
+
+        // ceiling lamps in a grid so every room is readable
+        int step = (variant == 4) ? 12 : 16;
+        for (int x = 10; x < SECTOR_SIZE - 8; x += step) {
+            for (int z = 10; z < SECTOR_SIZE - 8; z += step) {
+                set(chunk, minX, minZ, bx + x, CEIL_Y - 1, bz + z, lamp(lampsLit && variant != 5));
+                if (!stoneRoom) {
+                    set(chunk, minX, minZ, bx + x, CEIL_Y - 1, bz + z, lamp(lampsLit));
+                }
             }
         }
     }
 
-    /** Cross corridors cutting through the walls of neighbouring rooms. */
-    private static void placeCorridors(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
-        BlockState planks = floor();
-        BlockState wall = Blocks.DIRT.defaultBlockState();
-        for (int i = 0; i <= SECTOR_SIZE; i++) {
-            for (int w = 30; w <= 34; w++) {
-                int wx = bx + i;
-                int wz = bz + w;
-                setInChunk(chunk, minX, minZ, wx, FLOOR_Y, wz, planks);
-                setInChunk(chunk, minX, minZ, wx, FLOOR_Y + 8, wz, ceiling());
-                for (int dy = 1; dy <= ROOM_HEIGHT; dy++) {
-                    boolean sideWall = (w == 30 || w == 34);
-                    setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz,
-                            sideWall ? wall : Blocks.AIR.defaultBlockState());
-                }
-                int wx2 = bx + w;
-                int wz2 = bz + i;
-                setInChunk(chunk, minX, minZ, wx2, FLOOR_Y, wz2, planks);
-                setInChunk(chunk, minX, minZ, wx2, FLOOR_Y + 8, wz2, ceiling());
-                for (int dy = 1; dy <= ROOM_HEIGHT; dy++) {
-                    boolean sideWall2 = (w == 30 || w == 34);
-                    setInChunk(chunk, minX, minZ, wx2, FLOOR_Y + dy, wz2,
-                            sideWall2 ? wall : Blocks.AIR.defaultBlockState());
-                }
-            }
+    private static boolean inDoorSpan(int x, int z) {
+        // horizontal walls span z == 0 / WALL_MAX, vertical ones x == 0 / WALL_MAX
+        if (z == 0 || z == WALL_MAX) {
+            return x >= DOOR_MIN && x <= DOOR_MAX;
         }
-        // Warm the corridors with a sparse torch every 16 blocks
-        for (int i = 8; i < SECTOR_SIZE; i += 16) {
-            setInChunk(chunk, minX, minZ, bx + i, FLOOR_Y + 3, bz + 31, Blocks.TORCH.defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + 31, FLOOR_Y + 3, bz + i, Blocks.TORCH.defaultBlockState());
-        }
+        return z >= DOOR_MIN && z <= DOOR_MAX;
     }
 
-    // image-43: indoor meadow of blue & yellow flowers under a dirt ceiling with hedges
-    private static void placeFlowerRoom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
-        for (int x = 12; x <= 52; x++) {
-            for (int z = 12; z <= 52; z++) {
-                int wx = bx + x;
-                int wz = bz + z;
-                if (x >= 30 && x <= 34 && z >= 30 && z <= 34) {
+    private static BlockState wallState(int dy, boolean stoneRoom) {
+        if (stoneRoom) {
+            return (dy % 4 == 0) ? Blocks.CHISELED_STONE_BRICKS.defaultBlockState()
+                    : (dy % 3 == 0 ? Blocks.MOSSY_STONE_BRICKS.defaultBlockState()
+                                   : Blocks.STONE_BRICKS.defaultBlockState());
+        }
+        if (dy <= 2) {
+            return Blocks.OAK_PLANKS.defaultBlockState();
+        }
+        if (dy == 3) {
+            return Blocks.DARK_OAK_PLANKS.defaultBlockState();
+        }
+        return (dy % 5 == 4) ? Blocks.DARK_OAK_PLANKS.defaultBlockState() : wallpaper();
+    }
+
+    /**
+     * Trims one of the four doorways of a room: jambs either side of the 5-wide
+     * opening, a lintel above it, and two blocks of trim inside the room. Nothing
+     * is ever written into the opening itself.
+     */
+    private void frameDoorway(ChunkAccess chunk, int minX, int minZ, int bx, int bz,
+                              Direction side, boolean stoneRoom) {
+        BlockState trim = stoneRoom ? Blocks.CHISELED_STONE_BRICKS.defaultBlockState()
+                : ModBlocks.HOUSE_DOORFRAME.get().defaultBlockState();
+        boolean alongX = (side.getAxis() == Direction.Axis.X);
+        int inwardX = -side.getStepX();     // side=WEST -> trim sits to the east (inside)
+        int inwardZ = -side.getStepZ();
+        int wallX = switch (side) {
+            case WEST -> 0;
+            case EAST -> WALL_MAX;
+            default -> -1;
+        };
+        int wallZ = switch (side) {
+            case NORTH -> 0;
+            case SOUTH -> WALL_MAX;
+            default -> -1;
+        };
+        for (int k = DOOR_MIN - 1; k <= DOOR_MAX + 1; k++) {
+            for (int dy = 1; dy <= DOOR_HEIGHT + 1; dy++) {
+                boolean opening = (k >= DOOR_MIN && k <= DOOR_MAX && dy <= DOOR_HEIGHT);
+                boolean jamb = (k == DOOR_MIN - 1 || k == DOOR_MAX + 1) && dy <= DOOR_HEIGHT + 1;
+                boolean lintel = (dy == DOOR_HEIGHT + 1);
+                if (opening) {
                     continue;
                 }
-                int hash = Math.floorMod(x * 31 + z * 17, 23);
-                if (hash % 5 == 0) {
-                    setInChunk(chunk, minX, minZ, wx, FLOOR_Y + 1, wz,
-                            Blocks.BLUE_ORCHID.defaultBlockState());
-                } else if (hash % 7 == 0) {
-                    setInChunk(chunk, minX, minZ, wx, FLOOR_Y + 1, wz,
-                            Blocks.DANDELION.defaultBlockState());
-                } else if (hash % 11 == 0) {
-                    setInChunk(chunk, minX, minZ, wx, FLOOR_Y + 1, wz,
-                            Blocks.GRASS.defaultBlockState());
+                if (!jamb && !lintel) {
+                    continue;
                 }
-            }
-        }
-        // A still pond in the corner of the meadow: Demon Fish wait in it
-        for (int x = 38; x <= 46; x++) {
-            for (int z = 18; z <= 26; z++) {
-                boolean rim = (x == 38 || x == 46 || z == 18 || z == 26);
-                if (rim) {
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z,
-                            ModBlocks.HOUSE_POND_TILE.get().defaultBlockState());
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.AIR.defaultBlockState());
-                } else {
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, Blocks.WATER.defaultBlockState());
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y - 1, bz + z, Blocks.WATER.defaultBlockState());
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y - 2, bz + z, Blocks.CLAY.defaultBlockState());
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.AIR.defaultBlockState());
+                for (int d = 0; d <= 1; d++) {
+                    int wx = alongX ? bx + k : bx + wallX + inwardX * d;
+                    int wz = alongX ? bz + wallZ + inwardZ * d : bz + k;
+                    set(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, trim);
                 }
-            }
-        }
-        setInChunk(chunk, minX, minZ, bx + 42, FLOOR_Y + 1, bz + 22, Blocks.LILY_PAD.defaultBlockState());
-
-        // Oak-leaf hedges and a strip of sugar cane along the walls
-        for (int x = 14; x <= 50; x++) {
-            for (int dy = 1; dy <= 3; dy++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 14, Blocks.OAK_LEAVES.defaultBlockState());
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 50, Blocks.OAK_LEAVES.defaultBlockState());
-            }
-        }
-        for (int z = 18; z <= 46; z++) {
-            for (int dy = 1; dy <= 2; dy++) {
-                setInChunk(chunk, minX, minZ, bx + 14, FLOOR_Y + dy, bz + z, Blocks.SUGAR_CANE.defaultBlockState());
-                setInChunk(chunk, minX, minZ, bx + 50, FLOOR_Y + dy, bz + z, Blocks.SUGAR_CANE.defaultBlockState());
-            }
-        }
-        // Two oak fence paddocks like the reference screenshot
-        for (int x = 20; x <= 26; x++) {
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 22, Blocks.OAK_FENCE.defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 42, Blocks.OAK_FENCE.defaultBlockState());
-        }
-        for (int z = 22; z <= 42; z++) {
-            setInChunk(chunk, minX, minZ, bx + 20, FLOOR_Y + 1, bz + z, Blocks.OAK_FENCE.defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + 26, FLOOR_Y + 1, bz + z, Blocks.OAK_FENCE.defaultBlockState());
-        }
-        // Spawn pad: clear the central flowers so nothing suffocates on arrival
-        for (int dx = -3; dx <= 3; dx++) {
-            for (int dz = -3; dz <= 3; dz++) {
-                setInChunk(chunk, minX, minZ, bx + 10 + dx, FLOOR_Y + 1, bz + 10 + dz, Blocks.AIR.defaultBlockState());
-                setInChunk(chunk, minX, minZ, bx + 10 + dx, FLOOR_Y + 2, bz + 10 + dz, Blocks.AIR.defaultBlockState());
             }
         }
     }
 
-    // image-45: wooden porch, fence railing, mini house and a wall painted as blue sky with clouds
-    private static void placePorchRoom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
-        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
-        BlockState log = Blocks.OAK_LOG.defaultBlockState();
-        BlockState leaves = Blocks.OAK_LEAVES.defaultBlockState();
+    private void frameAllDoors(ChunkAccess chunk, int minX, int minZ, int bx, int bz, boolean stoneRoom) {
+        for (Direction side : new Direction[]{Direction.NORTH, Direction.SOUTH,
+                                              Direction.WEST, Direction.EAST}) {
+            frameDoorway(chunk, minX, minZ, bx, bz, side, stoneRoom);
+        }
+    }
 
-        for (int x = 12; x <= 52; x++) {
-            for (int z = 12; z <= 52; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, planks);
-            }
+    private void placeDoorLamps(ChunkAccess chunk, int minX, int minZ, int bx, int bz,
+                                boolean lit, boolean stoneRoom) {
+        BlockState s = lamp(lit && !stoneRoom);
+        set(chunk, minX, minZ, bx + 32, FLOOR_Y + DOOR_HEIGHT + 2, bz + 1, s);
+        set(chunk, minX, minZ, bx + 32, FLOOR_Y + DOOR_HEIGHT + 2, bz + WALL_MAX - 1, s);
+        set(chunk, minX, minZ, bx + 1, FLOOR_Y + DOOR_HEIGHT + 2, bz + 32, s);
+        set(chunk, minX, minZ, bx + WALL_MAX - 1, FLOOR_Y + DOOR_HEIGHT + 2, bz + 32, s);
+    }
+
+    // ------------------------------------------------------------------ rooms
+
+    private void decorate(ChunkAccess chunk, int minX, int minZ, int bx, int bz,
+                          int variant, int sx, int sz) {
+        switch (variant) {
+            case 0 -> meadow(chunk, minX, minZ, bx, bz);
+            case 1 -> livingRoom(chunk, minX, minZ, bx, bz);
+            case 2 -> stairHall(chunk, minX, minZ, bx, bz);
+            case 3 -> bedroomCorridor(chunk, minX, minZ, bx, bz, sx, sz);
+            case 4 -> puzzleRoom(chunk, minX, minZ, bx, bz);
+            case 5 -> exitRoom(chunk, minX, minZ, bx, bz);
+            case 7 -> kitchen(chunk, minX, minZ, bx, bz, sx, sz);
+            case 8 -> study(chunk, minX, minZ, bx, bz, sx, sz);
+            case 9 -> bathroom(chunk, minX, minZ, bx, bz);
+            default -> livingRoom(chunk, minX, minZ, bx, bz);
         }
-        // Painted sky wall on the north side: blue with grey cloud crosses
-        for (int x = 12; x <= 52; x++) {
-            for (int dy = 1; dy <= ROOM_HEIGHT; dy++) {
-                int hash = Math.floorMod(x * 13 + dy * 29, 17);
-                BlockState paint = (hash < 4)
-                        ? Blocks.LIGHT_GRAY_CONCRETE.defaultBlockState()
-                        : Blocks.BLUE_CONCRETE.defaultBlockState();
-                if (dy == ROOM_HEIGHT - 1 && hash == 9) {
-                    paint = Blocks.YELLOW_CONCRETE.defaultBlockState();
+    }
+
+    /** The entrance room: an indoor meadow with a still pond and a hedge ring. */
+    private void meadow(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+        for (int x = 2; x < WALL_MAX - 1; x++) {
+            for (int z = 2; z < WALL_MAX - 1; z++) {
+                int h = Math.floorMod(x * 31 + z * 17, 29);
+                if (x >= 24 && x <= 40 && z >= 20 && z <= 32) {
+                    continue;
                 }
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 12, paint);
-            }
-        }
-        // Fence railing facing the painted sky, exactly like the reference porch
-        for (int x = 14; x <= 50; x++) {
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 18, Blocks.OAK_FENCE.defaultBlockState());
-        }
-        for (int x = 15; x <= 49; x += 4) {
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 17, Blocks.OAK_FENCE.defaultBlockState());
-        }
-        // Miniature wooden house in the middle of the porch
-        int hx = bx + 34;
-        int hz = bz + 30;
-        for (int dx = -6; dx <= 6; dx++) {
-            for (int dz = -6; dz <= 6; dz++) {
-                for (int dy = 1; dy <= 6; dy++) {
-                    boolean wallX = (Math.abs(dx) == 6);
-                    boolean wallZ = (Math.abs(dz) == 6);
-                    if (dy == 6) {
-                        setInChunk(chunk, minX, minZ, hx + dx, FLOOR_Y + dy, hz + dz,
-                                Blocks.DARK_OAK_PLANKS.defaultBlockState());
-                    } else if (wallX || wallZ) {
-                        boolean window = ((Math.abs(dx) == 6 && Math.abs(dz) <= 2) || (Math.abs(dz) == 6 && Math.abs(dx) <= 2))
-                                && dy == 3;
-                        boolean doorway = (dz == 6 && Math.abs(dx) <= 1 && dy <= 2);
-                        setInChunk(chunk, minX, minZ, hx + dx, FLOOR_Y + dy, hz + dz,
-                                doorway ? Blocks.AIR.defaultBlockState()
-                                        : window ? Blocks.GLASS_PANE.defaultBlockState()
-                                        : Blocks.OAK_PLANKS.defaultBlockState());
-                    } else if (dy <= 2 && dz == 6 && Math.abs(dx) <= 1) {
-                        setInChunk(chunk, minX, minZ, hx + dx, FLOOR_Y + dy, hz + dz, Blocks.AIR.defaultBlockState());
-                    }
+                if (h % 6 == 0) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.BLUE_ORCHID.defaultBlockState());
+                } else if (h % 9 == 0) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.DANDELION.defaultBlockState());
+                } else if (h % 13 == 0) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.GRASS.defaultBlockState());
+                } else if (h % 23 == 0) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.POPPY.defaultBlockState());
                 }
             }
         }
-        setInChunk(chunk, minX, minZ, hx, FLOOR_Y + 7, hz - 8, Blocks.TORCH.defaultBlockState());
-        // Two oak trees flanking the little house
-        for (int tz : new int[]{24, 40}) {
+        // pond
+        for (int x = 24; x <= 40; x++) {
+            for (int z = 20; z <= 32; z++) {
+                boolean rim = (x == 24 || x == 40 || z == 20 || z == 32);
+                if (rim) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z,
+                            ModBlocks.HOUSE_POND_TILE.get().defaultBlockState());
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.AIR.defaultBlockState());
+                } else {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, Blocks.WATER.defaultBlockState());
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y - 1, bz + z, Blocks.WATER.defaultBlockState());
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y - 2, bz + z, Blocks.CLAY.defaultBlockState());
+                }
+            }
+        }
+        set(chunk, minX, minZ, bx + 30, FLOOR_Y + 1, bz + 24, Blocks.LILY_PAD.defaultBlockState());
+        set(chunk, minX, minZ, bx + 35, FLOOR_Y + 1, bz + 28, Blocks.LILY_PAD.defaultBlockState());
+        // hedges along two walls + a fence separating the meadow from the hall
+        for (int x = 6; x <= 56; x++) {
+            if (x >= DOOR_MIN - 1 && x <= DOOR_MAX + 1) {
+                continue;   // keep the way north open
+            }
+            for (int dy = 1; dy <= 2; dy++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 5, Blocks.OAK_LEAVES.defaultBlockState());
+            }
+        }
+        for (int z = 10; z <= 56; z++) {
+            if (z >= DOOR_MIN - 1 && z <= DOOR_MAX + 1) {
+                continue;   // and the way west
+            }
+            set(chunk, minX, minZ, bx + 5, FLOOR_Y + 1, bz + z, Blocks.OAK_FENCE.defaultBlockState());
+        }
+        // a couple of indoor trees
+        for (int[] t : new int[][]{{16, 44}, {48, 48}}) {
             for (int dy = 1; dy <= 4; dy++) {
-                setInChunk(chunk, minX, minZ, bx + 20, FLOOR_Y + dy, bz + tz, log);
+                set(chunk, minX, minZ, bx + t[0], FLOOR_Y + dy, bz + t[1], Blocks.OAK_LOG.defaultBlockState());
             }
             for (int dx = -2; dx <= 2; dx++) {
                 for (int dz = -2; dz <= 2; dz++) {
-                    setInChunk(chunk, minX, minZ, bx + 20 + dx, FLOOR_Y + 5, bz + tz + dz, leaves);
+                    set(chunk, minX, minZ, bx + t[0] + dx, FLOOR_Y + 5, bz + t[1] + dz,
+                            Blocks.OAK_LEAVES.defaultBlockState());
                 }
+            }
+        }
+        // spawn pad stays clear
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                set(chunk, minX, minZ, SPAWN_X + dx, FLOOR_Y + 1, SPAWN_Z + dz, Blocks.AIR.defaultBlockState());
             }
         }
     }
 
-    // image-47: staircase hall, brick-block walls, red carpet and fence balustrades
-    private static void placeStairHall(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
-        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
-        BlockState bricks = Blocks.BRICKS.defaultBlockState();
-
+    /** Fireplace, two sofas, a rug, shelves and a dining table. */
+    private void livingRoom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+        BlockState rug = ModBlocks.HOUSE_CARPET_TILE.get().defaultBlockState();
+        for (int x = 8; x <= 56; x++) {
+            for (int z = 8; z <= 56; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, planks());
+            }
+        }
         for (int x = 12; x <= 52; x++) {
-            for (int z = 12; z <= 52; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, planks);
+            for (int z = 18; z <= 46; z++) {
+                if ((x + z) % 3 != 0) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, rug);
+                }
             }
         }
-        // Brick column frames along the room sides
-        for (int x = 14; x <= 50; x += 6) {
-            for (int dy = 1; dy <= ROOM_HEIGHT; dy++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 13, bricks);
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 51, bricks);
+        // fireplace on the north wall
+        for (int x = 26; x <= 38; x++) {
+            for (int dy = 1; dy <= 6; dy++) {
+                boolean opening = (x >= 30 && x <= 34 && dy <= 3);
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + 8,
+                        opening ? ModBlocks.HOUSE_SEALED_WALL.get().defaultBlockState()
+                                : Blocks.BRICKS.defaultBlockState());
             }
         }
-        // Carpet tile border, then the red carpet runner down the middle
-        for (int x = 14; x <= 50; x++) {
-            for (int z = 26; z <= 38; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z,
-                        ModBlocks.HOUSE_CARPET_TILE.get().defaultBlockState());
+        for (int x = 28; x <= 36; x++) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 7, bz + 8, Blocks.BRICKS.defaultBlockState());
+        }
+        set(chunk, minX, minZ, bx + 32, FLOOR_Y + 1, bz + 8, Blocks.CAMPFIRE.defaultBlockState());
+        set(chunk, minX, minZ, bx + 32, FLOOR_Y + 4, bz + 8, Blocks.CHISELED_STONE_BRICKS.defaultBlockState());
+        // mantel clutter
+        set(chunk, minX, minZ, bx + 29, FLOOR_Y + 4, bz + 8, Blocks.FLOWER_POT.defaultBlockState());
+        set(chunk, minX, minZ, bx + 35, FLOOR_Y + 4, bz + 8, Blocks.LANTERN.defaultBlockState());
+        // sofas facing the fire
+        sofa(chunk, minX, minZ, bx + 20, bz + 22, 9, Direction.SOUTH);
+        sofa(chunk, minX, minZ, bx + 34, bz + 22, 9, Direction.SOUTH);
+        // coffee table
+        for (int x = 28; x <= 34; x++) {
+            for (int z = 26; z <= 30; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            }
+        }
+        set(chunk, minX, minZ, bx + 31, FLOOR_Y + 2, bz + 28, Blocks.FLOWER_POT.defaultBlockState());
+        // bookshelves along the east wall
+        for (int z = 14; z <= 30; z += 2) {
+            for (int dy = 1; dy <= 3; dy++) {
+                set(chunk, minX, minZ, bx + 56, FLOOR_Y + dy, bz + z, Blocks.BOOKSHELF.defaultBlockState());
+            }
+        }
+        // dining corner
+        for (int x = 42; x <= 52; x++) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 40, Blocks.DARK_OAK_FENCE.defaultBlockState());
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + 40, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+        }
+        for (int x = 44; x <= 50; x += 6) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 38, Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                    .setValue(StairBlock.FACING, Direction.SOUTH));
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 42, Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                    .setValue(StairBlock.FACING, Direction.NORTH));
+        }
+        set(chunk, minX, minZ, bx + 47, FLOOR_Y + 3, bz + 40, Blocks.LANTERN.defaultBlockState()
+                .setValue(LanternBlock.HANGING, true));
+        sign(chunk, minX, minZ, bx + 20, FLOOR_Y + 1, bz + 12, 8, "home?");
+    }
+
+    private void sofa(ChunkAccess chunk, int minX, int minZ, int x0, int z0, int len, Direction facing) {
+        BlockState wool = Blocks.RED_WOOL.defaultBlockState();
+        for (int i = 0; i < len; i++) {
+            int x = x0 + i;
+            set(chunk, minX, minZ, x, FLOOR_Y + 1, z0, wool);
+            set(chunk, minX, minZ, x, FLOOR_Y + 2, z0, Blocks.RED_WOOL.defaultBlockState());
+        }
+        for (int i = 0; i < len; i++) {
+            set(chunk, minX, minZ, x0 + i, FLOOR_Y + 2, z0 + 1, wool);
+            if (i == 0 || i == len - 1) {
+                set(chunk, minX, minZ, x0 + i, FLOOR_Y + 3, z0 + 1, wool);
+            }
+        }
+        for (int i = 0; i < len; i++) {
+            set(chunk, minX, minZ, x0 + i, FLOOR_Y + 1, z0 + 1, wool);
+        }
+    }
+
+    /** Grand staircase, red carpet runner and a chandelier. */
+    private void stairHall(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+        BlockState carpet = ModBlocks.HOUSE_CARPET_TILE.get().defaultBlockState();
+        for (int x = 26; x <= 38; x++) {
+            for (int z = 6; z <= 56; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, carpet);
             }
         }
         for (int x = 16; x <= 48; x++) {
-            for (int z = 30; z <= 34; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, Blocks.RED_WOOL.defaultBlockState());
-            }
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 29, Blocks.DARK_OAK_PLANKS.defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 35, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 14, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 48, Blocks.DARK_OAK_PLANKS.defaultBlockState());
         }
-        // Grand staircase climbing toward the back wall with plank treads and brick risers
-        for (int step = 0; step < 8; step++) {
-            int sx = bx + 24 + step;
+        // staircase climbing the east side
+        for (int step = 0; step < 9; step++) {
+            int wx = bx + 40 + step;
+            if (wx > bx + WALL_MAX - 2) {
+                break;
+            }
             for (int h = 1; h <= step + 1; h++) {
-                for (int z = 38; z <= 46; z++) {
-                    setInChunk(chunk, minX, minZ, sx, FLOOR_Y + h, bz + z,
-                            (h == step + 1) ? planks : bricks);
+                for (int z = 20; z <= 44; z++) {
+                    set(chunk, minX, minZ, wx, FLOOR_Y + h, bz + z,
+                            (h == step + 1) ? Blocks.DARK_OAK_PLANKS.defaultBlockState()
+                                            : Blocks.BRICKS.defaultBlockState());
                 }
             }
-        }
-        // Landing balcony with fence balustrade
-        for (int x = 32; x <= 46; x++) {
-            for (int z = 38; z <= 46; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 8, bz + z, planks);
-                if (z == 38) {
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 9, bz + z, Blocks.OAK_FENCE.defaultBlockState());
-                }
+            // carpet in the middle of each tread
+            for (int z = 28; z <= 36; z++) {
+                set(chunk, minX, minZ, wx, FLOOR_Y + step + 1, bz + z, Blocks.RED_WOOL.defaultBlockState());
+            }
+            for (int z = 20; z <= 44; z += 4) {
+                set(chunk, minX, minZ, wx, FLOOR_Y + step + 2, bz + z, Blocks.OAK_FENCE.defaultBlockState());
             }
         }
-        setInChunk(chunk, minX, minZ, bx + 18, FLOOR_Y + 4, bz + 30, Blocks.TORCH.defaultBlockState());
-        setInChunk(chunk, minX, minZ, bx + 46, FLOOR_Y + 4, bz + 34, Blocks.TORCH.defaultBlockState());
-    }
-
-    // image-49: stone corridor of spruce doors, torches and yellow name-plates
-    private static void placeDoorCorridor(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
-        BlockState stone = Blocks.STONE_BRICKS.defaultBlockState();
-        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
-
-        for (int x = 12; x <= 52; x++) {
-            for (int z = 24; z <= 40; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, planks);
-                for (int dy = 1; dy <= 5; dy++) {
-                    boolean wallZ = (z == 24 || z == 40);
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + z,
-                            wallZ ? stone : Blocks.AIR.defaultBlockState());
-                }
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 6, bz + z, stone);
-            }
+        // balustrade posts on the floor
+        for (int z = 20; z <= 44; z += 4) {
+            set(chunk, minX, minZ, bx + 39, FLOOR_Y + 1, bz + z, Blocks.OAK_FENCE.defaultBlockState());
         }
-        // Spruce doors along both walls with a torch and a yellow accent above each
-        for (int x = 16; x <= 48; x += 8) {
-            placeDoor(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 24, Direction.NORTH);
-            placeDoor(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 40, Direction.SOUTH);
-            setInChunk(chunk, minX, minZ, bx + x + 2, FLOOR_Y + 3, bz + 25, Blocks.TORCH.defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x + 2, FLOOR_Y + 3, bz + 39, Blocks.TORCH.defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 25,
-                    ModBlocks.HOUSE_WALLPAPER.get().defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 39,
-                    ModBlocks.HOUSE_WALLPAPER.get().defaultBlockState());
-            // name plates nailed beside each door
-            setInChunk(chunk, minX, minZ, bx + x - 1, FLOOR_Y + 3, bz + 24, Blocks.BIRCH_SIGN.defaultBlockState()
-                    .setValue(StandingSignBlock.ROTATION, 8));
-            setInChunk(chunk, minX, minZ, bx + x - 1, FLOOR_Y + 3, bz + 40, Blocks.BIRCH_SIGN.defaultBlockState()
-                    .setValue(StandingSignBlock.ROTATION, 0));
+        // chandelier
+        for (int dy = 1; dy <= 3; dy++) {
+            set(chunk, minX, minZ, bx + 32, CEIL_Y - dy, bz + 32, Blocks.CHAIN.defaultBlockState());
+        }
+        set(chunk, minX, minZ, bx + 32, CEIL_Y - 4, bz + 32, Blocks.LANTERN.defaultBlockState());
+        for (int d = -2; d <= 2; d += 2) {
+            set(chunk, minX, minZ, bx + 32 + d, CEIL_Y - 4, bz + 32, lamp(true));
+            set(chunk, minX, minZ, bx + 32, CEIL_Y - 4, bz + 32 + d, lamp(true));
+        }
+        // portrait frames on the west wall
+        for (int z = 24; z <= 40; z += 8) {
+            for (int dy = 3; dy <= 5; dy++) {
+                set(chunk, minX, minZ, bx + 1, FLOOR_Y + dy, bz + z, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+                set(chunk, minX, minZ, bx + 1, FLOOR_Y + dy, bz + z + 1, Blocks.MOSS_BLOCK.defaultBlockState());
+            }
         }
     }
 
-    private static void placeDoor(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, Direction facing) {
-        // our own frame trim around the doorway
-        for (int dy = 0; dy <= 2; dy++) {
-            setInChunk(chunk, minX, minZ, wx - 1, wy + dy, wz, ModBlocks.HOUSE_DOORFRAME.get().defaultBlockState());
-            setInChunk(chunk, minX, minZ, wx + 1, wy + dy, wz, ModBlocks.HOUSE_DOORFRAME.get().defaultBlockState());
+    /**
+     * A hall of identical spruce doors. The door rows sit inside shallow alcoves
+     * against the long walls, so the middle of the room stays walkable and none of
+     * the four sector doorways is ever blocked.
+     */
+    private void bedroomCorridor(ChunkAccess chunk, int minX, int minZ, int bx, int bz, int sx, int sz) {
+        BlockState bricks = Blocks.STONE_BRICKS.defaultBlockState();
+        for (int x = 2; x < WALL_MAX - 1; x++) {
+            for (int z = 6; z <= 56; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, planks());
+            }
         }
-        setInChunk(chunk, minX, minZ, wx, wy + 2, wz, ModBlocks.HOUSE_DOORFRAME.get().defaultBlockState());
-        BlockState lower = Blocks.SPRUCE_DOOR.defaultBlockState()
-                .setValue(DoorBlock.FACING, facing)
-                .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER);
-        BlockState upper = Blocks.SPRUCE_DOOR.defaultBlockState()
-                .setValue(DoorBlock.FACING, facing)
-                .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER);
-        setInChunk(chunk, minX, minZ, wx, wy, wz, lower);
-        setInChunk(chunk, minX, minZ, wx, wy + 1, wz, upper);
+        // alcove walls: short stubs sticking ~5 blocks out of the long walls
+        for (int z = 8; z <= 56; z += 12) {
+            for (int x = 2; x <= 7; x++) {
+                for (int dy = 1; dy <= 7; dy++) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + z, bricks);
+                }
+            }
+            for (int x = WALL_MAX - 7; x <= WALL_MAX - 2; x++) {
+                for (int dy = 1; dy <= 7; dy++) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + z, bricks);
+                }
+            }
+        }
+        for (int z = 14; z <= 56; z += 12) {
+            for (int x = 8; x <= 56; x += 12) {
+                if (x > WALL_MAX - 8) {
+                    continue;
+                }
+                door(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z - 1, Direction.SOUTH);
+                set(chunk, minX, minZ, bx + x + 2, FLOOR_Y + 3, bz + z, Blocks.TORCH.defaultBlockState());
+                sign(chunk, minX, minZ, bx + x - 1, FLOOR_Y + 2, bz + z - 1, 0, "");
+            }
+        }
+        for (int z = 20; z <= 50; z += 15) {
+            for (int x : new int[]{20, 42}) {
+                bed(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Direction.EAST);
+                set(chunk, minX, minZ, bx + x + 4, FLOOR_Y + 1, bz + z, Blocks.BARREL.defaultBlockState());
+            }
+        }
+        for (int x = 12; x <= 52; x += 20) {
+            set(chunk, minX, minZ, bx + x, CEIL_Y - 1, bz + 30, Blocks.CHAIN.defaultBlockState());
+            set(chunk, minX, minZ, bx + x, CEIL_Y - 2, bz + 30, Blocks.LANTERN.defaultBlockState());
+        }
     }
 
-    // Jungle-temple style lever niche; the levers and lamps themselves are placed at runtime
-    private static void placePuzzleRoom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+    /** Jungle-temple chamber: glyph floor, dais, three lever sockets, braziers. */
+    private void puzzleRoom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
         BlockState stone = Blocks.STONE_BRICKS.defaultBlockState();
         BlockState mossy = Blocks.MOSSY_STONE_BRICKS.defaultBlockState();
-        BlockState planks = Blocks.OAK_PLANKS.defaultBlockState();
-
-        for (int x = 12; x <= 52; x++) {
-            for (int z = 12; z <= 52; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, planks);
-                for (int dy = 1; dy <= ROOM_HEIGHT; dy++) {
-                    boolean border = (x == 12 || x == 52 || z == 12 || z == 52);
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + z,
-                            border ? (dy % 3 == 0 ? mossy : stone) : Blocks.AIR.defaultBlockState());
-                }
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + ROOM_HEIGHT + 1, bz + z, ceiling());
-            }
-        }
-        // Glyph tiles inlaid in the floor around the dais
-        for (int x = 20; x <= 44; x++) {
-            for (int z = 20; z <= 44; z++) {
+        for (int x = 2; x < WALL_MAX - 1; x++) {
+            for (int z = 2; z < WALL_MAX - 1; z++) {
                 if ((x + z) % 9 == 0 || Math.abs(x - 32) == Math.abs(z - 32)) {
-                    setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z,
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z,
                             ModBlocks.HOUSE_PUZZLE_BLOCK.get().defaultBlockState());
                 }
             }
         }
-        // Raised stone dais with three lever sockets
+        // pillars
+        for (int px : new int[]{10, 54}) {
+            for (int pz : new int[]{10, 54}) {
+                for (int dy = 1; dy <= ROOM_HEIGHT - 1; dy++) {
+                    set(chunk, minX, minZ, bx + px, FLOOR_Y + dy, bz + pz,
+                            dy % 3 == 0 ? mossy : stone);
+                }
+                set(chunk, minX, minZ, bx + px, FLOOR_Y + ROOM_HEIGHT - 1, bz + pz,
+                        Blocks.CHISELED_STONE_BRICKS.defaultBlockState());
+            }
+        }
+        // the dais the levers sit on (positions match UnderWorldEventDirector)
+        for (int x = 24; x <= 40; x++) {
+            for (int z = 36; z <= 48; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, stone);
+            }
+        }
+        for (int x = 26; x <= 38; x++) {
+            for (int z = 38; z <= 46; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z,
+                        ModBlocks.HOUSE_PUZZLE_BLOCK.get().defaultBlockState());
+            }
+        }
         for (int x = 28; x <= 36; x++) {
-            for (int z = 40; z <= 46; z++) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, stone);
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + 46, mossy);
+        }
+        // brazier bowls flanking the dais
+        for (int x : new int[]{22, 42}) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 40, stone);
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + 40, Blocks.CAMPFIRE.defaultBlockState());
+        }
+        // hanging unlit lamps — they come on when the puzzle is solved
+        for (int x = 14; x < 54; x += 10) {
+            for (int z = 16; z <= 44; z += 12) {
+                set(chunk, minX, minZ, bx + x, CEIL_Y - 1, bz + z, lamp(false));
+                set(chunk, minX, minZ, bx + x, CEIL_Y - 2, bz + z, Blocks.CHAIN.defaultBlockState());
             }
         }
-        for (int x = 29; x <= 35; x++) {
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + 45, mossy);
-        }
-        // Stone lamps hang from the ceiling of the puzzle room (unlit until solved)
-        for (int x = 20; x <= 44; x += 8) {
-            for (int z = 20; z <= 44; z += 8) {
-                setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + ROOM_HEIGHT, bz + z,
-                        ModBlocks.HOUSE_LAMP.get().defaultBlockState());
-            }
-        }
+        sign(chunk, minX, minZ, bx + 26, FLOOR_Y + 1, bz + 30, 0, "flip the outer two. leave the middle alone.");
     }
 
-    // Sealed exit chamber: indestructible walls, a lamp-lit walkway and the iron gate
-    private static void placeExitRoom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
-        BlockState bedrock = ModBlocks.HOUSE_SEALED_WALL.get().defaultBlockState();
-        for (int x = ROOM_MIN; x <= ROOM_MAX; x++) {
-            for (int z = ROOM_MIN; z <= ROOM_MAX; z++) {
-                int wx = bx + x;
-                int wz = bz + z;
-                setInChunk(chunk, minX, minZ, wx, FLOOR_Y, wz, Blocks.POLISHED_ANDESITE.defaultBlockState());
-                setInChunk(chunk, minX, minZ, wx, FLOOR_Y - 1, wz, bedrock);
-                boolean border = (x == ROOM_MIN || x == ROOM_MAX || z == ROOM_MIN || z == ROOM_MAX);
-                for (int dy = 1; dy <= ROOM_HEIGHT + 1; dy++) {
+    /** Sealed exit chamber with the iron gate at the end of a lit walkway. */
+    private void exitRoom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+        BlockState sealed = ModBlocks.HOUSE_SEALED_WALL.get().defaultBlockState();
+        // clear the shell again: the exit room is bedrock-sealed on every side
+        for (int x = 0; x < SECTOR_SIZE; x++) {
+            for (int z = 0; z < SECTOR_SIZE; z++) {
+                boolean border = (x == 0 || x == WALL_MAX || z == 0 || z == WALL_MAX);
+                for (int dy = 1; dy <= ROOM_HEIGHT; dy++) {
                     if (border) {
-                        setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, bedrock);
-                    } else if (dy == ROOM_HEIGHT + 1) {
-                        setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, bedrock);
-                    } else {
-                        setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, Blocks.AIR.defaultBlockState());
+                        boolean doorway = (dy <= DOOR_HEIGHT) && inDoorSpan(x, z) && x == 0;
+                        set(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + z,
+                                doorway ? Blocks.AIR.defaultBlockState() : sealed);
                     }
                 }
             }
         }
-        // A glowing frame band around the chamber made of our sealed blocks
-        for (int x = ROOM_MIN; x <= ROOM_MAX; x++) {
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + ROOM_MIN,
-                    ModBlocks.HOUSE_SEALED_WALL.get().defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + ROOM_MAX,
-                    ModBlocks.HOUSE_SEALED_WALL.get().defaultBlockState());
-        }
-        // Doorway stub in the west wall so the corridor still connects into the chamber
-        for (int dy = 1; dy <= 3; dy++) {
-            for (int z = 30; z <= 34; z++) {
-                setInChunk(chunk, minX, minZ, bx + ROOM_MIN, FLOOR_Y + dy, bz + z, Blocks.AIR.defaultBlockState());
+        // inner gate wall at local x = 52 (GATE_X) with a 3-high slot for the gate
+        for (int z = 2; z < WALL_MAX - 1; z++) {
+            for (int dy = 1; dy <= ROOM_HEIGHT; dy++) {
+                boolean slot = (z == 32 && dy <= 3);
+                set(chunk, minX, minZ, bx + 52, FLOOR_Y + dy, bz + z,
+                        slot ? Blocks.AIR.defaultBlockState() : sealed);
             }
         }
-        // Lamp-lit walkway toward the gate
-        for (int x = 40; x <= GATE_X - bx; x++) {
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 32, Blocks.SMOOTH_STONE.defaultBlockState());
+        // walkway and lamps
+        for (int x = 2; x <= 51; x++) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 32, Blocks.SMOOTH_STONE.defaultBlockState());
+            set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 31, Blocks.SMOOTH_STONE.defaultBlockState());
+            set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 33, Blocks.SMOOTH_STONE.defaultBlockState());
         }
-        for (int x = 44; x <= 50; x += 4) {
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 3, bz + 30, ModBlocks.HOUSE_LAMP.get().defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + x, FLOOR_Y + 3, bz + 34, ModBlocks.HOUSE_LAMP.get().defaultBlockState());
+        for (int x = 8; x <= 48; x += 8) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 3, bz + 29, lamp(true));
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 3, bz + 35, lamp(true));
+        }
+        for (int z = 20; z <= 44; z++) {
+            for (int dy = 1; dy <= 2; dy++) {
+                set(chunk, minX, minZ, bx + 2, FLOOR_Y + dy, bz + z, Blocks.CHISELED_STONE_BRICKS.defaultBlockState());
+            }
         }
     }
 
-    /** Long descending tunnel from the Voidcraft void down to the door-portal of the house. */
-    private static void placeEntranceShaft(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+    private void kitchen(ChunkAccess chunk, int minX, int minZ, int bx, int bz, int sx, int sz) {
+        // counters along the south wall
+        for (int x = 8; x <= 56; x++) {
+            for (int z = 48; z <= 52; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.SMOOTH_STONE.defaultBlockState());
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + z, Blocks.POLISHED_ANDESITE.defaultBlockState());
+            }
+        }
+        for (int x : new int[]{12, 20, 28, 36, 44, 52}) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 50, Blocks.BARREL.defaultBlockState());
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + 50, Blocks.POLISHED_ANDESITE.defaultBlockState());
+        }
+        set(chunk, minX, minZ, bx + 16, FLOOR_Y + 3, bz + 49, Blocks.FURNACE.defaultBlockState());
+        set(chunk, minX, minZ, bx + 24, FLOOR_Y + 3, bz + 49, Blocks.SMOKER.defaultBlockState());
+        set(chunk, minX, minZ, bx + 32, FLOOR_Y + 3, bz + 49, Blocks.CAULDRON.defaultBlockState());
+        // sink
+        for (int x = 12; x <= 16; x++) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + 48, Blocks.WATER.defaultBlockState());
+        }
+        // island
+        for (int x = 20; x <= 44; x++) {
+            for (int z = 28; z <= 34; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.OAK_PLANKS.defaultBlockState());
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + z, Blocks.SMOOTH_STONE.defaultBlockState());
+            }
+        }
+        for (int x = 24; x <= 40; x += 8) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 3, bz + 31, Blocks.LANTERN.defaultBlockState());
+        }
+        // dinner table
+        for (int x = 24; x <= 40; x++) {
+            for (int z = 12; z <= 20; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + z, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            }
+        }
+        for (int x : new int[]{24, 40}) {
+            for (int z : new int[]{12, 20}) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.DARK_OAK_FENCE.defaultBlockState());
+            }
+        }
+        for (int x = 26; x <= 38; x += 4) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 26, Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                    .setValue(StairBlock.FACING, Direction.NORTH));
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 8, Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                    .setValue(StairBlock.FACING, Direction.SOUTH));
+        }
+        sign(chunk, minX, minZ, bx + 32, FLOOR_Y + 1, bz + 44, 0, "dinner was at six. it is always six.");
+    }
+
+    private void study(ChunkAccess chunk, int minX, int minZ, int bx, int bz, int sx, int sz) {
+        for (int z = 8; z <= 56; z++) {
+            if (z >= DOOR_MIN - 2 && z <= DOOR_MAX + 2) {
+                continue;   // leave the middle of the room walkable
+            }
+            for (int x = 12; x <= 16; x++) {
+                for (int dy = 1; dy <= 3; dy++) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + dy, bz + z, Blocks.BOOKSHELF.defaultBlockState());
+                }
+            }
+        }
+        // reading desk
+        for (int x = 30; x <= 44; x++) {
+            for (int z = 24; z <= 30; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.DARK_OAK_PLANKS.defaultBlockState());
+            }
+        }
+        set(chunk, minX, minZ, bx + 36, FLOOR_Y + 2, bz + 27, Blocks.LECTERN.defaultBlockState());
+        set(chunk, minX, minZ, bx + 32, FLOOR_Y + 2, bz + 27, Blocks.LANTERN.defaultBlockState());
+        set(chunk, minX, minZ, bx + 40, FLOOR_Y + 2, bz + 27, Blocks.FLOWER_POT.defaultBlockState());
+        set(chunk, minX, minZ, bx + 36, FLOOR_Y + 1, bz + 32, Blocks.DARK_OAK_STAIRS.defaultBlockState()
+                .setValue(StairBlock.FACING, Direction.SOUTH));
+        // rug + armchair
+        for (int x = 30; x <= 46; x++) {
+            for (int z = 36; z <= 48; z++) {
+                set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z,
+                        ((x + z) % 4 == 0) ? Blocks.BROWN_WOOL.defaultBlockState()
+                                : ModBlocks.HOUSE_CARPET_TILE.get().defaultBlockState());
+            }
+        }
+        for (int x = 36; x <= 40; x++) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 44, Blocks.BROWN_WOOL.defaultBlockState());
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 2, bz + 45, Blocks.BROWN_WOOL.defaultBlockState());
+        }
+        // peeling wallpaper patch
+        for (int x = 26; x <= 34; x++) {
+            for (int dy = 4; dy <= 8; dy++) {
+                set(chunk, minX, minZ, bx + 56, FLOOR_Y + dy, bz + x,
+                        (dy + x) % 3 == 0 ? Blocks.DIRT.defaultBlockState() : wallpaper());
+            }
+        }
+    }
+
+    private void bathroom(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
+        for (int x = 20; x <= 44; x++) {
+            for (int z = 20; z <= 44; z++) {
+                boolean rim = (x == 20 || x == 44 || z == 20 || z == 44);
+                if (rim) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + z, Blocks.QUARTZ_BLOCK.defaultBlockState());
+                } else {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + z, Blocks.WATER.defaultBlockState());
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y - 1, bz + z, Blocks.WATER.defaultBlockState());
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y - 2, bz + z, Blocks.QUARTZ_BLOCK.defaultBlockState());
+                }
+            }
+        }
+        // tiles + mirrors
+        for (int x = 4; x < WALL_MAX - 3; x++) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 52, Blocks.LIGHT_BLUE_TERRACOTTA.defaultBlockState());
+            set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + 10, Blocks.LIGHT_BLUE_TERRACOTTA.defaultBlockState());
+        }
+        for (int z = 24; z <= 40; z += 4) {
+            for (int dy = 4; dy <= 7; dy++) {
+                set(chunk, minX, minZ, bx + 1, FLOOR_Y + dy, bz + z, Blocks.GLASS.defaultBlockState());
+            }
+        }
+        for (int x = 26; x <= 38; x += 6) {
+            set(chunk, minX, minZ, bx + x, FLOOR_Y + 1, bz + 8, Blocks.CAULDRON.defaultBlockState());
+        }
+        set(chunk, minX, minZ, bx + 32, FLOOR_Y + 1, bz + 48, Blocks.WATER_CAULDRON.defaultBlockState());
+    }
+
+    // ------------------------------------------------------------------ props
+
+    private void door(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, Direction facing) {
+        set(chunk, minX, minZ, wx, wy, wz, Blocks.SPRUCE_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, facing)
+                .setValue(DoorBlock.HALF, DoubleBlockHalf.LOWER));
+        set(chunk, minX, minZ, wx, wy + 1, wz, Blocks.SPRUCE_DOOR.defaultBlockState()
+                .setValue(DoorBlock.FACING, facing)
+                .setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER));
+    }
+
+    private void bed(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, Direction facing) {
+        Direction head = facing.getOpposite();
+        set(chunk, minX, minZ, wx, wy, wz, Blocks.RED_BED.defaultBlockState()
+                .setValue(BedBlock.FACING, facing)
+                .setValue(BedBlock.PART, BedPart.FOOT));
+        set(chunk, minX, minZ, wx + head.getStepX(), wy, wz + head.getStepZ(),
+                Blocks.RED_BED.defaultBlockState()
+                        .setValue(BedBlock.FACING, facing)
+                        .setValue(BedBlock.PART, BedPart.HEAD));
+    }
+
+    private void sign(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, int rotation, String text) {
+        set(chunk, minX, minZ, wx, wy, wz, Blocks.BIRCH_SIGN.defaultBlockState()
+                .setValue(StandingSignBlock.ROTATION, rotation));
+    }
+
+    private void decorateThresholds(ChunkAccess chunk, int minX, int minZ,
+                                    int sx0, int sx1, int sz0, int sz1) {
+        for (int sx = sx0; sx <= sx1; sx++) {
+            for (int sz = sz0; sz <= sz1; sz++) {
+                int bx = sx * SECTOR_SIZE;
+                int bz = sz * SECTOR_SIZE;
+                for (int x = DOOR_MIN - 1; x <= DOOR_MAX + 1; x++) {
+                    set(chunk, minX, minZ, bx + x, FLOOR_Y, bz + DOOR_MIN + 2,
+                            ModBlocks.HOUSE_CARPET_TILE.get().defaultBlockState());
+                }
+                // dust and cobwebs at the thresholds
+                for (int i = 0; i < 3; i++) {
+                    set(chunk, minX, minZ, bx + 30 + i * 2, CEIL_Y - 1, bz + 29,
+                            Blocks.COBWEB.defaultBlockState());
+                }
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ shaft
+
+    /** Descending stair tunnel from the Voidcraft abyss down to the door rift. */
+    private void placeEntranceShaft(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
         BlockState stone = Blocks.STONE_BRICKS.defaultBlockState();
         BlockState cobble = Blocks.COBBLESTONE.defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
         int topX = SHAFT_X - bx;
         int topZ = SHAFT_Z - bz;
 
-        // Start platform at the top of the shaft
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -3; dz <= 3; dz++) {
-                setInChunk(chunk, minX, minZ, bx + topX + dx, SHAFT_TOP_Y - 1, bz + topZ + dz, cobble);
-                for (int dy = 0; dy <= 3; dy++) {
-                    setInChunk(chunk, minX, minZ, bx + topX + dx, SHAFT_TOP_Y + dy, bz + topZ + dz, air);
+                set(chunk, minX, minZ, bx + topX + dx, SHAFT_TOP_Y - 1, bz + topZ + dz, cobble);
+                for (int dy = 0; dy <= 4; dy++) {
+                    set(chunk, minX, minZ, bx + topX + dx, SHAFT_TOP_Y + dy, bz + topZ + dz, air);
                 }
             }
         }
-        // Straight stair-tunnel descending 30 blocks toward -Z
-        for (int step = 0; step < 30; step++) {
+        int steps = SHAFT_TOP_Y - SHAFT_BOTTOM_Y;
+        for (int step = 0; step < steps; step++) {
             int wy = SHAFT_TOP_Y - 1 - step;
             int wz = topZ - step;
             for (int dx = -2; dx <= 2; dx++) {
                 int wx = bx + topX + dx;
                 int absZ = bz + wz;
-                setInChunk(chunk, minX, minZ, wx, wy, absZ, (step % 2 == 0) ? stone : cobble);
-                for (int dy = 1; dy <= 3; dy++) {
+                set(chunk, minX, minZ, wx, wy, absZ, (step % 2 == 0) ? stone : cobble);
+                for (int dy = 1; dy <= 4; dy++) {
                     boolean side = (Math.abs(dx) == 2);
-                    setInChunk(chunk, minX, minZ, wx, wy + dy, absZ, side ? stone : air);
+                    set(chunk, minX, minZ, wx, wy + dy, absZ, side ? stone : air);
                 }
-                setInChunk(chunk, minX, minZ, wx, wy + 4, absZ, stone);
+                set(chunk, minX, minZ, wx, wy + 5, absZ, stone);
             }
-            if (step % 6 == 0) {
-                setInChunk(chunk, minX, minZ, bx + topX + 1, wy + 3, bz + wz, Blocks.TORCH.defaultBlockState());
+            if (step % 5 == 0) {
+                set(chunk, minX, minZ, bx + topX + 1, wy + 3, bz + wz, Blocks.TORCH.defaultBlockState());
+                set(chunk, minX, minZ, bx + topX - 1, wy + 3, bz + wz, Blocks.TORCH.defaultBlockState());
             }
         }
-        // Chamber at the bottom with the door-portal
-        int endZ = topZ - 30;
+        int endZ = topZ - steps;
         for (int dx = -4; dx <= 4; dx++) {
-            for (int dz = -4; dz <= 2; dz++) {
+            for (int dz = -5; dz <= 3; dz++) {
                 int wx = bx + topX + dx;
                 int wz = bz + endZ + dz;
-                setInChunk(chunk, minX, minZ, wx, SHAFT_BOTTOM_Y, wz, stone);
+                set(chunk, minX, minZ, wx, SHAFT_BOTTOM_Y, wz, stone);
                 for (int dy = 1; dy <= 5; dy++) {
-                    boolean border = (Math.abs(dx) == 4 || dz == -4 || dz == 2);
-                    setInChunk(chunk, minX, minZ, wx, SHAFT_BOTTOM_Y + dy, wz,
-                            border ? stone : air);
+                    boolean border = (Math.abs(dx) == 4 || dz == -5 || dz == 3);
+                    set(chunk, minX, minZ, wx, SHAFT_BOTTOM_Y + dy, wz, border ? stone : air);
                 }
-                setInChunk(chunk, minX, minZ, wx, SHAFT_BOTTOM_Y + 6, wz, stone);
+                set(chunk, minX, minZ, wx, SHAFT_BOTTOM_Y + 6, wz, stone);
             }
         }
-        // Glyph pillars flanking the way down
-        for (int step = 0; step < 30; step += 5) {
-            int wy = SHAFT_TOP_Y - 1 - step;
-            int wz = topZ - step;
-            setInChunk(chunk, minX, minZ, bx + topX - 2, wy + 1, bz + wz,
-                    ModBlocks.HOUSE_PUZZLE_BLOCK.get().defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + topX + 2, wy + 1, bz + wz,
-                    ModBlocks.HOUSE_PUZZLE_BLOCK.get().defaultBlockState());
-        }
-        // A Minecraft door turned into a rift: stone-brick frame around the portal blocks
-        int doorZ = endZ - 4;
-        setInChunk(chunk, minX, minZ, bx + topX - 1, SHAFT_BOTTOM_Y + 1, bz + doorZ, stone);
-        setInChunk(chunk, minX, minZ, bx + topX - 1, SHAFT_BOTTOM_Y + 2, bz + doorZ, stone);
-        setInChunk(chunk, minX, minZ, bx + topX + 1, SHAFT_BOTTOM_Y + 1, bz + doorZ, stone);
-        setInChunk(chunk, minX, minZ, bx + topX + 1, SHAFT_BOTTOM_Y + 2, bz + doorZ, stone);
-        setInChunk(chunk, minX, minZ, bx + topX, SHAFT_BOTTOM_Y + 3, bz + doorZ, stone);
-        setInChunk(chunk, minX, minZ, bx + topX, SHAFT_BOTTOM_Y + 1, bz + doorZ,
-                ModBlocks.HOUSE_PORTAL.get().defaultBlockState());
-        setInChunk(chunk, minX, minZ, bx + topX, SHAFT_BOTTOM_Y + 2, bz + doorZ,
-                ModBlocks.HOUSE_PORTAL.get().defaultBlockState());
+        int doorZ = endZ - 5;
         for (int dy = 1; dy <= 4; dy++) {
-            setInChunk(chunk, minX, minZ, bx + topX - 2, SHAFT_BOTTOM_Y + dy, bz + endZ - 1, Blocks.TORCH.defaultBlockState());
-            setInChunk(chunk, minX, minZ, bx + topX + 2, SHAFT_BOTTOM_Y + dy, bz + endZ - 1, Blocks.TORCH.defaultBlockState());
+            set(chunk, minX, minZ, bx + topX - 1, SHAFT_BOTTOM_Y + dy, bz + doorZ, stone);
+            set(chunk, minX, minZ, bx + topX + 1, SHAFT_BOTTOM_Y + dy, bz + doorZ, stone);
         }
+        set(chunk, minX, minZ, bx + topX, SHAFT_BOTTOM_Y + 5, bz + doorZ, stone);
+        for (int dy = 1; dy <= 3; dy++) {
+            set(chunk, minX, minZ, bx + topX, SHAFT_BOTTOM_Y + dy, bz + doorZ,
+                    ModBlocks.HOUSE_PORTAL.get().defaultBlockState());
+        }
+        for (int dy = 1; dy <= 3; dy++) {
+            set(chunk, minX, minZ, bx + topX - 3, SHAFT_BOTTOM_Y + dy, bz + endZ,
+                    Blocks.TORCH.defaultBlockState());
+            set(chunk, minX, minZ, bx + topX + 3, SHAFT_BOTTOM_Y + dy, bz + endZ,
+                    Blocks.TORCH.defaultBlockState());
+        }
+        sign(chunk, minX, minZ, bx + topX - 2, SHAFT_BOTTOM_Y + 1, bz + doorZ + 1, 0, "the door is open.");
     }
 
-    /** Re-opens the two cross corridors through whatever a room built over them. */
-    private static void carveCorridorPassages(ChunkAccess chunk, int minX, int minZ, int bx, int bz) {
-        BlockState air = Blocks.AIR.defaultBlockState();
-        for (int i = 0; i <= SECTOR_SIZE; i++) {
-            for (int w = 30; w <= 34; w++) {
-                for (int dy = 1; dy <= 3; dy++) {
-                    setInChunk(chunk, minX, minZ, bx + i, FLOOR_Y + dy, bz + w, air);
-                    setInChunk(chunk, minX, minZ, bx + w, FLOOR_Y + dy, bz + i, air);
-                }
-            }
-        }
-    }
+    // ------------------------------------------------------------------ helpers
 
-    private static void setInChunk(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, BlockState state) {
+    private static void set(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, BlockState state) {
         int lx = wx - minX;
         int lz = wz - minZ;
         if (lx >= 0 && lx < 16 && lz >= 0 && lz < 16 && wy >= 0 && wy < 128) {
@@ -691,7 +964,8 @@ public class HouseChunkGenerator extends ChunkGenerator {
         int minY = level.getMinBuildHeight();
         BlockState[] states = new BlockState[height];
         for (int i = 0; i < height; i++) {
-            states[i] = Blocks.AIR.defaultBlockState();
+            int y = minY + i;
+            states[i] = (y <= FLOOR_Y) ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState();
         }
         return new NoiseColumn(minY, states);
     }

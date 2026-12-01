@@ -201,14 +201,14 @@ public final class ModEntities {
     // v2.10.0 entities: the_builder_pro2 (The House) & worker (The Office?)
     public static final RegistryObject<EntityType<TheBuilderPro2Entity>> THE_BUILDER_PRO2 = ENTITIES.register("the_builder_pro2",
             () -> EntityType.Builder.of(TheBuilderPro2Entity::new, MobCategory.MONSTER)
-                    .sized(0.6F, 1.95F)
+                    .sized(0.75F, 2.15F)
                     .clientTrackingRange(24)
                     .updateInterval(1)
                     .build(UnderWorldMod.id("the_builder_pro2").toString()));
 
     public static final RegistryObject<EntityType<WorkerEntity>> WORKER = ENTITIES.register("worker",
             () -> EntityType.Builder.of(WorkerEntity::new, MobCategory.MONSTER)
-                    .sized(0.7F, 2.05F)
+                    .sized(0.8F, 2.1F)
                     .clientTrackingRange(24)
                     .updateInterval(1)
                     .build(UnderWorldMod.id("worker").toString()));
