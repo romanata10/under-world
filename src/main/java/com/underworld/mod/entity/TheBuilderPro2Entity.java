@@ -176,7 +176,6 @@ public class TheBuilderPro2Entity extends Monster {
             this.watchTicks++;
             this.getLookControl().setLookAt(target, 40.0F, 40.0F);
             this.getNavigation().stop();
-            this.getLookControl().lookAt(target, 40.0F, 40.0F);
 
             if (this.siphonCooldown <= 0 && this.distanceToSqr(target) <= 40.0D * 40.0D) {
                 siphonHealth(sl, target);

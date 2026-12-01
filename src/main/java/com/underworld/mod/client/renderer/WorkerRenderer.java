@@ -130,12 +130,12 @@ public class WorkerRenderer extends EntityRenderer<WorkerEntity> {
         PoseStack.Pose pose = poseStack.last();
         float px0 = x0 / 16.0F, py0 = y0 / 16.0F, pz0 = z0 / 16.0F;
         float px1 = x1 / 16.0F, py1 = y1 / 16.0F, pz1 = z1 / 16.0F;
-        drawQuad(vc, pose, packedLight, r, g, b, a, px0, py0, pz1, px1, py0, pz1, px1, py1, pz1, px0, py1, pz1, 0.0F, 0.0F, 0.0F, 1.0F);
-        drawQuad(vc, pose, packedLight, r, g, b, a, px1, py0, pz0, px0, py0, pz0, px0, py1, pz0, px1, py1, pz0, 0.0F, 0.0F, 0.0F, -1.0F);
-        drawQuad(vc, pose, packedLight, r, g, b, a, px0, py0, pz0, px0, py0, pz1, px0, py1, pz1, px0, py1, pz0, -1.0F, 0.0F, 0.0F, 0.0F);
-        drawQuad(vc, pose, packedLight, r, g, b, a, px1, py0, pz1, px1, py0, pz0, px1, py1, pz0, px1, py1, pz1, 1.0F, 0.0F, 0.0F, 0.0F);
-        drawQuad(vc, pose, packedLight, r, g, b, a, px0, py1, pz1, px1, py1, pz1, px1, py1, pz0, px0, py1, pz0, 0.0F, 1.0F, 0.0F, 0.0F);
-        drawQuad(vc, pose, packedLight, r, g, b, a, px0, py0, pz0, px1, py0, pz0, px1, py0, pz1, px0, py0, pz1, 0.0F, -1.0F, 0.0F, 0.0F);
+        drawQuad(vc, pose, packedLight, r, g, b, a, px0, py0, pz1, px1, py0, pz1, px1, py1, pz1, px0, py1, pz1, 0.0F, 0.0F, 1.0F);
+        drawQuad(vc, pose, packedLight, r, g, b, a, px1, py0, pz0, px0, py0, pz0, px0, py1, pz0, px1, py1, pz0, 0.0F, 0.0F, -1.0F);
+        drawQuad(vc, pose, packedLight, r, g, b, a, px0, py0, pz0, px0, py0, pz1, px0, py1, pz1, px0, py1, pz0, -1.0F, 0.0F, 0.0F);
+        drawQuad(vc, pose, packedLight, r, g, b, a, px1, py0, pz1, px1, py0, pz0, px1, py1, pz0, px1, py1, pz1, 1.0F, 0.0F, 0.0F);
+        drawQuad(vc, pose, packedLight, r, g, b, a, px0, py1, pz1, px1, py1, pz1, px1, py1, pz0, px0, py1, pz0, 0.0F, 1.0F, 0.0F);
+        drawQuad(vc, pose, packedLight, r, g, b, a, px0, py0, pz0, px1, py0, pz0, px1, py0, pz1, px0, py0, pz1, 0.0F, -1.0F, 0.0F);
     }
 
     private static void drawQuad(VertexConsumer vc, PoseStack.Pose pose, int light,
