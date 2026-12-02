@@ -138,6 +138,7 @@ public final class UnderWorldConfigHolder {
             c.theBuilderBreakBlocks.set(fzzyConfig.theBuilder.theBuilderBreakBlocks.get());
             c.workerEnabled.set(fzzyConfig.worker.workerEnabled.get());
             c.workerSpawnChance.set(fzzyConfig.worker.workerSpawnChance.get());
+            c.workerSpawnDelaySeconds.set(fzzyConfig.worker.workerSpawnDelaySeconds.get());
             c.workerBreakBlocks.set(fzzyConfig.worker.workerBreakBlocks.get());
             c.workerTameable.set(fzzyConfig.worker.workerTameable.get());
 
@@ -260,6 +261,7 @@ public final class UnderWorldConfigHolder {
             fzzyConfig.theBuilder.theBuilderBreakBlocks.trySet(c.theBuilderBreakBlocks.get());
             fzzyConfig.worker.workerEnabled.trySet(c.workerEnabled.get());
             fzzyConfig.worker.workerSpawnChance.trySet(c.workerSpawnChance.get());
+            fzzyConfig.worker.workerSpawnDelaySeconds.trySet(c.workerSpawnDelaySeconds.get());
             fzzyConfig.worker.workerBreakBlocks.trySet(c.workerBreakBlocks.get());
             fzzyConfig.worker.workerTameable.trySet(c.workerTameable.get());
 
@@ -455,6 +457,10 @@ public final class UnderWorldConfigHolder {
 
     public static double getWorkerSpawnChance() {
         return fzzyConfig == null ? 0.35D : fzzyConfig.worker.workerSpawnChance.get();
+    }
+
+    public static int getWorkerSpawnDelaySeconds() {
+        return fzzyConfig == null ? 8 : fzzyConfig.worker.workerSpawnDelaySeconds.get();
     }
 
     public static boolean isWorkerBreakBlocksEnabled() {

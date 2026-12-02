@@ -137,6 +137,8 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> WORKER_TAIL = register("worker_tail");
     public static final RegistryObject<SoundEvent> WORKER_STRIKE = register("worker_strike");
     public static final RegistryObject<SoundEvent> WORKER_ALERT = register("worker_alert");
+    public static final RegistryObject<SoundEvent> WORKER_BEEP = register("worker_beep");
+    public static final RegistryObject<SoundEvent> WORKER_HAPPY = register("worker_happy");
     public static final RegistryObject<SoundEvent> MUSIC_THE_HOUSE = register("music_the_house");
     public static final RegistryObject<SoundEvent> MUSIC_THE_OFFICE = register("music_the_office");
 

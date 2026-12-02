@@ -293,8 +293,11 @@ public class UnderWorldConfig extends Config {
         @Comment("Enables worker (the_computer_boy_, the blind but sharp-eared former player) inside The Office?.")
         public ValidatedBoolean workerEnabled = new ValidatedBoolean(true);
 
-        @Comment("Chance per The Office? check for worker to appear.")
-        public ValidatedDouble workerSpawnChance = new ValidatedDouble(0.35D, 1.0D, 0.0D);
+        @Comment("Chance per The Office? spawn check for worker to appear (every check is 5 seconds while you are alone in there).")
+        public ValidatedDouble workerSpawnChance = new ValidatedDouble(0.75D, 1.0D, 0.0D);
+
+        @Comment("Seconds after you enter The Office? before worker may appear (0 = immediately).")
+        public ValidatedInt workerSpawnDelaySeconds = new ValidatedInt(8, 120, 0);
 
         @Comment("Allows worker to break blocks toward sounds he heard.")
         public ValidatedBoolean workerBreakBlocks = new ValidatedBoolean(true);

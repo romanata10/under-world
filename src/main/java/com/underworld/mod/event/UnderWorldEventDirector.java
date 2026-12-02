@@ -95,6 +95,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -124,6 +125,8 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public final class UnderWorldEventDirector {
     private static final java.util.Set<UUID> FUN_FLOWERS_REPAIRED = ConcurrentHashMap.newKeySet();
+    /** When each player last entered The Office?, for the spawn delay. */
+    private static final Map<UUID, Long> OFFICE_ENTRY_TICK = new ConcurrentHashMap<>();
     private static final String[] AMBIENT_FRIEND_MESSAGES = {
             "hello?",
             "im your friend",
@@ -363,12 +366,18 @@ public final class UnderWorldEventDirector {
             if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
                 continue;
             }
-            // worker is unique inside The Office?: one of him in the whole dimension, ever.
+            long sinceJoin = player.getServer() == null ? 0L : office.getGameTime() - OFFICE_ENTRY_TICK.getOrDefault(player.getUUID(), 0L);
+            if (sinceJoin < UnderWorldConfigHolder.getWorkerSpawnDelaySeconds() * 20L) {
+                continue;
+            }
+            // worker is unique inside The Office?: one of him in the whole dimension at a time.
+            // A tamed one who is travelling with his owner does not block the spawn.
             if (UnderWorldConfigHolder.isWorkerEnabled()
                     && office.getEntitiesOfClass(WorkerEntity.class,
-                            AABB.ofSize(player.position(), 4096.0D, 512.0D, 4096.0D)).isEmpty()
+                            AABB.ofSize(player.position(), 4096.0D, 512.0D, 4096.0D),
+                            w -> !w.isTame() && !w.isRemoved()).isEmpty()
                     && office.getRandom().nextDouble() < UnderWorldConfigHolder.getWorkerSpawnChance()) {
-                BlockPos spot = findSpawnPosAroundPlayer(office, player, 16, 30, false);
+                BlockPos spot = findWorkerSpawnSpot(office, player);
                 if (spot != null) {
                     WorkerEntity worker = ModEntities.WORKER.get().create(office);
                     if (worker != null) {
@@ -377,6 +386,10 @@ public final class UnderWorldEventDirector {
                         worker.finalizeSpawn(office, office.getCurrentDifficultyAt(spot), MobSpawnType.EVENT, null, null);
                         office.addFreshEntity(worker);
                         office.playSound(null, spot, ModSounds.WORKER_LISTEN.get(), SoundSource.AMBIENT, 1.0F, 0.85F);
+                        // a distant listen + a whisper, so you know he is out there now
+                        player.displayClientMessage(
+                                net.minecraft.network.chat.Component.translatable("message.under_world.worker_arrived")
+                                        .withStyle(net.minecraft.ChatFormatting.DARK_GRAY), true);
                     }
                 }
             }
@@ -392,6 +405,45 @@ public final class UnderWorldEventDirector {
                         SoundSource.AMBIENT, 0.8F, 1.0F);
             }
         }
+    }
+
+    /**
+     * A guaranteed spot for worker inside The Office?.
+     *
+     * <p>The generic {@link #findSpawnPosAroundPlayer} goes through the heightmap, and every
+     * column of The Office? reports the same floor height; combined with air checks against
+     * unloaded neighbours it failed far more often than it should, which is why he almost
+     * never showed up even with a high spawn chance in the config. The office is a flat
+     * 64-block floor plate, so it is enough to pick a direction, walk out some blocks and
+     * put him on the first free pair of blocks with a marble floor under it.
+     */
+    @Nullable
+    private static BlockPos findWorkerSpawnSpot(ServerLevel office, ServerPlayer player) {
+        RandomSource rng = office.getRandom();
+        for (int attempt = 0; attempt < 48; attempt++) {
+            double angle = rng.nextDouble() * Math.PI * 2.0D;
+            double dist = 10.0D + rng.nextDouble() * 22.0D;
+            int tx = (int) Math.floor(player.getX() + Math.cos(angle) * dist);
+            int tz = (int) Math.floor(player.getZ() + Math.sin(angle) * dist);
+            int y = OfficeChunkGenerator.FLOOR_Y + 1;
+            BlockPos candidate = new BlockPos(tx, y, tz);
+            office.getChunkAt(candidate);
+            BlockState feet = office.getBlockState(candidate);
+            if (!feet.getCollisionShape(office, candidate).isEmpty()) {
+                continue;
+            }
+            BlockPos above = candidate.above();
+            if (!office.getBlockState(above).getCollisionShape(office, above).isEmpty()) {
+                continue;
+            }
+            BlockPos floor = candidate.below();
+            BlockState ground = office.getBlockState(floor);
+            if (ground.isAir() || ground.getCollisionShape(office, floor).isEmpty()) {
+                continue;
+            }
+            return candidate;
+        }
+        return findSpawnPosAroundPlayer(office, player, 10, 26, false);
     }
 
     private static void seedOfficeLoreChest(ServerLevel office, ServerPlayer player) {
@@ -938,6 +990,9 @@ public final class UnderWorldEventDirector {
         if (event.getTo().equals(ModDimensions.THE_VOID)) {
             ModDimensions.ensureTheVoidSpawnStructures(player.serverLevel());
         }
+        if (event.getTo().equals(ModDimensions.THE_OFFICE)) {
+            OFFICE_ENTRY_TICK.put(player.getUUID(), player.serverLevel().getGameTime());
+        }
         if (event.getFrom().equals(ModDimensions.MAZE)) {
             MinecraftServer server = player.getServer();
             ServerLevel maze = server != null ? server.getLevel(ModDimensions.MAZE) : null;
@@ -951,6 +1006,64 @@ public final class UnderWorldEventDirector {
         }
         UNDER_VOID_CROSS_TICKS.remove(player.getUUID());
         syncTruthHudForPlayerDimension(player);
+        teleportTamedWorkers(player, event.getFrom(), event.getTo());
+    }
+
+    /**
+     * A tamed worker travels with his owner.
+     *
+     * <p>He is a pet, so leaving him behind in the dimension he was adopted in made him
+     * unreachable - and once you were gone, The Office? had no worker in it at all, which also
+     * throttled the spawn rate for the next visit. This pulls him over on every dimension
+     * change, in both directions, and drops him beside the player on arrival.
+     */
+    private static void teleportTamedWorkers(ServerPlayer player, ResourceKey<Level> from, ResourceKey<Level> to) {
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            return;
+        }
+        ServerLevel target = server.getLevel(to);
+        ServerLevel origin = server.getLevel(from);
+        if (target == null) {
+            return;
+        }
+        UUID owner = player.getUUID();
+        schedule(2, () -> {
+            ServerLevel destination = player.serverLevel();
+            List<WorkerEntity> pets = new ArrayList<>();
+            if (origin != null) {
+                pets.addAll(origin.getEntitiesOfClass(WorkerEntity.class,
+                        AABB.ofSize(player.position(), 96.0D, 64.0D, 96.0D),
+                        w -> w.isTame() && owner.equals(w.getOwnerUUID())));
+            }
+            // if the chunk he was standing in is not loaded any more, look him up in the new one
+            if (pets.isEmpty()) {
+                pets.addAll(destination.getEntitiesOfClass(WorkerEntity.class,
+                        AABB.ofSize(player.position(), 96.0D, 64.0D, 96.0D),
+                        w -> w.isTame() && owner.equals(w.getOwnerUUID())));
+            }
+            for (WorkerEntity pet : pets) {
+                if (pet.level() == destination) {
+                    if (pet.distanceToSqr(player) > 12.0D * 12.0D) {
+                        pet.teleportTo(player.getX() + 1.2D, player.getY(), player.getZ() + 1.2D);
+                    }
+                    continue;
+                }
+                WorkerEntity moved = (WorkerEntity) pet.changeDimension(destination);
+                if (moved == null) {
+                    continue;
+                }
+                moved.setPersistenceRequired();
+                moved.setTarget(null);
+                moved.moveTo(player.getX() + 1.2D, player.getY(), player.getZ() + 1.2D,
+                        player.getYRot(), 0.0F);
+                moved.teleportTo(player.getX() + 1.2D, player.getY(), player.getZ() + 1.2D);
+                destination.sendParticles(ParticleTypes.PORTAL, moved.getX(), moved.getY() + 1.0D, moved.getZ(),
+                        18, 0.4D, 0.7D, 0.4D, 0.15D);
+                destination.playSound(null, moved.blockPosition(), ModSounds.WORKER_BEEP.get(),
+                        SoundSource.NEUTRAL, 0.8F, 1.5F);
+            }
+        });
     }
 
     @SubscribeEvent
@@ -1141,6 +1254,9 @@ public final class UnderWorldEventDirector {
             tickVoidcraftDimension(server);
             tickPlaygroundDimension(server);
             tickTheHouseDimension(server);
+        }
+        // worker gets his own, much faster check: he is meant to turn up, not to be a lottery
+        if (server.getTickCount() % 20 == 0) {
             tickTheOfficeDimension(server);
         }
 

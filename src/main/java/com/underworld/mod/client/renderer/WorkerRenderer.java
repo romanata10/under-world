@@ -10,6 +10,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
+import com.mojang.math.Axis;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 import software.bernie.geckolib.renderer.GeoEntityRenderer;
 import software.bernie.geckolib.renderer.layer.AutoGlowingGeoLayer;
@@ -38,7 +41,31 @@ public class WorkerRenderer extends GeoEntityRenderer<WorkerEntity> {
     public void render(WorkerEntity entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource bufferSource, int packedLight) {
         super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);
+        this.renderHeldItem(entity, poseStack, bufferSource, packedLight);
         this.renderNameTag(entity, poseStack, bufferSource);
+    }
+
+    /**
+     * Whatever his owner handed him, drawn in his right hand. The rig has a hand_r bone at
+     * roughly hip height, x -5.2, y 7 - so the item is anchored there and swung slightly
+     * forward the way a held tool sits in a player's hand.
+     */
+    private void renderHeldItem(WorkerEntity entity, PoseStack poseStack, MultiBufferSource bufferSource,
+                                int packedLight) {
+        ItemStack held = entity.getHeldItem();
+        if (held.isEmpty()) {
+            return;
+        }
+        poseStack.pushPose();
+        // GeckoLib renders in model space: 16 units per block, so divide by 16.
+        poseStack.translate(-5.2F / 16.0F, 7.1F / 16.0F, 0.0F);
+        poseStack.mulPose(Axis.YP.rotationDegrees(90.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(-50.0F));
+        poseStack.scale(0.85F, 0.85F, 0.85F);
+        Minecraft.getInstance().getItemRenderer().renderStatic(held, ItemDisplayContext.THIRD_PERSON_RIGHT_HAND,
+                packedLight, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
+                poseStack, bufferSource, entity.level(), entity.getId());
+        poseStack.popPose();
     }
 
     private void renderNameTag(WorkerEntity entity, PoseStack poseStack, MultiBufferSource bufferSource) {

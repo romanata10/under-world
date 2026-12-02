@@ -33,6 +33,7 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -66,6 +67,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
     private static final RawAnimation ANIM_RUN = RawAnimation.begin().thenLoop("move.run");
     private static final RawAnimation ANIM_STRIKE = RawAnimation.begin().thenPlay("misc.strike");
     private static final RawAnimation ANIM_STRIKE_PLUG = RawAnimation.begin().thenPlay("misc.strike_plug");
+    private static final RawAnimation ANIM_TAIL_WAG = RawAnimation.begin().thenLoop("misc.tail_wag");
 
     private final AnimatableInstanceCache animCache = GeckoLibUtil.createInstanceCache(this);
 
@@ -106,6 +108,12 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
     /** Rare ":)" moments are timed server side; this is the countdown, synced for the renderer. */
     private static final EntityDataAccessor<Integer> DATA_SMILE_TICKS =
             SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.INT);
+    /** The sword (or anything else) his owner put in his hand. */
+    private static final EntityDataAccessor<ItemStack> DATA_HELD =
+            SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.ITEM_STACK);
+    /** Countdown for the "madly wagging tail" after a pat or a redstone snack. */
+    private static final EntityDataAccessor<Integer> DATA_LASH =
+            SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.INT);
 
     @Nullable
     private Vec3 noiseTarget = null;
@@ -139,6 +147,8 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         this.entityData.define(DATA_RUNNING, false);
         this.entityData.define(DATA_FACE, SCREEN_CALM);
         this.entityData.define(DATA_SMILE_TICKS, 0);
+        this.entityData.define(DATA_HELD, ItemStack.EMPTY);
+        this.entityData.define(DATA_LASH, 0);
     }
 
     /** True while he is sprinting at a noise — the screen flickers and the tail whips. */
@@ -181,6 +191,47 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         return this.getWorkerState() == STATE_FRIENDLY || this.getOwnerUUID() != null;
     }
 
+    // ------------------------------------------------------------------ pet extras
+
+    /** True while he is holding the sword his owner handed him. */
+    public boolean isArmed() {
+        return !this.entityData.get(DATA_HELD).isEmpty();
+    }
+
+    public ItemStack getHeldItem() {
+        return this.entityData.get(DATA_HELD);
+    }
+
+    public void setHeldItem(ItemStack stack) {
+        this.entityData.set(DATA_HELD, stack.copy());
+    }
+
+    /** How long the current burst of tail-lashing has left, in ticks. */
+    public int getLashTicks() {
+        return this.entityData.get(DATA_LASH);
+    }
+
+    public void setLashTicks(int ticks) {
+        this.entityData.set(DATA_LASH, ticks);
+    }
+
+    /** A pat: hearts on the tube, tail thrashing, and a happy beep. */
+    public void reactToPetting(@Nullable Player byWhom) {
+        this.setScreenFace(SCREEN_SMILE_HEART);
+        this.setSmileTicks(70 + this.random.nextInt(30));
+        this.setLashTicks(90);
+        if (this.level() instanceof ServerLevel sl) {
+            sl.playSound(null, this.blockPosition(), ModSounds.WORKER_BEEP.get(),
+                    SoundSource.NEUTRAL, 0.85F, 1.6F);
+            sl.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 1.7D, this.getZ(),
+                    6, 0.35D, 0.3D, 0.35D, 0.02D);
+            this.level().broadcastEntityEvent(this, (byte) 7);
+        }
+        if (byWhom != null) {
+            this.getLookControl().setLookAt(byWhom, 30.0F, 30.0F);
+        }
+    }
+
     public int getWorkerState() {
         return this.entityData.get(DATA_STATE);
     }
@@ -202,6 +253,10 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         super.addAdditionalSaveData(tag);
         tag.putInt("WorkerState", this.getWorkerState());
         tag.putInt("WorkerHuntTicks", this.huntTicks);
+        ItemStack held = this.getHeldItem();
+        if (!held.isEmpty()) {
+            tag.put("WorkerHeld", held.save(new CompoundTag()));
+        }
     }
 
     @Override
@@ -209,6 +264,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         super.readAdditionalSaveData(tag);
         this.setWorkerState(tag.getInt("WorkerState"));
         this.huntTicks = tag.getInt("WorkerHuntTicks");
+        this.setHeldItem(tag.contains("WorkerHeld") ? ItemStack.of(tag.getCompound("WorkerHeld")) : ItemStack.EMPTY);
     }
 
     @Override
@@ -242,11 +298,24 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
                 target -> this.isTame() && target instanceof Enemy && !(target instanceof WorkerEntity)));
     }
 
-    /** The whole taming mechanic: right-click with redstone, but only if the secret option is on. */
+    /**
+     * Everything a player can do to him with a right click.
+     *
+     * <ul>
+     *   <li>not tamed + redstone (secret config) - adoption;</li>
+     *   <li>tamed + sneaking - a pat: hearts, a happy beep and a thrashing tail;</li>
+     *   <li>tamed + redstone - a snack: he heals and squeaks;</li>
+     *   <li>tamed + a weapon or tool - he takes it and will swing it at whatever you hit;</li>
+     *   <li>tamed + empty hand - give his weapon back.</li>
+     * </ul>
+     */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
-        if (!this.level().isClientSide && UnderWorldConfigHolder.isWorkerTameableEnabled()
-                && !this.isTame() && player.getItemInHand(hand).is(Items.REDSTONE)) {
+        ItemStack held = player.getItemInHand(hand);
+        boolean owner = this.isOwnedBy(player);
+
+        if (!this.level().isClientSide && !this.isTame()
+                && UnderWorldConfigHolder.isWorkerTameableEnabled() && held.is(Items.REDSTONE)) {
             this.setOwnerUUID(player.getUUID());
             this.tame(player);
             this.setWorkerState(STATE_FRIENDLY);
@@ -256,10 +325,91 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
             this.setScreenFace(SCREEN_SMILE_HEART);
             this.setSmileTicks(60);
             this.level().broadcastEntityEvent(this, (byte) 7); // hearts
-            player.getItemInHand(hand).shrink(1);
+            held.shrink(1);
             return InteractionResult.SUCCESS;
         }
+
+        if (!this.isTame() || !owner) {
+            return super.mobInteract(player, hand);
+        }
+
+        // --- petting: crouch + right click -------------------------------------
+        if (player.isCrouching()) {
+            this.reactToPetting(player);
+            if (!this.level().isClientSide) {
+                this.level().playSound(null, this.blockPosition(), ModSounds.WORKER_HAPPY.get(),
+                        SoundSource.NEUTRAL, 0.6F, 1.75F);
+            }
+            return InteractionResult.sidedSuccess(this.level().isClientSide);
+        }
+
+        if (this.level().isClientSide) {
+            return InteractionResult.SUCCESS;
+        }
+
+        // --- redstone snack: heals him, and he is very pleased about it ---------
+        if (held.is(Items.REDSTONE)) {
+            float before = this.getHealth();
+            this.heal(8.0F);
+            held.shrink(1);
+            boolean healed = this.getHealth() > before;
+            this.level().playSound(null, this.blockPosition(), ModSounds.WORKER_BEEP.get(),
+                    SoundSource.NEUTRAL, 1.0F, healed ? 1.7F : 1.2F);
+            this.setLashTicks(Math.max(this.getLashTicks(), 60));
+            if (healed) {
+                this.setScreenFace(SCREEN_SMILE_HEART);
+                this.setSmileTicks(60);
+            }
+            if (this.level() instanceof ServerLevel snackLevel) {
+                snackLevel.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 1.7D, this.getZ(),
+                        3, 0.3D, 0.25D, 0.3D, 0.02D);
+            }
+            return InteractionResult.SUCCESS;
+        }
+
+        // --- hand him a weapon ------------------------------------------------
+        if (isWeapon(held)) {
+            ItemStack previous = this.getHeldItem();
+            this.setHeldItem(held.copyWithCount(1));
+            held.shrink(1);
+            if (!previous.isEmpty()) {
+                if (!player.getInventory().add(previous)) {
+                    player.drop(previous, false);
+                }
+            }
+            this.level().playSound(null, this.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON,
+                    SoundSource.NEUTRAL, 0.9F, 1.3F);
+            this.setScreenFace(SCREEN_SMILE_D);
+            this.setSmileTicks(40);
+            return InteractionResult.SUCCESS;
+        }
+
+        // --- empty hand: take the weapon back ---------------------------------
+        if (held.isEmpty() && this.isArmed()) {
+            ItemStack previous = this.getHeldItem();
+            this.setHeldItem(ItemStack.EMPTY);
+            if (!player.getInventory().add(previous)) {
+                player.drop(previous, false);
+            }
+            this.level().playSound(null, this.blockPosition(), SoundEvents.ITEM_PICKUP,
+                    SoundSource.NEUTRAL, 0.7F, 1.1F);
+            return InteractionResult.SUCCESS;
+        }
+
         return super.mobInteract(player, hand);
+    }
+
+    /** Anything pointy: swords, axes, tridents, and the usual tools. */
+    private static boolean isWeapon(ItemStack stack) {
+        if (stack.isEmpty()) {
+            return false;
+        }
+        return stack.getItem() instanceof net.minecraft.world.item.SwordItem
+                || stack.getItem() instanceof net.minecraft.world.item.AxeItem
+                || stack.getItem() instanceof net.minecraft.world.item.TridentItem
+                || stack.getItem() instanceof net.minecraft.world.item.DiggerItem
+                || stack.getItem() == Items.BOW
+                || stack.getItem() == Items.CROSSBOW;
     }
 
     @Override
@@ -395,6 +545,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
                 this.noiseMemory = 0;
             }
         } else if (friendly) {
+            this.tickPet(sl);
             // A tamed worker only "runs" while he is actually chasing something down.
             this.setRunning(this.getTarget() != null && this.distanceToSqr(this.getTarget()) < 12.0D);
         }
@@ -428,6 +579,97 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
      * The catch. Every other hit skips the hands entirely and drives the plug on the end of
      * his tail into whoever made the noise.
      */
+    /**
+     * Pet behaviour that vanilla goals cannot express: he piles onto whatever his owner is
+     * currently hitting, and he swings the weapon he was given.
+     */
+    private void tickPet(ServerLevel sl) {
+        if (this.getLashTicks() > 0) {
+            this.setLashTicks(this.getLashTicks() - 1);
+        }
+
+        Player owner = this.getOwner() instanceof Player p ? p : null;
+        if (owner == null) {
+            return;
+        }
+
+        // If he gets left behind (a fast player, a portal, a chunk he could not walk through),
+        // he finds his way back to his owner instead of becoming permanent office furniture.
+        if (this.distanceToSqr(owner) > 32.0D * 32.0D) {
+            this.getNavigation().stop();
+            this.setTarget(null);
+            this.teleportTo(owner.getX() + 1.0D, owner.getY(), owner.getZ() + 1.0D);
+            sl.playSound(null, this.blockPosition(), ModSounds.WORKER_BEEP.get(), SoundSource.NEUTRAL, 0.6F, 1.7F);
+            return;
+        }
+
+        LivingEntity attackersTarget = owner.getLastHurtMob();
+        LivingEntity current = this.getTarget();
+
+        // "hit what I hit": if the owner damaged something, that is his target now
+        if (attackersTarget != null && attackersTarget.isAlive() && attackersTarget != owner
+                && !(attackersTarget instanceof Player)
+                && this.distanceToSqr(attackersTarget) < 40.0D * 40.0D
+                && (current == null || !current.isAlive()
+                    || current != attackersTarget && current.distanceToSqr(owner) > 24.0D * 24.0D)) {
+            this.setTarget(attackersTarget);
+            current = attackersTarget;
+        }
+
+        if (current == null || !current.isAlive()) {
+            return;
+        }
+        if (current instanceof Player || current instanceof WorkerEntity) {
+            this.setTarget(null);
+            return;
+        }
+
+        // close the distance quickly and hit it himself
+        double distSq = this.distanceToSqr(current);
+        if (distSq > 3.0D * 3.0D) {
+            this.getNavigation().moveTo(current, 1.45D);
+        } else {
+            this.getNavigation().stop();
+            this.getLookControl().setLookAt(current, 30.0F, 30.0F);
+            if (this.attackCooldown <= 0) {
+                this.attackCooldown = 18;
+                this.triggerAnim("Actions", this.plugKillToggle ? "strike_plug" : "strike");
+                this.plugKillToggle = !this.plugKillToggle;
+                if (current.hurt(this.damageSources().mobAttack(this),
+                        this.armedDamage((float) this.getAttributeValue(Attributes.ATTACK_DAMAGE)))) {
+                    sl.sendParticles(this.isArmed() ? ParticleTypes.CRIT : ParticleTypes.DAMAGE_INDICATOR,
+                            current.getX(), current.getY() + current.getBbHeight() * 0.5D, current.getZ(),
+                            this.isArmed() ? 12 : 5, 0.3D, 0.3D, 0.3D, 0.06D);
+                    if (this.isArmed()) {
+                        sl.playSound(null, current.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP,
+                                SoundSource.NEUTRAL, 0.9F, 1.1F);
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * His own damage plus whatever he is holding. A held sword contributes its attack
+     * damage the same way it would for a player, so an iron sword genuinely hits harder
+     * than a wooden one.
+     */
+    private float armedDamage(float base) {
+        ItemStack held = this.getHeldItem();
+        if (held.isEmpty()) {
+            return base;
+        }
+        float bonus = 0.0F;
+        if (held.getItem() instanceof net.minecraft.world.item.TieredItem tiered) {
+            bonus = tiered.getTier().getAttackDamageBonus() + 1.0F;
+        } else if (held.getItem() == Items.TRIDENT) {
+            bonus = 8.0F;
+        } else if (held.getItem() == Items.BOW || held.getItem() == Items.CROSSBOW) {
+            bonus = 1.5F;
+        }
+        return base + bonus;
+    }
+
     private void grabPlayer(ServerLevel sl, ServerPlayer p) {
         this.plugKillToggle = !this.plugKillToggle;
         if (this.plugKillToggle) {
@@ -440,7 +682,8 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         } else {
             this.triggerAnim("Actions", "strike");
             sl.playSound(null, p.blockPosition(), ModSounds.WORKER_STRIKE.get(), SoundSource.HOSTILE, 1.9F, 1.1F);
-            p.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE));
+            p.hurt(this.damageSources().mobAttack(this),
+                    this.armedDamage((float) this.getAttributeValue(Attributes.ATTACK_DAMAGE)));
             sl.sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2D, p.getZ(), 14, 0.35D, 0.5D, 0.35D, 0.08D);
         }
     }
@@ -609,6 +852,10 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "State", 3, state -> {
+            // After a pat or a redstone snack his tail goes wild for a few seconds.
+            if (this.getLashTicks() > 0) {
+                return state.setAndContinue(ANIM_TAIL_WAG);
+            }
             if (this.isRunning() && state.isMoving()) {
                 return state.setAndContinue(ANIM_RUN);
             }

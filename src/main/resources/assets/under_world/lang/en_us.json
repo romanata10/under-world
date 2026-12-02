@@ -1075,5 +1075,8 @@
   "block.under_world.office_desk": "Office Desk",
   "item.under_world.office_desk": "Office Desk",
   "block.under_world.office_monitor": "Dead Office Monitor",
-  "item.under_world.office_monitor": "Dead Office Monitor"
+  "item.under_world.office_monitor": "Dead Office Monitor",
+  "subtitles.under_world.worker_beep": "worker chirps happily",
+  "subtitles.under_world.worker_happy": "worker squeaks with joy",
+  "message.under_world.worker_arrived": "Somewhere in the office, something starts listening."
 }
