@@ -871,5 +871,8 @@
   "block.under_world.office_desk": "Офисный стол",
   "item.under_world.office_desk": "Офисный стол",
   "block.under_world.office_monitor": "Мёртвый офисный монитор",
-  "item.under_world.office_monitor": "Мёртвый офисный монитор"
+  "item.under_world.office_monitor": "Мёртвый офисный монитор",
+  "subtitles.under_world.worker_beep": "worker довольно пищит",
+  "subtitles.under_world.worker_happy": "worker радостно пищит",
+  "message.under_world.worker_arrived": "Где-то в офисе что-то начинает слушать."
 }

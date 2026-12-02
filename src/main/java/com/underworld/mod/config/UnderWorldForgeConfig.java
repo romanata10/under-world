@@ -108,6 +108,7 @@ public final class UnderWorldForgeConfig {
 
         public final ForgeConfigSpec.BooleanValue workerEnabled;
         public final ForgeConfigSpec.DoubleValue workerSpawnChance;
+        public final ForgeConfigSpec.IntValue workerSpawnDelaySeconds;
         public final ForgeConfigSpec.BooleanValue workerBreakBlocks;
         public final ForgeConfigSpec.BooleanValue workerTameable;
 
@@ -439,6 +440,9 @@ public final class UnderWorldForgeConfig {
             this.workerBreakBlocks = builder
                     .comment("Allows worker to break blocks toward the sounds he heard.")
                     .define("workerBreakBlocks", true);
+            this.workerSpawnDelaySeconds = builder
+                    .comment("Seconds after entering The Office? before worker may appear.")
+                    .defineInRange("workerSpawnDelaySeconds", 8, 0, 120);
             this.workerTameable = builder
                     .comment("???")
                     .define("workerTameable", false);
