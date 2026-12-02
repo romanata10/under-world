@@ -360,8 +360,10 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
                 this.setScreenFace(SCREEN_SMILE_HEART);
                 this.setSmileTicks(60);
             }
-            this.level().sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 1.7D, this.getZ(),
-                    3, 0.3D, 0.25D, 0.3D, 0.02D);
+            if (this.level() instanceof ServerLevel snackLevel) {
+                snackLevel.sendParticles(ParticleTypes.HEART, this.getX(), this.getY() + 1.7D, this.getZ(),
+                        3, 0.3D, 0.25D, 0.3D, 0.02D);
+            }
             return InteractionResult.SUCCESS;
         }
 
@@ -375,7 +377,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
                     player.drop(previous, false);
                 }
             }
-            this.level().playSound(null, this.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON.get(),
+            this.level().playSound(null, this.blockPosition(), SoundEvents.ARMOR_EQUIP_IRON,
                     SoundSource.NEUTRAL, 0.9F, 1.3F);
             this.setScreenFace(SCREEN_SMILE_D);
             this.setSmileTicks(40);
@@ -389,7 +391,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
             if (!player.getInventory().add(previous)) {
                 player.drop(previous, false);
             }
-            this.level().playSound(null, this.blockPosition(), SoundEvents.ITEM_PICKUP.get(),
+            this.level().playSound(null, this.blockPosition(), SoundEvents.ITEM_PICKUP,
                     SoundSource.NEUTRAL, 0.7F, 1.1F);
             return InteractionResult.SUCCESS;
         }
