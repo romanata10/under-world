@@ -38,15 +38,22 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * worker — the_computer_boy_: a former player whose head became a CRT monitor,
- * with a long tail ending in a wall plug. He is completely blind but hears almost
- * everything, so The Office? has to be crossed in total silence.
+ * worker — the_computer_boy_: a former player wearing a skin whose face is a CRT
+ * monitor. Down his back runs one long cable that ends in a wall plug — a cat tail,
+ * except the tip can be driven into whatever he caught. He is completely blind but
+ * hears almost everything, so The Office? has to be crossed in total silence.
+ *
+ * Screen states: dark when idle, "?" the moment he hears a sound (the tail snaps
+ * straight up at the same time), and it flickers fast while he is sprinting you down.
+ * Kills come in two flavours: a hand strike, or a tail-plug slam.
  */
 public class WorkerEntity extends Monster implements GeoEntity {
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("misc.idle");
     private static final RawAnimation ANIM_WALK = RawAnimation.begin().thenLoop("move.walk");
     private static final RawAnimation ANIM_LISTEN = RawAnimation.begin().thenLoop("misc.listen");
+    private static final RawAnimation ANIM_RUN = RawAnimation.begin().thenLoop("move.run");
     private static final RawAnimation ANIM_STRIKE = RawAnimation.begin().thenPlay("misc.strike");
+    private static final RawAnimation ANIM_STRIKE_PLUG = RawAnimation.begin().thenPlay("misc.strike_plug");
 
     private final AnimatableInstanceCache animCache = GeckoLibUtil.createInstanceCache(this);
 
@@ -58,6 +65,8 @@ public class WorkerEntity extends Monster implements GeoEntity {
             SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_HEARD =
             SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_RUNNING =
+            SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.BOOLEAN);
 
     private final Map<UUID, Double> noiseLevels = new HashMap<>();
     @Nullable
@@ -65,6 +74,7 @@ public class WorkerEntity extends Monster implements GeoEntity {
     private int noiseMemory = 0;
     private int attackCooldown = 0;
     private int huntTicks = 0;
+    private boolean plugKillToggle = false;
 
     public WorkerEntity(EntityType<? extends Monster> type, Level level) {
         super(type, level);
@@ -87,6 +97,21 @@ public class WorkerEntity extends Monster implements GeoEntity {
         super.defineSynchedData();
         this.entityData.define(DATA_STATE, STATE_IDLE);
         this.entityData.define(DATA_HEARD, false);
+        this.entityData.define(DATA_RUNNING, false);
+    }
+
+    /** True while he is sprinting at a noise — the screen flickers and the tail whips. */
+    public boolean isRunning() {
+        return this.entityData.get(DATA_RUNNING);
+    }
+
+    public void setRunning(boolean running) {
+        this.entityData.set(DATA_RUNNING, running);
+    }
+
+    /** Anything lit on the screen at all: the "?" texture swaps in. */
+    public boolean isAlert() {
+        return this.hasHeardSomething() || this.getWorkerState() != STATE_IDLE;
     }
 
     public int getWorkerState() {
@@ -184,6 +209,7 @@ public class WorkerEntity extends Monster implements GeoEntity {
         if (this.noiseMemory <= 0) {
             this.noiseTarget = null;
             this.setHeard(false);
+            this.setRunning(false);
             if (this.getWorkerState() != STATE_IDLE) {
                 this.setWorkerState(STATE_IDLE);
                 this.huntTicks = 0;
@@ -196,6 +222,7 @@ public class WorkerEntity extends Monster implements GeoEntity {
             double dist = this.position().distanceTo(this.noiseTarget);
             this.setWorkerState(dist < 12.0D ? STATE_HUNTING : STATE_SEARCHING);
             this.huntTicks++;
+            this.setRunning(dist < 18.0D);
             this.getNavigation().moveTo(this.noiseTarget.x, this.noiseTarget.y, this.noiseTarget.z, 1.55D);
             if (this.horizontalCollision && this.onGround()) {
                 this.jumpFromGround();
@@ -210,10 +237,22 @@ public class WorkerEntity extends Monster implements GeoEntity {
             if (p.isCreative() || p.isSpectator() || !p.isAlive()) continue;
             if (this.distanceToSqr(p) <= 2.35D * 2.35D && this.attackCooldown <= 0 && !p.isCrouching()) {
                 this.attackCooldown = 24;
-                p.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE));
-                sl.playSound(null, p.blockPosition(), ModSounds.WORKER_STRIKE.get(), SoundSource.HOSTILE, 1.9F, 1.1F);
-                this.triggerAnim("Actions", "strike");
-                sl.sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2D, p.getZ(), 14, 0.35D, 0.5D, 0.35D, 0.08D);
+                // Alternate: every other catch he skips the hands entirely and drives the
+                // plug on the end of his tail into them. Sparks, no fist.
+                this.plugKillToggle = !this.plugKillToggle;
+                if (this.plugKillToggle) {
+                    this.triggerAnim("Actions", "strike_plug");
+                    sl.playSound(null, p.blockPosition(), ModSounds.WORKER_STRIKE.get(), SoundSource.HOSTILE, 1.9F, 0.75F);
+                    sl.playSound(null, p.blockPosition(), ModSounds.WORKER_TAIL.get(), SoundSource.HOSTILE, 1.6F, 1.5F);
+                    p.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.25F);
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1.0D, p.getZ(),
+                            26, 0.45D, 0.6D, 0.45D, 0.22D);
+                } else {
+                    this.triggerAnim("Actions", "strike");
+                    sl.playSound(null, p.blockPosition(), ModSounds.WORKER_STRIKE.get(), SoundSource.HOSTILE, 1.9F, 1.1F);
+                    p.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE));
+                    sl.sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2D, p.getZ(), 14, 0.35D, 0.5D, 0.35D, 0.08D);
+                }
             }
         }
 
@@ -224,7 +263,7 @@ public class WorkerEntity extends Monster implements GeoEntity {
         if (this.tickCount % 50 == 0) {
             sl.playSound(null, this.blockPosition(), ModSounds.WORKER_TAIL.get(), SoundSource.HOSTILE, 0.9F, 0.9F);
         }
-        if (this.tickCount % 8 == 0) {
+        if (this.tickCount % 8 == 0 && (this.isRunning() || this.isAlert())) {
             sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 0.4D, this.getZ(),
                     1, 0.4D, 0.1D, 0.4D, 0.01D);
         }
@@ -335,16 +374,20 @@ public class WorkerEntity extends Monster implements GeoEntity {
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
         controllers.add(new AnimationController<>(this, "State", 3, state -> {
+            if (this.isRunning() && state.isMoving()) {
+                return state.setAndContinue(ANIM_RUN);
+            }
             if (state.isMoving()) {
                 return state.setAndContinue(ANIM_WALK);
             }
-            if (this.hasHeardSomething() || this.getWorkerState() == STATE_SEARCHING) {
+            if (this.isAlert()) {
                 return state.setAndContinue(ANIM_LISTEN);
             }
             return state.setAndContinue(ANIM_IDLE);
         }));
         controllers.add(new AnimationController<>(this, "Actions", state -> software.bernie.geckolib.core.object.PlayState.STOP)
-                .triggerableAnim("strike", ANIM_STRIKE));
+                .triggerableAnim("strike", ANIM_STRIKE)
+                .triggerableAnim("strike_plug", ANIM_STRIKE_PLUG));
     }
 
     @Override
