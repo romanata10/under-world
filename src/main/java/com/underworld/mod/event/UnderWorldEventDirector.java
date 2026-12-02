@@ -36,6 +36,7 @@ import com.underworld.mod.registry.ModDimensions;
 import com.underworld.mod.registry.ModEntities;
 import com.underworld.mod.registry.ModFluids;
 import com.underworld.mod.registry.ModSounds;
+import com.underworld.mod.util.NoiseEvents;
 import com.underworld.mod.world.CoralReefTimeManager;
 import com.underworld.mod.world.FunWorldTimeManager;
 import com.underworld.mod.world.UnderWorldSavedData;
@@ -84,6 +85,7 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.ItemStack;
@@ -358,9 +360,10 @@ public final class UnderWorldEventDirector {
             if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
                 continue;
             }
-            AABB nearby = AABB.ofSize(player.position(), 80.0D, 32.0D, 80.0D);
+            // worker is unique inside The Office?: one of him in the whole dimension, ever.
             if (UnderWorldConfigHolder.isWorkerEnabled()
-                    && office.getEntitiesOfClass(WorkerEntity.class, nearby).isEmpty()
+                    && office.getEntitiesOfClass(WorkerEntity.class,
+                            AABB.ofSize(player.position(), 4096.0D, 512.0D, 4096.0D)).isEmpty()
                     && office.getRandom().nextDouble() < UnderWorldConfigHolder.getWorkerSpawnChance()) {
                 BlockPos spot = findSpawnPosAroundPlayer(office, player, 16, 30, false);
                 if (spot != null) {
@@ -578,6 +581,12 @@ public final class UnderWorldEventDirector {
     public static void onBlockBreak(final BlockEvent.BreakEvent event) {
         if (event.getPlayer() != null && ModDimensions.isUnderVoid(event.getPlayer().level())) {
             event.setCanceled(true);
+            return;
+        }
+        // Breaking a block is the loudest thing a player can do in The Office?.
+        if (event.getPlayer() != null && !event.getPlayer().isCreative()
+                && event.getLevel() instanceof ServerLevel serverLevel) {
+            NoiseEvents.report(serverLevel, Vec3.atCenterOf(event.getPos()), NoiseEvents.BREAK_BLOCK);
         }
     }
 
@@ -601,6 +610,10 @@ public final class UnderWorldEventDirector {
 
     @SubscribeEvent
     public static void onBlockPlace(final BlockEvent.EntityPlaceEvent event) {
+        if (event.getEntity() instanceof Player player && !player.isCreative()
+                && event.getLevel() instanceof ServerLevel serverLevel) {
+            NoiseEvents.report(serverLevel, Vec3.atCenterOf(event.getPos()), NoiseEvents.PLACE_BLOCK);
+        }
         if (event.getLevel() instanceof Level level && ModDimensions.isOldCity(level)) {
             if (event.getPlacedBlock().is(Blocks.FIRE)
                     || event.getPlacedBlock().is(Blocks.SOUL_FIRE)

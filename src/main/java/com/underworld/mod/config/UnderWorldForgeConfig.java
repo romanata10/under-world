@@ -109,6 +109,7 @@ public final class UnderWorldForgeConfig {
         public final ForgeConfigSpec.BooleanValue workerEnabled;
         public final ForgeConfigSpec.DoubleValue workerSpawnChance;
         public final ForgeConfigSpec.BooleanValue workerBreakBlocks;
+        public final ForgeConfigSpec.BooleanValue workerTameable;
 
         public final ForgeConfigSpec.BooleanValue theJoyEnabled;
         public final ForgeConfigSpec.DoubleValue theJoySpawnChance;
@@ -438,6 +439,9 @@ public final class UnderWorldForgeConfig {
             this.workerBreakBlocks = builder
                     .comment("Allows worker to break blocks toward the sounds he heard.")
                     .define("workerBreakBlocks", true);
+            this.workerTameable = builder
+                    .comment("???")
+                    .define("workerTameable", false);
             builder.pop();
 
             builder.push("dimensions");
