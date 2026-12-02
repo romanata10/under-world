@@ -16,7 +16,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -28,7 +27,10 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
 import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Items;
@@ -121,7 +123,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return TamableAnimal.createAnimalAttributes()
+        return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 60.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.29D)
                 .add(Attributes.ATTACK_DAMAGE, 4.0D)
@@ -165,6 +167,10 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
     /** > 0 while one of the little smiley faces is held on the screen. */
     public int getSmileTicks() {
         return this.entityData.get(DATA_SMILE_TICKS);
+    }
+
+    public void setSmileTicks(int ticks) {
+        this.entityData.set(DATA_SMILE_TICKS, ticks);
     }
 
     public boolean isSmiling() {
@@ -213,14 +219,14 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.45D, true) {
             @Override
             public boolean canUse() {
-                return WorkerEntity.this.isTamed() && super.canUse();
+                return WorkerEntity.this.isTame() && super.canUse();
             }
         });
         this.goalSelector.addGoal(2, new FollowOwnerGoal(this, 1.35D, 6.0F, 3.0F, false));
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F) {
             @Override
             public boolean canUse() {
-                return WorkerEntity.this.isTamed() && super.canUse();
+                return WorkerEntity.this.isTame() && super.canUse();
             }
         });
         this.targetSelector.addGoal(1, new OwnerHurtByTargetGoal(this));
@@ -228,19 +234,19 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         this.targetSelector.addGoal(3, new HurtByTargetGoal(this) {
             @Override
             public boolean canUse() {
-                return WorkerEntity.this.isTamed() && super.canUse();
+                return WorkerEntity.this.isTame() && super.canUse();
             }
         });
         // Once tamed he goes after anything hostile that comes near his owner.
         this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Mob.class, 5, false, false,
-                target -> this.isTamed() && target instanceof Enemy && !(target instanceof WorkerEntity)));
+                target -> this.isTame() && target instanceof Enemy && !(target instanceof WorkerEntity)));
     }
 
     /** The whole taming mechanic: right-click with redstone, but only if the secret option is on. */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!this.level().isClientSide && UnderWorldConfigHolder.isWorkerTameableEnabled()
-                && !this.isTamed() && player.getItemInHand(hand).is(Items.REDSTONE)) {
+                && !this.isTame() && player.getItemInHand(hand).is(Items.REDSTONE)) {
             this.tame(player);
             this.setWorkerState(STATE_FRIENDLY);
             this.setHeard(false);
