@@ -247,6 +247,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (!this.level().isClientSide && UnderWorldConfigHolder.isWorkerTameableEnabled()
                 && !this.isTame() && player.getItemInHand(hand).is(Items.REDSTONE)) {
+            this.setOwnerUUID(player.getUUID());
             this.tame(player);
             this.setWorkerState(STATE_FRIENDLY);
             this.setHeard(false);
@@ -268,8 +269,24 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
             this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(80.0D);
             this.setHealth(80.0F);
             this.setWorkerState(STATE_FRIENDLY);
+            this.setPersistenceRequired();
+            this.setTarget(null);
+            // he may have been mid-hunt on the player who just adopted him
+            this.noiseTarget = null;
+            this.noiseMemory = 0;
         }
     }
+
+    /** Pets never despawn, and never remember anything hostile about their owner. */
+    @Override
+    public void setOwnerUUID(@Nullable java.util.UUID uuid) {
+        super.setOwnerUUID(uuid);
+        if (uuid != null) {
+            this.setPersistenceRequired();
+            this.setWorkerState(STATE_FRIENDLY);
+        }
+    }
+
 
     @Override
     public boolean canAttack(@Nullable LivingEntity target) {

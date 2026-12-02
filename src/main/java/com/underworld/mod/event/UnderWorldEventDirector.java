@@ -35,6 +35,7 @@ import com.underworld.mod.registry.ModDamageTypes;
 import com.underworld.mod.registry.ModDimensions;
 import com.underworld.mod.registry.ModEntities;
 import com.underworld.mod.registry.ModFluids;
+import com.underworld.mod.block.FunFlowerBlock;
 import com.underworld.mod.registry.ModSounds;
 import com.underworld.mod.util.NoiseEvents;
 import com.underworld.mod.world.CoralReefTimeManager;
@@ -94,6 +95,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.core.Direction;
@@ -121,6 +123,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class UnderWorldEventDirector {
+    private static final java.util.Set<UUID> FUN_FLOWERS_REPAIRED = ConcurrentHashMap.newKeySet();
     private static final String[] AMBIENT_FRIEND_MESSAGES = {
             "hello?",
             "im your friend",
@@ -790,6 +793,10 @@ public final class UnderWorldEventDirector {
         AABB radiusBox = AABB.ofSize(victim.position(), 64.0D, 48.0D, 64.0D);
         for (Entity nearby : originLevel.getEntities(victim, radiusBox, UnderWorldEventDirector::isUnderWorldEntity)) {
             if (nearby instanceof FriendEntity || nearby instanceof TheInfectedEntity || nearby instanceof OlderModelEntity || nearby instanceof HumansEntity) {
+                continue;
+            }
+            // a tamed worker is a pet: it does not follow the player through the warp
+            if (nearby instanceof WorkerEntity worker && worker.isFriendly()) {
                 continue;
             }
             if (nearby instanceof SmileEntity
@@ -1475,6 +1482,39 @@ public final class UnderWorldEventDirector {
         }
     }
 
+    /**
+     * Repairs flowers generated before the fix below existed.
+     *
+     * <p>Older worlds were generated with {@code chunk.setBlockState()} directly, which skips
+     * block-entity creation, so every generated Fun Flower in them is a block with no block
+     * entity - and a {@code BaseEntityBlock} without its block entity renders as nothing at
+     * all. Hand-placed flowers were always fine, which is exactly the bug players reported.
+     * This walks the chunks around the player once and gives any stranded flower its block
+     * entity back, so old worlds heal as people walk through them.
+     */
+    private static void repairFunFlowers(ServerLevel level, ServerPlayer player) {
+        BlockPos center = player.blockPosition();
+        List<BlockEntity> missing = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                net.minecraft.world.level.chunk.LevelChunk chunk =
+                        level.getChunk(center.getX() / 16 + dx, center.getZ() / 16 + dz);
+                chunk.findBlocks(state -> state.getBlock() instanceof FunFlowerBlock,
+                        (pos, state) -> {
+                            if (chunk.getBlockEntity(pos) == null) {
+                                BlockEntity be = ((FunFlowerBlock) state.getBlock()).newBlockEntity(pos, state);
+                                if (be != null) {
+                                    missing.add(be);
+                                }
+                            }
+                        });
+            }
+        }
+        for (BlockEntity be : missing) {
+            level.setBlockEntity(be);
+        }
+    }
+
     private static void tickFunWorld(MinecraftServer server) {
         if (UnderWorldConfigHolder.get() != null && !UnderWorldConfigHolder.get().dimensions.eyesOfFunEnabled.get()) {
             return;
@@ -1491,6 +1531,11 @@ public final class UnderWorldEventDirector {
         for (ServerPlayer player : List.copyOf(funLevel.players())) {
             if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
                 continue;
+            }
+            // one-off healing for worlds generated before the flower fix
+            if (!FUN_FLOWERS_REPAIRED.contains(player.getUUID())) {
+                repairFunFlowers(funLevel, player);
+                FUN_FLOWERS_REPAIRED.add(player.getUUID());
             }
             AABB nearby = AABB.ofSize(player.position(), 72.0D, 48.0D, 72.0D);
             int existing = funLevel.getEntitiesOfClass(EyesOfFunEntity.class, nearby).size();
@@ -3178,7 +3223,19 @@ public final class UnderWorldEventDirector {
         return key != null && UnderWorldMod.MOD_ID.equals(key.getNamespace());
     }
 
+    /**
+     * Should this entity be cleaned up because the player just died?
+     *
+     * <p>Tamed pets are never cleaned up, whatever killed the player and however close they
+     * happened to be. worker used to keep a target on the victim while attacking, so the
+     * "this mob was hunting you" check - and the 32-block catch-all - both ate him even when
+     * the player died to a completely different mob. A pet is not a spawn-kill threat, so it
+     * stays where it is.
+     */
     private static boolean shouldVanishOnPlayerDeath(Entity entity, ServerPlayer victim, boolean killedByUnderWorld) {
+        if (entity instanceof WorkerEntity worker && worker.isFriendly()) {
+            return false;
+        }
         if (entity instanceof SmileEntity) {
             return killedByUnderWorld || ModDimensions.isMaze(victim.level());
         }
@@ -3201,6 +3258,9 @@ public final class UnderWorldEventDirector {
         AABB box = AABB.ofSize(player.position(), radius * 2.0D, 32.0D, radius * 2.0D);
         for (Entity nearby : level.getEntities(player, box, UnderWorldEventDirector::isUnderWorldEntity)) {
             if (nearby instanceof FriendEntity || nearby instanceof TheInfectedEntity) {
+                continue;
+            }
+            if (nearby instanceof WorkerEntity worker && worker.isFriendly()) {
                 continue;
             }
             if (nearby instanceof TreeMimicEntity tree && !tree.isAwakened()) {
