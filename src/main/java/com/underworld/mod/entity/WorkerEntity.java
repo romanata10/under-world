@@ -3,6 +3,7 @@ package com.underworld.mod.entity;
 import com.underworld.mod.config.UnderWorldConfigHolder;
 import com.underworld.mod.event.UnderWorldEventDirector;
 import com.underworld.mod.registry.ModSounds;
+import com.underworld.mod.util.NoiseEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -14,13 +15,27 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
-import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.ai.goal.FollowOwnerGoal;
+import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.OwnerHurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.OwnerHurtTargetGoal;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,9 +48,6 @@ import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import javax.annotation.Nullable;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.UUID;
 
 /**
  * worker — the_computer_boy_: a former player wearing a skin whose face is a CRT
@@ -47,7 +59,7 @@ import java.util.UUID;
  * straight up at the same time), and it flickers fast while he is sprinting you down.
  * Kills come in two flavours: a hand strike, or a tail-plug slam.
  */
-public class WorkerEntity extends Monster implements GeoEntity {
+public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
     private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("misc.idle");
     private static final RawAnimation ANIM_WALK = RawAnimation.begin().thenLoop("move.walk");
     private static final RawAnimation ANIM_LISTEN = RawAnimation.begin().thenLoop("misc.listen");
@@ -60,6 +72,27 @@ public class WorkerEntity extends Monster implements GeoEntity {
     public static final int STATE_IDLE = 0;      // volume icon
     public static final int STATE_SEARCHING = 1; // question marks
     public static final int STATE_HUNTING = 2;   // sprinting at the noise
+    public static final int STATE_FRIENDLY = 3;  // tamed, following his owner
+
+    /** Screen variants. Must stay in sync with the texture list in {@code WorkerModel}. */
+    public static final int SCREEN_CALM = 0;
+    public static final int SCREEN_ALERT = 1;      // "?"
+    public static final int SCREEN_LISTEN = 2;     // sound waveform
+    public static final int SCREEN_BANG = 3;       // "!" while chasing
+    public static final int SCREEN_SMILE_D = 4;
+    public static final int SCREEN_SMILE_3 = 5;
+    public static final int SCREEN_SMILE_P = 6;
+    public static final int SCREEN_SMILE_WINK = 7;
+    public static final int SCREEN_SMILE_OWO = 8;
+    public static final int SCREEN_SMILE_HEART = 9;
+    public static final int SCREEN_SMILE_EYES = 10; // the very rare one
+
+    private static final int[] RARE_SMILES = {
+            SCREEN_SMILE_HEART, SCREEN_SMILE_OWO, SCREEN_SMILE_EYES,
+    };
+    private static final int[] COMMON_SMILES = {
+            SCREEN_SMILE_D, SCREEN_SMILE_3, SCREEN_SMILE_P, SCREEN_SMILE_WINK,
+    };
 
     private static final EntityDataAccessor<Integer> DATA_STATE =
             SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.INT);
@@ -67,16 +100,22 @@ public class WorkerEntity extends Monster implements GeoEntity {
             SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_RUNNING =
             SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Which of the little CRT faces is on the tube right now (see SCREEN_* constants). */
+    private static final EntityDataAccessor<Integer> DATA_FACE =
+            SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.INT);
+    /** Rare ":)" moments are timed server side; this is the countdown, synced for the renderer. */
+    private static final EntityDataAccessor<Integer> DATA_SMILE_TICKS =
+            SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.INT);
 
-    private final Map<UUID, Double> noiseLevels = new HashMap<>();
     @Nullable
     private Vec3 noiseTarget = null;
     private int noiseMemory = 0;
     private int attackCooldown = 0;
     private int huntTicks = 0;
     private boolean plugKillToggle = false;
+    private int lastFace = -1;
 
-    public WorkerEntity(EntityType<? extends Monster> type, Level level) {
+    public WorkerEntity(EntityType<? extends WorkerEntity> type, Level level) {
         super(type, level);
         this.xpReward = 0;
         this.setMaxUpStep(1.2F);
@@ -84,7 +123,7 @@ public class WorkerEntity extends Monster implements GeoEntity {
     }
 
     public static AttributeSupplier.Builder createAttributes() {
-        return Monster.createMonsterAttributes()
+        return Mob.createMobAttributes()
                 .add(Attributes.MAX_HEALTH, 60.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.29D)
                 .add(Attributes.ATTACK_DAMAGE, 4.0D)
@@ -98,6 +137,8 @@ public class WorkerEntity extends Monster implements GeoEntity {
         this.entityData.define(DATA_STATE, STATE_IDLE);
         this.entityData.define(DATA_HEARD, false);
         this.entityData.define(DATA_RUNNING, false);
+        this.entityData.define(DATA_FACE, SCREEN_CALM);
+        this.entityData.define(DATA_SMILE_TICKS, 0);
     }
 
     /** True while he is sprinting at a noise — the screen flickers and the tail whips. */
@@ -112,6 +153,32 @@ public class WorkerEntity extends Monster implements GeoEntity {
     /** Anything lit on the screen at all: the "?" texture swaps in. */
     public boolean isAlert() {
         return this.hasHeardSomething() || this.getWorkerState() != STATE_IDLE;
+    }
+
+    /** Which CRT face is showing. See the SCREEN_* constants. */
+    public int getScreenFace() {
+        return this.entityData.get(DATA_FACE);
+    }
+
+    public void setScreenFace(int face) {
+        this.entityData.set(DATA_FACE, face);
+    }
+
+    /** > 0 while one of the little smiley faces is held on the screen. */
+    public int getSmileTicks() {
+        return this.entityData.get(DATA_SMILE_TICKS);
+    }
+
+    public void setSmileTicks(int ticks) {
+        this.entityData.set(DATA_SMILE_TICKS, ticks);
+    }
+
+    public boolean isSmiling() {
+        return this.getScreenFace() >= SCREEN_SMILE_D;
+    }
+
+    public boolean isFriendly() {
+        return this.getWorkerState() == STATE_FRIENDLY || this.getOwnerUUID() != null;
     }
 
     public int getWorkerState() {
@@ -147,36 +214,109 @@ public class WorkerEntity extends Monster implements GeoEntity {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        // Tamed behaviour. Every one of these goals is inert until he actually has an
+        // owner, so an untamed worker in The Office? still hunts purely by sound.
+        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.45D, true) {
+            @Override
+            public boolean canUse() {
+                return WorkerEntity.this.isTame() && super.canUse();
+            }
+        });
+        this.goalSelector.addGoal(2, new FollowOwnerGoal(this, 1.35D, 6.0F, 3.0F, false));
+        this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F) {
+            @Override
+            public boolean canUse() {
+                return WorkerEntity.this.isTame() && super.canUse();
+            }
+        });
+        this.targetSelector.addGoal(1, new OwnerHurtByTargetGoal(this));
+        this.targetSelector.addGoal(2, new OwnerHurtTargetGoal(this));
+        this.targetSelector.addGoal(3, new HurtByTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                return WorkerEntity.this.isTame() && super.canUse();
+            }
+        });
+        // Once tamed he goes after anything hostile that comes near his owner.
+        this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Mob.class, 5, false, false,
+                target -> this.isTame() && target instanceof Enemy && !(target instanceof WorkerEntity)));
+    }
+
+    /** The whole taming mechanic: right-click with redstone, but only if the secret option is on. */
+    @Override
+    public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (!this.level().isClientSide && UnderWorldConfigHolder.isWorkerTameableEnabled()
+                && !this.isTame() && player.getItemInHand(hand).is(Items.REDSTONE)) {
+            this.tame(player);
+            this.setWorkerState(STATE_FRIENDLY);
+            this.setHeard(false);
+            this.noiseTarget = null;
+            this.noiseMemory = 0;
+            this.setScreenFace(SCREEN_SMILE_HEART);
+            this.setSmileTicks(60);
+            this.level().broadcastEntityEvent(this, (byte) 7); // hearts
+            player.getItemInHand(hand).shrink(1);
+            return InteractionResult.SUCCESS;
+        }
+        return super.mobInteract(player, hand);
+    }
+
+    @Override
+    public void setTame(boolean tamed) {
+        super.setTame(tamed);
+        if (tamed) {
+            this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(80.0D);
+            this.setHealth(80.0F);
+            this.setWorkerState(STATE_FRIENDLY);
+        }
+    }
+
+    @Override
+    public boolean canAttack(@Nullable LivingEntity target) {
+        // A tamed worker never turns on players, and never hurts his owner.
+        if (target == null || target instanceof Player) {
+            return false;
+        }
+        if (target instanceof WorkerEntity) {
+            return false;
+        }
+        return super.canAttack(target);
     }
 
     /**
-     * Called from the global sound hook whenever anything loud happens nearby.
+     * Called (through {@link NoiseEvents}) whenever anything loud happens within earshot.
+     *
+     * @param pos      where it happened
+     * @param strength already faded by distance, 0..1
      */
     public void hearNoise(Vec3 pos, double strength) {
         if (this.level().isClientSide || strength <= 0.0D) {
             return;
         }
-        double dist = this.position().distanceTo(pos);
-        if (dist > 42.0D) {
-            return;
-        }
-        double effective = strength * (1.0D - dist / 42.0D);
-        if (effective <= 0.05D) {
+        // Tamed workers still listen, but only for things worth eating: they never
+        // chase their owner and they do not care about quiet footsteps any more.
+        boolean friendly = this.isFriendly();
+        if (friendly && strength < 0.45D) {
             return;
         }
         if (this.noiseTarget == null || this.noiseTarget.distanceTo(pos) > 3.0D) {
             this.noiseTarget = pos;
         }
-        this.noiseMemory = Math.max(this.noiseMemory, 120);
+        // Loud things stay in his head for longer; a faint noise is forgotten quickly.
+        this.noiseMemory = Math.max(this.noiseMemory, (int) (70 + 110 * strength));
         this.setHeard(true);
-        if (effective > 0.35D && this.getWorkerState() != STATE_HUNTING) {
-            this.setWorkerState(STATE_SEARCHING);
+        if (!friendly) {
+            if (strength > 0.30D) {
+                this.setWorkerState(STATE_HUNTING);
+            } else if (this.getWorkerState() == STATE_IDLE) {
+                this.setWorkerState(STATE_SEARCHING);
+            }
         }
         if (this.level() instanceof ServerLevel sl) {
             this.alertAllWorkers(sl);
-        }
-        if (this.level() instanceof ServerLevel sl && this.tickCount % 40 == 0) {
-            sl.playSound(null, this.blockPosition(), ModSounds.WORKER_LISTEN.get(), SoundSource.HOSTILE, 1.0F, 1.05F);
+            if (this.tickCount % 40 == 0) {
+                sl.playSound(null, this.blockPosition(), ModSounds.WORKER_LISTEN.get(), SoundSource.HOSTILE, 1.0F, 1.05F);
+            }
         }
     }
 
@@ -205,24 +345,30 @@ public class WorkerEntity extends Monster implements GeoEntity {
         if (this.noiseMemory > 0) this.noiseMemory--;
 
         this.scanPlayerNoise(sl);
+        this.tickScreen(sl);
+
+        // Tamed: he leaves the hunting duty to the vanilla AI and just follows/bites.
+        boolean friendly = this.isFriendly();
 
         if (this.noiseMemory <= 0) {
             this.noiseTarget = null;
             this.setHeard(false);
             this.setRunning(false);
-            if (this.getWorkerState() != STATE_IDLE) {
+            if (!friendly && this.getWorkerState() != STATE_IDLE) {
                 this.setWorkerState(STATE_IDLE);
                 this.huntTicks = 0;
             }
-            this.getNavigation().stop();
+            if (!friendly) {
+                this.getNavigation().stop();
+            }
             return;
         }
 
-        if (this.noiseTarget != null) {
+        if (this.noiseTarget != null && !friendly) {
             double dist = this.position().distanceTo(this.noiseTarget);
-            this.setWorkerState(dist < 12.0D ? STATE_HUNTING : STATE_SEARCHING);
             this.huntTicks++;
-            this.setRunning(dist < 18.0D);
+            this.setRunning(dist < 20.0D);
+            this.setWorkerState(dist < 12.0D ? STATE_HUNTING : STATE_SEARCHING);
             this.getNavigation().moveTo(this.noiseTarget.x, this.noiseTarget.y, this.noiseTarget.z, 1.55D);
             if (this.horizontalCollision && this.onGround()) {
                 this.jumpFromGround();
@@ -231,33 +377,25 @@ public class WorkerEntity extends Monster implements GeoEntity {
                 this.noiseTarget = null;
                 this.noiseMemory = 0;
             }
+        } else if (friendly) {
+            // A tamed worker only "runs" while he is actually chasing something down.
+            this.setRunning(this.getTarget() != null && this.distanceToSqr(this.getTarget()) < 12.0D);
         }
 
-        for (ServerPlayer p : sl.players()) {
-            if (p.isCreative() || p.isSpectator() || !p.isAlive()) continue;
-            if (this.distanceToSqr(p) <= 2.35D * 2.35D && this.attackCooldown <= 0 && !p.isCrouching()) {
-                this.attackCooldown = 24;
-                // Alternate: every other catch he skips the hands entirely and drives the
-                // plug on the end of his tail into them. Sparks, no fist.
-                this.plugKillToggle = !this.plugKillToggle;
-                if (this.plugKillToggle) {
-                    this.triggerAnim("Actions", "strike_plug");
-                    sl.playSound(null, p.blockPosition(), ModSounds.WORKER_STRIKE.get(), SoundSource.HOSTILE, 1.9F, 0.75F);
-                    sl.playSound(null, p.blockPosition(), ModSounds.WORKER_TAIL.get(), SoundSource.HOSTILE, 1.6F, 1.5F);
-                    p.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.25F);
-                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1.0D, p.getZ(),
-                            26, 0.45D, 0.6D, 0.45D, 0.22D);
-                } else {
-                    this.triggerAnim("Actions", "strike");
-                    sl.playSound(null, p.blockPosition(), ModSounds.WORKER_STRIKE.get(), SoundSource.HOSTILE, 1.9F, 1.1F);
-                    p.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE));
-                    sl.sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2D, p.getZ(), 14, 0.35D, 0.5D, 0.35D, 0.08D);
+        // He only grabs players while hostile. Once tamed his owner is safe, and any
+        // other player is safe too: the secret pet is a friend, not a hazard.
+        if (!friendly) {
+            for (ServerPlayer p : sl.players()) {
+                if (p.isCreative() || p.isSpectator() || !p.isAlive()) continue;
+                if (this.distanceToSqr(p) <= 2.35D * 2.35D && this.attackCooldown <= 0 && !p.isCrouching()) {
+                    this.attackCooldown = 24;
+                    this.grabPlayer(sl, p);
                 }
             }
         }
 
         if (UnderWorldConfigHolder.isWorkerBreakBlocksEnabled() && this.noiseTarget != null
-                && this.tickCount % 8 == 0) {
+                && !friendly && this.tickCount % 8 == 0) {
             this.smashTowardNoise(sl);
         }
         if (this.tickCount % 50 == 0) {
@@ -267,6 +405,77 @@ public class WorkerEntity extends Monster implements GeoEntity {
             sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, this.getX(), this.getY() + 0.4D, this.getZ(),
                     1, 0.4D, 0.1D, 0.4D, 0.01D);
         }
+    }
+
+    /**
+     * The catch. Every other hit skips the hands entirely and drives the plug on the end of
+     * his tail into whoever made the noise.
+     */
+    private void grabPlayer(ServerLevel sl, ServerPlayer p) {
+        this.plugKillToggle = !this.plugKillToggle;
+        if (this.plugKillToggle) {
+            this.triggerAnim("Actions", "strike_plug");
+            sl.playSound(null, p.blockPosition(), ModSounds.WORKER_STRIKE.get(), SoundSource.HOSTILE, 1.9F, 0.75F);
+            sl.playSound(null, p.blockPosition(), ModSounds.WORKER_TAIL.get(), SoundSource.HOSTILE, 1.6F, 1.5F);
+            p.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) * 1.25F);
+            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, p.getX(), p.getY() + 1.0D, p.getZ(),
+                    26, 0.45D, 0.6D, 0.45D, 0.22D);
+        } else {
+            this.triggerAnim("Actions", "strike");
+            sl.playSound(null, p.blockPosition(), ModSounds.WORKER_STRIKE.get(), SoundSource.HOSTILE, 1.9F, 1.1F);
+            p.hurt(this.damageSources().mobAttack(this), (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE));
+            sl.sendParticles(ParticleTypes.CRIT, p.getX(), p.getY() + 1.2D, p.getZ(), 14, 0.35D, 0.5D, 0.35D, 0.08D);
+        }
+    }
+
+    /**
+     * Decides what the CRT shows. The tube is the only part of him that is expressive, so
+     * states map straight onto textures: dark when idle, "?" when he hears something,
+     * a waveform while he searches, "!" while he sprints, and - only once he has been
+     * tamed - the occasional little smiley.
+     */
+    private void tickScreen(ServerLevel sl) {
+        int smileTicks = Math.max(0, this.getSmileTicks() - 1);
+        int face;
+        if (smileTicks > 0) {
+            face = this.getScreenFace();
+        } else if (this.isFriendly()) {
+            if (this.getTarget() != null) {
+                face = SCREEN_BANG;
+            } else if (this.random.nextInt(900) == 0) {
+                // roughly once every 45 seconds he looks at you and does a face
+                face = COMMON_SMILES[this.random.nextInt(COMMON_SMILES.length)];
+                smileTicks = 50 + this.random.nextInt(50);
+            } else if (this.random.nextInt(9000) == 0) {
+                // and very rarely, the two big eyes
+                face = SCREEN_SMILE_EYES;
+                smileTicks = 70;
+            } else {
+                face = this.isRunning() ? SCREEN_BANG : SCREEN_CALM;
+            }
+        } else if (this.isRunning()) {
+            face = SCREEN_BANG;
+        } else if (this.getWorkerState() == STATE_HUNTING) {
+            face = SCREEN_ALERT;
+        } else if (this.getWorkerState() == STATE_SEARCHING) {
+            face = SCREEN_LISTEN;
+        } else if (this.hasHeardSomething()) {
+            face = SCREEN_ALERT;
+        } else {
+            face = SCREEN_CALM;
+        }
+        if (face != this.getScreenFace()) {
+            this.setScreenFace(face);
+        }
+        if (smileTicks != this.getSmileTicks()) {
+            this.setSmileTicks(smileTicks);
+        }
+        // a quiet click from the tube whenever it changes picture
+        if (this.tickCount > 1 && face != this.lastFace && this.lastFace != -1) {
+            sl.playSound(null, this.blockPosition(), SoundEvents.UI_BUTTON_CLICK.get(),
+                    SoundSource.HOSTILE, 0.35F, face >= SCREEN_SMILE_D ? 1.4F : 0.8F);
+        }
+        this.lastFace = face;
     }
 
     private void smashTowardNoise(ServerLevel level) {
@@ -304,36 +513,42 @@ public class WorkerEntity extends Monster implements GeoEntity {
         }
     }
 
+    /**
+     * The "heartbeat" pass: even a player standing still breathes. This is deliberately
+     * weaker and slower than real noise events, so block breaking and sprinting still
+     * find you much faster than simply existing does.
+     *
+     * <p>Sneaking removes the player from this scan entirely - that is the whole hiding
+     * mechanic of The Office?.
+     */
     private void scanPlayerNoise(ServerLevel level) {
+        if (this.tickCount % 10 != 0) {
+            return;
+        }
         for (ServerPlayer p : level.players()) {
-            if (!p.isAlive() || p.isSpectator()) continue;
+            if (!p.isAlive() || p.isSpectator() || p.isCreative()) continue;
+            if (p.isCrouching() || p.isShiftKeyDown()) continue;
             double dist = this.position().distanceTo(p.position());
-            if (dist > 40.0D) continue;
+            if (dist > NoiseEvents.EARSHOT) continue;
 
             double noise = 0.0D;
             double horizontal = p.getDeltaMovement().horizontalDistance();
             if (horizontal > 0.02D) {
-                if (p.isCrouching() || p.isShiftKeyDown()) {
-                    noise = 0.06D;
-                } else if (p.isSprinting()) {
-                    noise = 0.85D;
+                if (p.isSprinting()) {
+                    noise = NoiseEvents.SPRINT;
                 } else if (p.isSwimming()) {
-                    noise = 0.35D;
+                    noise = NoiseEvents.SWIM;
                 } else {
-                    noise = 0.34D;
+                    noise = NoiseEvents.WALK;
                 }
             }
             if (p.fallDistance > 1.5F) {
-                noise = Math.max(noise, 0.9D);
+                noise = Math.max(noise, NoiseEvents.LAND);
             }
-            if (p.isCreative()) {
-                noise = 0.0D;
-            }
-            if (noise > 0.0D) {
-                double falloff = 1.0D - dist / 40.0D;
-                if (falloff > 0.0D && this.random.nextFloat() < 0.35F) {
-                    hearNoise(p.position(), noise * falloff);
-                }
+            if (noise <= 0.0D) continue;
+            double falloff = 1.0D - dist / NoiseEvents.EARSHOT;
+            if (falloff > 0.0D) {
+                this.hearNoise(p.position(), noise * falloff);
             }
         }
     }
@@ -343,8 +558,10 @@ public class WorkerEntity extends Monster implements GeoEntity {
         // Blind but extremely sensitive: any damage instantly points him at the attacker
         Entity attacker = source.getEntity();
         if (!this.level().isClientSide && attacker != null) {
-            hearNoise(attacker.position(), 1.0D);
-            this.setWorkerState(STATE_HUNTING);
+            if (!this.isFriendly()) {
+                hearNoise(attacker.position(), 1.0D);
+                this.setWorkerState(STATE_HUNTING);
+            }
         }
         return super.hurt(source, amount);
     }
@@ -359,16 +576,17 @@ public class WorkerEntity extends Monster implements GeoEntity {
         return false;
     }
 
-    /** Blind: never "sees" a target through vanilla AI. */
+    /**
+     * Blind: while he is hostile he never "sees" a target, so vanilla AI cannot hand him one.
+     * Once tamed he is allowed targets, because that is how he fights for his owner.
+     */
     @Nullable
     @Override
     public LivingEntity getTarget() {
+        if (this.isFriendly()) {
+            return super.getTarget();
+        }
         return null;
-    }
-
-    @Override
-    public void playStepSound(BlockPos pos, net.minecraft.world.level.block.state.BlockState state) {
-        // intentionally silent: his own footsteps never betray him
     }
 
     @Override
@@ -399,9 +617,32 @@ public class WorkerEntity extends Monster implements GeoEntity {
         return UnderWorldConfigHolder.isWorkerEnabled();
     }
 
+    /** He has no footsteps of his own: hearing him coming is not part of the game. */
+    @Override
+    protected void playStepSound(BlockPos pos, BlockState state) {
+    }
+
+    @Nullable
+    @Override
+    public AgeableMob getBreedOffspring(ServerLevel level, AgeableMob parent) {
+        return null;
+    }
+
+    @Override
+    public boolean canFallInLove() {
+        return false;
+    }
+
+    @Override
+    public boolean isFood(net.minecraft.world.item.ItemStack stack) {
+        return false;
+    }
+
     @Override
     protected void dropCustomDeathLoot(DamageSource source, int looting, boolean recentlyHit) {
         super.dropCustomDeathLoot(source, looting, recentlyHit);
+        // the cables and the plug he was made of
+        this.spawnAtLocation(Items.REDSTONE, 2 + this.random.nextInt(3));
         if (this.level() instanceof ServerLevel sl) {
             sl.playSound(null, this.blockPosition(), SoundEvents.ITEM_BREAK, SoundSource.HOSTILE, 1.2F, 0.6F);
             UnderWorldEventDirector.onWorkerDefeated(sl, this.blockPosition());

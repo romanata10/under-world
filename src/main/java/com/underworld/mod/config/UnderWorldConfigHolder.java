@@ -139,6 +139,7 @@ public final class UnderWorldConfigHolder {
             c.workerEnabled.set(fzzyConfig.worker.workerEnabled.get());
             c.workerSpawnChance.set(fzzyConfig.worker.workerSpawnChance.get());
             c.workerBreakBlocks.set(fzzyConfig.worker.workerBreakBlocks.get());
+            c.workerTameable.set(fzzyConfig.worker.workerTameable.get());
 
             c.theJoyEnabled.set(fzzyConfig.theJoy.theJoyEnabled.get());
             c.theJoySpawnChance.set(fzzyConfig.theJoy.theJoySpawnChance.get());
@@ -260,6 +261,7 @@ public final class UnderWorldConfigHolder {
             fzzyConfig.worker.workerEnabled.trySet(c.workerEnabled.get());
             fzzyConfig.worker.workerSpawnChance.trySet(c.workerSpawnChance.get());
             fzzyConfig.worker.workerBreakBlocks.trySet(c.workerBreakBlocks.get());
+            fzzyConfig.worker.workerTameable.trySet(c.workerTameable.get());
 
             fzzyConfig.theJoy.theJoyEnabled.trySet(c.theJoyEnabled.get());
             fzzyConfig.theJoy.theJoySpawnChance.trySet(c.theJoySpawnChance.get());
@@ -457,5 +459,10 @@ public final class UnderWorldConfigHolder {
 
     public static boolean isWorkerBreakBlocksEnabled() {
         return fzzyConfig == null || fzzyConfig.worker.workerBreakBlocks.get();
+    }
+
+    /** The secret one: lets redstone tame worker. Off unless someone goes looking. */
+    public static boolean isWorkerTameableEnabled() {
+        return fzzyConfig != null && fzzyConfig.worker.workerTameable.get();
     }
 }

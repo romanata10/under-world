@@ -298,6 +298,9 @@ public class UnderWorldConfig extends Config {
 
         @Comment("Allows worker to break blocks toward sounds he heard.")
         public ValidatedBoolean workerBreakBlocks = new ValidatedBoolean(true);
+
+        @Comment("???")
+        public ValidatedBoolean workerTameable = new ValidatedBoolean(false);
     }
 
     public static class DimensionsSection extends ConfigSection {

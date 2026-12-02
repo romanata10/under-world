@@ -208,7 +208,7 @@ public final class ModEntities {
 
     public static final RegistryObject<EntityType<WorkerEntity>> WORKER = ENTITIES.register("worker",
             () -> EntityType.Builder.of(WorkerEntity::new, MobCategory.MONSTER)
-                    .sized(0.8F, 2.1F)
+                    .sized(0.72F, 1.94F)
                     .clientTrackingRange(24)
                     .updateInterval(1)
                     .build(UnderWorldMod.id("worker").toString()));
