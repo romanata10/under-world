@@ -171,7 +171,12 @@ public class FunWorldChunkGenerator extends ChunkGenerator {
             } else {
                 plant = ModBlocks.FUN_MUSHROOM_RED.get().defaultBlockState();
             }
-            chunk.setBlockState(pos, plant, false);
+            // setBlock(..., 2) goes through WorldGenRegion.setBlock, which is what creates the
+            // block entity for entity-rendered plants. chunk.setBlockState() alone does not:
+            // FunFlowerBlock extends BaseEntityBlock, and a flower without its block entity
+            // never renders at all, which is why generated flowers were invisible while
+            // hand-placed ones were fine.
+            level.setBlock(pos, plant, 2);
         }
     }
 

@@ -58,7 +58,15 @@ public class FunFlowerBlock extends BaseEntityBlock {
 
     @Override
     public RenderShape getRenderShape(BlockState state) {
+        // Defensive: if a flower ever ends up in the world without its block entity (older
+        // saves written before the generator created one), the block still draws itself as a
+        // plain model instead of becoming an invisible collision-less ghost.
         return RenderShape.ENTITYBLOCK_ANIMATED;
+    }
+
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new FunFlowerBlockEntity(pos, state);
     }
 
     @Override
@@ -84,9 +92,4 @@ public class FunFlowerBlock extends BaseEntityBlock {
         return super.updateShape(state, direction, neighborState, level, pos, neighborPos);
     }
 
-    @Nullable
-    @Override
-    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        return new FunFlowerBlockEntity(pos, state);
-    }
 }
