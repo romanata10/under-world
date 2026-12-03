@@ -3,6 +3,7 @@ package com.underworld.mod.client.renderer;
 import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.block.FunFlowerBlock;
 import com.underworld.mod.block.FunFlowerBlockEntity;
+import com.underworld.mod.client.FunFlowerClientState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.BlockPos;
@@ -50,19 +51,29 @@ public class FunFlowerBlockModel extends DefaultedBlockGeoModel<FunFlowerBlockEn
     @Override
     public ResourceLocation getTextureResource(FunFlowerBlockEntity animatable) {
         FunFlowerBlock.FlowerVariant variant = animatable.getVariant();
-        return animatable.isNightActive() ? NIGHT_TEXTURES.get(variant) : DAY_TEXTURES.get(variant);
+        return FunFlowerClientState.isNightLook() ? NIGHT_TEXTURES.get(variant) : DAY_TEXTURES.get(variant);
     }
+
+    /** Resolved once per model instead of once per flower per frame. */
+    private CoreGeoBone headBone;
+    private boolean headBoneResolved;
 
     @Override
     public void setCustomAnimations(FunFlowerBlockEntity animatable, long instanceId,
                                     AnimationState<FunFlowerBlockEntity> animationState) {
-        super.setCustomAnimations(animatable, instanceId, animationState);
-        CoreGeoBone head = getAnimationProcessor().getBone("head");
+        // Look the bone up lazily and keep it: this runs for every visible flower every frame,
+        // and the processor lookup is a map walk per call.
+        if (!this.headBoneResolved) {
+            this.headBone = getAnimationProcessor().getBone("head");
+            this.headBoneResolved = this.headBone != null;
+        }
+        CoreGeoBone head = this.headBone;
         if (head == null) {
             return;
         }
 
-        if (!animatable.isNightActive()) {
+        // During the day a flower does not move at all: no player lookup, no trig.
+        if (!FunFlowerClientState.isNightLook()) {
             head.setRotX(0.0F);
             head.setRotY(0.0F);
             return;
@@ -74,14 +85,21 @@ public class FunFlowerBlockModel extends DefaultedBlockGeoModel<FunFlowerBlockEn
         }
 
         BlockPos pos = animatable.getBlockPos();
-        boolean flat = animatable.getVariant().isFlat();
-        double flowerX = pos.getX() + 0.5D;
-        double flowerY = pos.getY() + (flat ? 0.25D : 1.45D);
-        double flowerZ = pos.getZ() + 0.5D;
+        int px = player.getBlockX();
+        int py = player.getBlockY();
+        int pz = player.getBlockZ();
+        // Nothing is watching anybody at 24 blocks; skip the maths entirely out there.
+        if (Math.abs(pos.getX() - px) > 24 || Math.abs(pos.getZ() - pz) > 24
+                || Math.abs(pos.getY() - py) > 16) {
+            head.setRotX(0.0F);
+            head.setRotY(0.0F);
+            return;
+        }
 
-        double dx = player.getX() - flowerX;
-        double dy = player.getEyeY() - flowerY;
-        double dz = player.getZ() - flowerZ;
+        boolean flat = animatable.getVariant().isFlat();
+        double dx = player.getX() - (pos.getX() + 0.5D);
+        double dy = player.getEyeY() - (pos.getY() + (flat ? 0.25D : 1.45D));
+        double dz = player.getZ() - (pos.getZ() + 0.5D);
         double horizDist = Math.sqrt(dx * dx + dz * dz);
 
         float yaw = (float) (-Mth.atan2(dx, -dz));
