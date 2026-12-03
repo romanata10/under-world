@@ -215,6 +215,51 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         this.entityData.set(DATA_HELD, stack.copy());
     }
 
+
+    /**
+     * Crosses into his owner's dimension on his own.
+     *
+     * <p>Always true for a tamed worker whose owner is online in another dimension: the extra
+     * copy of him appears next to the owner, and this instance is removed by
+     * {@code changeDimension}. Sitting pets stay put - that is what "sit" is for.
+     */
+    private boolean followOwnerAcrossDimensions(ServerLevel sl) {
+        UUID ownerId = this.getOwnerUUID();
+        if (ownerId == null || this.isSitting()) {
+            return false;
+        }
+        MinecraftServer server = sl.getServer();
+        if (server == null) {
+            return false;
+        }
+        ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
+        if (owner == null || owner.isRemoved() || !owner.isAlive()) {
+            return false;
+        }
+        ServerLevel target = owner.serverLevel();
+        if (target == sl) {
+            return false;
+        }
+        Entity moved = this.changeDimension(target);
+        if (!(moved instanceof WorkerEntity pet)) {
+            return true;
+        }
+        pet.setPersistenceRequired();
+        pet.setTarget(null);
+        double x = owner.getX() + 1.2D;
+        double y = owner.getY();
+        double z = owner.getZ() + 1.2D;
+        pet.moveTo(x, y, z, owner.getYRot(), 0.0F);
+        pet.teleportTo(x, y, z);
+        target.sendParticles(ParticleTypes.PORTAL, x, y + 1.0D, z, 18, 0.4D, 0.7D, 0.4D, 0.15D);
+        target.playSound(null, pet.blockPosition(), ModSounds.WORKER_BEEP.get(),
+                SoundSource.NEUTRAL, 0.8F, 1.5F);
+        UnderWorldSavedData.get(server).rememberWorkerPet(ownerId, pet.getUUID(),
+                target.dimension().location(), pet.blockPosition());
+        UnderWorldEventDirector.logPetTravel(owner, target);
+        return true;
+    }
+
     /** Records owner, dimension and position so the pet can be found while unloaded. */
     private void trackForOwner(ServerLevel sl) {
         UUID ownerId = this.getOwnerUUID();
@@ -629,6 +674,14 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
                 this.setLashTicks(this.getLashTicks() - 1);
             }
             this.tickScreen(sl);
+            return;
+        }
+
+        // The one moment a dimension change is guaranteed to work is right here: while he is
+        // still loaded and ticking next to his owner. getOwner() is useless for this - the
+        // moment the owner leaves the dimension that lookup returns null in this level, which
+        // is why every "fetch him from outside" attempt kept finding nothing.
+        if (this.followOwnerAcrossDimensions(sl)) {
             return;
         }
 
