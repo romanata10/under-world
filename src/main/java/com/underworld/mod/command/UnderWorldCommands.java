@@ -35,12 +35,14 @@ import com.underworld.mod.registry.ModEntities;
 import com.underworld.mod.world.UnderWorldSavedData;
 import com.underworld.mod.world.structure.lore.LoreStructureSpawner;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
@@ -349,6 +351,10 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("status")
                         .executes(ctx -> executeEventsStatus(ctx.getSource())));
 
+        // /underworld multiplayer — is this actually a server, and is its state healthy
+        LiteralArgumentBuilder<CommandSourceStack> multiplayerCmd = Commands.literal("multiplayer")
+                .executes(ctx -> executeMultiplayerStatus(ctx.getSource()));
+
         // /underworld reset friend
         LiteralArgumentBuilder<CommandSourceStack> resetCmd = Commands.literal("reset")
                 .then(Commands.literal("friend")
@@ -360,6 +366,7 @@ public final class UnderWorldCommands {
                 .then(structureCmd)
                 .then(loreCmd)
                 .then(eventsCmd)
+                .then(multiplayerCmd)
                 .then(resetCmd);
 
         dispatcher.register(root);
@@ -772,6 +779,44 @@ public final class UnderWorldCommands {
                 data.isFriendInTabList(),
                 funCount
         ), false);
+        return 1;
+    }
+
+    /**
+     * Reports what the mod thinks it is running on.
+     *
+     * <p>Everything horror-related here is server-authoritative (dimensions, warps, spawned
+     * entities, HUD sync), so a dedicated server or a LAN world works without any client-side
+     * setup beyond installing the mod. This command exists so that "is co-op supposed to work
+     * here" is answerable in game instead of by reading logs.
+     */
+    private static int executeMultiplayerStatus(CommandSourceStack source) {
+        MinecraftServer server = source.getServer();
+        final int online = server.getPlayerList().getPlayerCount();
+        boolean dedicated = server instanceof net.minecraft.server.dedicated.DedicatedServer;
+        boolean published = server.isPublished();
+        int levelCount = 0;
+        for (ServerLevel ignored : server.getAllLevels()) {
+            levelCount++;
+        }
+        final int levels = levelCount;
+        int owned = 0;
+        int wild = 0;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (WorkerEntity worker : level.getEntities(ModEntities.WORKER.get(), Entity::isAlive)) {
+                if (worker.getOwnerUUID() != null) {
+                    owned++;
+                } else {
+                    wild++;
+                }
+            }
+        }
+        final int workersOwned = owned;
+        final int workersWild = wild;
+        final String mode = dedicated ? "dedicated server" : (published ? "lan / open to friends" : "singleplayer");
+        source.sendSuccess(() -> Component.translatable("command.under_world.multiplayer.status",
+                mode, online, levels, workersOwned, workersWild), false);
+        source.sendSuccess(() -> Component.translatable("command.under_world.multiplayer.hint"), false);
         return 1;
     }
 

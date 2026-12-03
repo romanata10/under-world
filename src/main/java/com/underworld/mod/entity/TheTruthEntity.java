@@ -234,10 +234,29 @@ public class TheTruthEntity extends Monster implements GeoEntity {
                     e -> e != this && e.isAlive() && e.getTruthState() != STATE_VANISH
             );
             if (others.isEmpty()) {
-                NetworkHandler.syncTruthHudToDimension(serverLevel, false, 0, this.getTotalTicks());
+                syncHud(serverLevel, false, 0);
             }
         }
         super.remove(reason);
+    }
+
+    /**
+     * The countdown HUD is a per-player thing, not a per-dimension one.
+     *
+     * <p>It used to be broadcast to everybody in the dimension, so in co-op one player being
+     * chased put a ticking timer over the screen of everyone else, and a second The Truth
+     * (or this one vanishing) wiped a HUD that belonged to a different chase. Now only the
+     * player this entity is actually after sees the timer, and clearing is targeted the same way.
+     */
+    private void syncHud(ServerLevel level, boolean active, int remainingTicks) {
+        ServerPlayer chased = this.chasedPlayerUuid == null
+                ? null
+                : level.getServer() == null
+                        ? null
+                        : level.getServer().getPlayerList().getPlayer(this.chasedPlayerUuid);
+        if (chased != null) {
+            NetworkHandler.syncTruthHudToPlayer(chased, active, remainingTicks, this.getTotalTicks());
+        }
     }
 
     @Override
@@ -253,6 +272,14 @@ public class TheTruthEntity extends Monster implements GeoEntity {
         }
 
         ServerLevel serverLevel = (ServerLevel) this.level();
+        // Whoever this chase belongs to. Resolved before the first HUD sync, because in co-op
+        // "the nearest player" at spawn time is not necessarily the one being chased.
+        if (this.chasedPlayerUuid == null) {
+            ServerPlayer initial = resolveTarget(serverLevel);
+            if (initial != null) {
+                this.chasedPlayerUuid = initial.getUUID();
+            }
+        }
         if (!this.initialized) {
             this.initialized = true;
             if (this.getTotalTicks() <= 0) {
@@ -260,7 +287,7 @@ public class TheTruthEntity extends Monster implements GeoEntity {
             }
             serverLevel.playSound(null, this.blockPosition(), ModSounds.THE_TRUTH_EMERGE.get(), SoundSource.HOSTILE, 6.0F, 0.85F);
             serverLevel.playSound(null, this.blockPosition(), ModSounds.THE_TRUTH_ROAR.get(), SoundSource.HOSTILE, 6.0F, 0.9F);
-            NetworkHandler.syncTruthHudToDimension(serverLevel, true, this.getRemainingTicks(), this.getTotalTicks());
+            syncHud(serverLevel, true, this.getRemainingTicks());
         }
 
         int state = this.getTruthState();
@@ -282,7 +309,7 @@ public class TheTruthEntity extends Monster implements GeoEntity {
                 this.setEmergeProgress(1.0F);
                 this.setTruthState(STATE_CHASE);
                 serverLevel.playSound(null, this.blockPosition(), ModSounds.THE_TRUTH_ROAR.get(), SoundSource.HOSTILE, 6.0F, 0.85F);
-                NetworkHandler.syncTruthHudToDimension(serverLevel, true, this.getRemainingTicks(), this.getTotalTicks());
+                syncHud(serverLevel, true, this.getRemainingTicks());
             }
             return;
         }
@@ -292,7 +319,7 @@ public class TheTruthEntity extends Monster implements GeoEntity {
             this.setRemainingTicks(remaining);
 
             if (remaining % 10 == 0) {
-                NetworkHandler.syncTruthHudToDimension(serverLevel, true, Math.max(0, remaining), this.getTotalTicks());
+                syncHud(serverLevel, true, Math.max(0, remaining));
             }
 
             if (remaining <= 0) {
@@ -463,7 +490,9 @@ public class TheTruthEntity extends Monster implements GeoEntity {
 
     private void catchAndKillPlayer(ServerLevel level, ServerPlayer victim) {
         this.killHandled = true;
-        NetworkHandler.syncTruthHudToDimension(level, false, 0, this.getTotalTicks());
+        // clears exactly the one screen this chase put the timer on
+        this.chasedPlayerUuid = victim.getUUID();
+        syncHud(level, false, 0);
         level.playSound(null, victim.blockPosition(), ModSounds.THE_TRUTH_KILL.get(), SoundSource.HOSTILE, 5.0F, 0.95F);
 
         boolean pillarEnabled = UnderWorldConfigHolder.get() == null
@@ -490,7 +519,7 @@ public class TheTruthEntity extends Monster implements GeoEntity {
         this.setTruthState(STATE_VANISH);
         this.vanishTicks = VANISH_DURATION_TICKS;
         this.setTarget(null);
-        NetworkHandler.syncTruthHudToDimension(level, false, 0, this.getTotalTicks());
+        syncHud(level, false, 0);
         level.playSound(null, this.blockPosition(), ModSounds.FRIEND_VANISH.get(), SoundSource.HOSTILE, 4.0F, 0.7F);
     }
 

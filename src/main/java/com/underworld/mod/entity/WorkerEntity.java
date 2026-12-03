@@ -527,7 +527,13 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
             }
             if (!friendly) {
                 this.getNavigation().stop();
+                return;
             }
+            // A tamed worker keeps working in silence. He used to leave the tick here, so with
+            // nothing to hear a pet never followed anyone, never caught up with his owner and
+            // never swung at a target - which is exactly why he seemed to lag behind in co-op.
+            this.tickPet(sl);
+            this.setRunning(this.getTarget() != null && this.distanceToSqr(this.getTarget()) < 12.0D);
             return;
         }
 

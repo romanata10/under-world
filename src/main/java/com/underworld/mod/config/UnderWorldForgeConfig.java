@@ -500,6 +500,8 @@ public final class UnderWorldForgeConfig {
 
     public static final class Client {
         public final ForgeConfigSpec.BooleanValue screenAtmosphereEffects;
+        public final ForgeConfigSpec.BooleanValue customMusic;
+        public final ForgeConfigSpec.BooleanValue overworldCustomMusic;
 
         public Client(ForgeConfigSpec.Builder builder) {
             builder.push("client");
@@ -507,6 +509,16 @@ public final class UnderWorldForgeConfig {
                     .comment("Enables subtle client audio/atmosphere emphasis during nearby horror encounters.")
                     .translation("under_world.config.screenAtmosphereEffects")
                     .define("screenAtmosphereEffects", true);
+            // These two mirror the world rules but live in the *client* file, so a player on a
+            // server can keep their own music preference regardless of the server's config.
+            this.customMusic = builder
+                    .comment("Play custom dimension music (your own preference, kept locally on servers).")
+                    .translation("under_world.config.customMusic")
+                    .define("customMusic", true);
+            this.overworldCustomMusic = builder
+                    .comment("Also play Under World ambient music in the Overworld (local preference).")
+                    .translation("under_world.config.overworldCustomMusic")
+                    .define("overworldCustomMusic", true);
             builder.pop();
         }
     }

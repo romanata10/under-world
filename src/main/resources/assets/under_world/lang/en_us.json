@@ -1078,5 +1078,7 @@
   "item.under_world.office_monitor": "Dead Office Monitor",
   "subtitles.under_world.worker_beep": "worker chirps happily",
   "subtitles.under_world.worker_happy": "worker squeaks with joy",
-  "message.under_world.worker_arrived": "Somewhere in the office, something starts listening."
+  "message.under_world.worker_arrived": "Somewhere in the office, something starts listening.",
+  "command.under_world.multiplayer.status": "Under World co-op: %1$s | players online: %2$s | dimensions: %3$s | tamed workers: %4$s | wild workers: %5$s",
+  "command.under_world.multiplayer.hint": "Everything in this mod is server-side: dimensions, warps, events, HUD syncs and worker taming all run on the server, so friends only need the same mod version installed."
 }
