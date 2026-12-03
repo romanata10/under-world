@@ -331,12 +331,34 @@ public final class UnderWorldConfigHolder {
         return fzzyConfig == null ? 0.42D : fzzyConfig.clock.clockTimeSpeed.get();
     }
 
+    /**
+     * Music is a *player* setting, not a world rule.
+     *
+     * <p>The config is registered as {@code BOTH}, so on a dedicated server the client receives
+     * the server's values. That is right for gameplay (worker chance, event rates) but wrong
+     * for "do I want custom music": on a server that turned it off, every client lost the music
+     * settings from their own file. Reading the local client spec first keeps the choice local.
+     */
     public static boolean isCustomMusicEnabled() {
-        return fzzyConfig == null || fzzyConfig.dimensions.customMusicEnabled.get();
+        if (fzzyConfig == null) {
+            return true;
+        }
+        if (UnderWorldForgeConfig.CLIENT_SPEC.isLoaded()) {
+            return fzzyConfig.dimensions.customMusicEnabled.get()
+                    && UnderWorldForgeConfig.CLIENT.customMusic.get();
+        }
+        return fzzyConfig.dimensions.customMusicEnabled.get();
     }
 
     public static boolean isOverworldCustomMusicEnabled() {
-        return fzzyConfig == null || fzzyConfig.dimensions.customOverworldMusic.get();
+        if (fzzyConfig == null) {
+            return true;
+        }
+        if (UnderWorldForgeConfig.CLIENT_SPEC.isLoaded()) {
+            return fzzyConfig.dimensions.customOverworldMusic.get()
+                    && UnderWorldForgeConfig.CLIENT.overworldCustomMusic.get();
+        }
+        return fzzyConfig.dimensions.customOverworldMusic.get();
     }
 
     public static boolean isDynamicStructureEventsEnabled() {

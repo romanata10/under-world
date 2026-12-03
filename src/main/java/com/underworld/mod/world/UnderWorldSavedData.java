@@ -28,6 +28,9 @@ public class UnderWorldSavedData extends SavedData {
     @Nullable
     private UUID friendEntityUuid = null;
     private boolean eventsPaused = false;
+    /** Whether the puzzle in The House is already solved. Persisted: on a dedicated server the
+     *  static flag died with the JVM and the gate silently re-locked after every restart. */
+    private boolean housePuzzleSolved = false;
     private int eventCooldownTicks = 600;
     private int ambientChatTimerTicks = 1200;
     private int friendStalkCooldownTicks = 900;
@@ -71,6 +74,7 @@ public class UnderWorldSavedData extends SavedData {
             data.friendEntityUuid = tag.getUUID("FriendEntityUuid");
         }
         data.eventsPaused = tag.getBoolean("EventsPaused");
+        data.housePuzzleSolved = tag.getBoolean("HousePuzzleSolved");
         data.eventCooldownTicks = tag.contains("EventCooldownTicks") ? tag.getInt("EventCooldownTicks") : 600;
         data.ambientChatTimerTicks = tag.contains("AmbientChatTimerTicks") ? tag.getInt("AmbientChatTimerTicks") : 1200;
         data.friendStalkCooldownTicks = tag.contains("FriendStalkCooldownTicks") ? tag.getInt("FriendStalkCooldownTicks") : 900;
@@ -197,6 +201,7 @@ public class UnderWorldSavedData extends SavedData {
             tag.putUUID("FriendEntityUuid", this.friendEntityUuid);
         }
         tag.putBoolean("EventsPaused", this.eventsPaused);
+        tag.putBoolean("HousePuzzleSolved", this.housePuzzleSolved);
         tag.putInt("EventCooldownTicks", this.eventCooldownTicks);
         tag.putInt("AmbientChatTimerTicks", this.ambientChatTimerTicks);
         tag.putInt("FriendStalkCooldownTicks", this.friendStalkCooldownTicks);
@@ -313,6 +318,15 @@ public class UnderWorldSavedData extends SavedData {
     public void setFriendEntityUuid(@Nullable UUID friendEntityUuid) {
         this.friendEntityUuid = friendEntityUuid;
         setDirty();
+    }
+
+    public boolean isHousePuzzleSolved() {
+        return this.housePuzzleSolved;
+    }
+
+    public void setHousePuzzleSolved(boolean solved) {
+        this.housePuzzleSolved = solved;
+        this.setDirty();
     }
 
     public boolean areEventsPaused() {

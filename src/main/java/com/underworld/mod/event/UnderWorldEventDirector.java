@@ -35,7 +35,6 @@ import com.underworld.mod.registry.ModDamageTypes;
 import com.underworld.mod.registry.ModDimensions;
 import com.underworld.mod.registry.ModEntities;
 import com.underworld.mod.registry.ModFluids;
-import com.underworld.mod.block.FunFlowerBlock;
 import com.underworld.mod.registry.ModSounds;
 import com.underworld.mod.util.NoiseEvents;
 import com.underworld.mod.world.CoralReefTimeManager;
@@ -46,6 +45,7 @@ import com.underworld.mod.world.dimension.CoralReefChunkGenerator;
 import com.underworld.mod.world.dimension.ErrorChunkGenerator;
 import com.underworld.mod.world.dimension.FreedomChunkGenerator;
 import com.underworld.mod.world.dimension.HouseChunkGenerator;
+import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
 import com.underworld.mod.world.dimension.OfficeChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
@@ -96,7 +96,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
 import net.minecraft.core.Direction;
@@ -124,7 +124,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 public final class UnderWorldEventDirector {
-    private static final java.util.Set<UUID> FUN_FLOWERS_REPAIRED = ConcurrentHashMap.newKeySet();
     /** When each player last entered The Office?, for the spawn delay. */
     private static final Map<UUID, Long> OFFICE_ENTRY_TICK = new ConcurrentHashMap<>();
     private static final String[] AMBIENT_FRIEND_MESSAGES = {
@@ -138,7 +137,15 @@ public final class UnderWorldEventDirector {
 
     private static final List<ScheduledAction> SCHEDULED_ACTIONS = new ArrayList<>();
     private static final List<PendingKick> PENDING_KICKS = new ArrayList<>();
-    private static final Map<UUID, Long> SPAWN_PROTECTION_UNTIL_TICK = new ConcurrentHashMap<>();
+    /**
+     * Remaining spawn-protection ticks per player.
+     *
+     * <p>This used to be an absolute deadline in the game time of whichever dimension the
+     * player happened to be in. Game time is per level, so on a server the deadline could jump
+     * backwards (protection that never ends) or forwards (protection that does nothing) as soon
+     * as the player changed dimension. A plain countdown ticked from the server tick is immune.
+     */
+    private static final Map<UUID, Integer> SPAWN_PROTECTION_TICKS = new ConcurrentHashMap<>();
     private static final Map<UUID, Boolean> BED_WARP_ROLLS = new ConcurrentHashMap<>();
     private static final Map<UUID, BedrockMineSession> BEDROCK_MINE_SESSIONS = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> UNDER_VOID_CROSS_TICKS = new ConcurrentHashMap<>();
@@ -201,7 +208,7 @@ public final class UnderWorldEventDirector {
         synchronized (PENDING_KICKS) {
             PENDING_KICKS.clear();
         }
-        SPAWN_PROTECTION_UNTIL_TICK.clear();
+        SPAWN_PROTECTION_TICKS.clear();
         BED_WARP_ROLLS.clear();
         BEDROCK_MINE_SESSIONS.clear();
         UNDER_VOID_CROSS_TICKS.clear();
@@ -252,7 +259,6 @@ public final class UnderWorldEventDirector {
 
     private static final Map<UUID, Long> OFFICE_CHEST_SEEDED = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> HOUSE_CHEST_SEEDED = new ConcurrentHashMap<>();
-    private static boolean housePuzzleSolved = false;
 
     /** The Voidcraft abyss now spits you into a stair-tunnel that leads to The House. */
     private static void tickVoidcraftHouseShaft(MinecraftServer server) {
@@ -275,7 +281,6 @@ public final class UnderWorldEventDirector {
     private static void tickTheHouseDimension(MinecraftServer server) {
         ServerLevel house = server.getLevel(ModDimensions.THE_HOUSE);
         if (house == null || house.players().isEmpty()) {
-            housePuzzleSolved = false;
             return;
         }
         for (ServerPlayer player : List.copyOf(house.players())) {
@@ -370,11 +375,12 @@ public final class UnderWorldEventDirector {
             if (sinceJoin < UnderWorldConfigHolder.getWorkerSpawnDelaySeconds() * 20L) {
                 continue;
             }
-            // worker is unique inside The Office?: one of him in the whole dimension at a time.
-            // A tamed one who is travelling with his owner does not block the spawn.
+            // worker is unique inside The Office? *for this player*: one of him near you at a
+            // time, so the office stays quiet, but a second player gets their own. A tamed one
+            // who is travelling with his owner never counts.
             if (UnderWorldConfigHolder.isWorkerEnabled()
                     && office.getEntitiesOfClass(WorkerEntity.class,
-                            AABB.ofSize(player.position(), 4096.0D, 512.0D, 4096.0D),
+                            AABB.ofSize(player.position(), 384.0D, 128.0D, 384.0D),
                             w -> !w.isTame() && !w.isRemoved()).isEmpty()
                     && office.getRandom().nextDouble() < UnderWorldConfigHolder.getWorkerSpawnChance()) {
                 BlockPos spot = findWorkerSpawnSpot(office, player);
@@ -529,6 +535,17 @@ public final class UnderWorldEventDirector {
             }
         }
 
+        // a world that was solved before the flag became persistent keeps its open gate
+        if (UnderWorldSavedData.get(house.getServer()).isHousePuzzleSolved()) {
+            BlockPos gateTop = new BlockPos(HouseChunkGenerator.GATE_X,
+                    HouseChunkGenerator.FLOOR_Y + 2, HouseChunkGenerator.GATE_Z);
+            BlockState gateState = house.getBlockState(gateTop);
+            if (!gateState.is(ModBlocks.HOUSE_GATE.get())
+                    || !gateState.getValue(com.underworld.mod.block.HouseGateBlock.UNLOCKED)) {
+                applyHousePuzzleSolved(house);
+            }
+            return;
+        }
         checkHousePuzzle(house);
     }
 
@@ -537,7 +554,7 @@ public final class UnderWorldEventDirector {
      * Called both by the slow puzzle ticker and right after a lever is flipped.
      */
     public static void checkHousePuzzle(ServerLevel house) {
-        if (house == null) {
+        if (house == null || house.getServer() == null) {
             return;
         }
         BlockPos[] levers = puzzleLeverPositions();
@@ -553,12 +570,16 @@ public final class UnderWorldEventDirector {
                 poweredCount++;
             }
         }
+        UnderWorldSavedData data = UnderWorldSavedData.get(house.getServer());
         boolean solved = poweredCount == 2 && !middle;
-        if (solved && !housePuzzleSolved) {
-            housePuzzleSolved = true;
-            applyHousePuzzleSolved(house);
-        } else if (!solved) {
-            housePuzzleSolved = false;
+        if (solved) {
+            // Sticky on purpose. It used to un-solve itself the moment a lever was touched
+            // again, which on a server meant the gate re-locked for everybody the next time
+            // somebody walked past the dais. Solved once, open for the world.
+            if (!data.isHousePuzzleSolved()) {
+                data.setHousePuzzleSolved(true);
+                applyHousePuzzleSolved(house);
+            }
         }
     }
 
@@ -848,7 +869,8 @@ public final class UnderWorldEventDirector {
                 continue;
             }
             // a tamed worker is a pet: it does not follow the player through the warp
-            if (nearby instanceof WorkerEntity worker && worker.isFriendly()) {
+            if (nearby instanceof WorkerEntity worker && worker.getOwnerUUID() != null) {
+                // somebody's pet, not a monster
                 continue;
             }
             if (nearby instanceof SmileEntity
@@ -870,7 +892,8 @@ public final class UnderWorldEventDirector {
                         14, 0.6D, 0.8D, 0.6D, 0.04D
                 );
                 if (entity instanceof TheTruthEntity) {
-                    NetworkHandler.syncTruthHudToDimension(originLevel, false, 0, 600);
+                    // only the player being chased had a timer on screen
+                    NetworkHandler.syncTruthHudToPlayer(victim, false, 0, 600);
                 }
                 entity.discard();
             }
@@ -953,6 +976,34 @@ public final class UnderWorldEventDirector {
             UUID id = player.getUUID();
             schedule(2, () -> trySpawnTruthPillarForPlayer(server, id));
         }
+    }
+
+    /**
+     * Drops everything we keyed to this player when they leave.
+     *
+     * <p>On a dedicated server the JVM outlives every session, so any per-player map that is
+     * only ever written grows for the lifetime of the server. Client-side this is invisible;
+     * with a dozen players joining and leaving it is a slow leak, and a rejoin would also
+     * inherit stale timers (spawn protection, entry ticks, chest seeding).
+     */
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(final PlayerEvent.PlayerLoggedOutEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        UUID id = player.getUUID();
+        SPAWN_PROTECTION_TICKS.remove(id);
+        BED_WARP_ROLLS.remove(id);
+        BEDROCK_MINE_SESSIONS.remove(id);
+        UNDER_VOID_CROSS_TICKS.remove(id);
+        UNDER_VOID_MOB_TTL.remove(id);
+        PIPE_MASTER_COUNTDOWNS.remove(id);
+        PIPE_MASTER_COOLDOWN_UNTIL.remove(id);
+        MAZE_SMILE_COOLDOWN_UNTIL_TICK.remove(id);
+        OFFICE_ENTRY_TICK.remove(id);
+        OFFICE_CHEST_SEEDED.remove(id);
+        HOUSE_CHEST_SEEDED.remove(id);
+        FUN_RESOW_CURSOR.remove(id);
     }
 
     @SubscribeEvent
@@ -1165,7 +1216,7 @@ public final class UnderWorldEventDirector {
                         14, 0.6D, 0.8D, 0.6D, 0.04D
                 );
                 if (entity instanceof TheTruthEntity) {
-                    NetworkHandler.syncTruthHudToDimension(level, false, 0, 600);
+                    NetworkHandler.syncTruthHudToPlayer(player, false, 0, 600);
                 }
                 if (entity instanceof SmileEntity && ModDimensions.isMaze(level)) {
                     MAZE_SMILE_COOLDOWN_UNTIL_TICK.put(player.getUUID(), level.getGameTime() + 400L);
@@ -1190,6 +1241,7 @@ public final class UnderWorldEventDirector {
         MinecraftServer server = event.getServer();
         processScheduledActions();
         processPendingKicks(server);
+        tickSpawnProtection(server);
 
         if (server.getPlayerList().getPlayerCount() == 0) {
             return;
@@ -1258,6 +1310,10 @@ public final class UnderWorldEventDirector {
         // worker gets his own, much faster check: he is meant to turn up, not to be a lottery
         if (server.getTickCount() % 20 == 0) {
             tickTheOfficeDimension(server);
+        }
+        // Fun World meadow re-seeding: a few chunks per second, forever, so old worlds heal
+        if (server.getTickCount() % 20 == 0) {
+            tickFunWorldPlants(server);
         }
 
         if (!UnderWorldConfigHolder.isModEnabled() || data.areEventsPaused()) {
@@ -1608,26 +1664,54 @@ public final class UnderWorldEventDirector {
      * This walks the chunks around the player once and gives any stranded flower its block
      * entity back, so old worlds heal as people walk through them.
      */
+    /**
+     * Re-seeds the Fun World around a player.
+     *
+     * <p>Two different bugs are covered here:
+     * <ul>
+     *   <li>chunks generated before 2.11.1 have flowers without their block entity, and an
+     *       entity-rendered flower without a block entity is invisible;</li>
+     *   <li>chunks generated by 2.11.1-2.12.0 were decorated with local coordinates, so every
+     *       plant of the whole dimension landed in the one chunk at the origin and the rest of
+     *       the meadow stayed bare.</li>
+     * </ul>
+     * The chunk generator can reproduce both the exact plant list and the exact positions from
+     * its seed, so the repair is just "run decoration again, with world coordinates".
+     */
     private static void repairFunFlowers(ServerLevel level, ServerPlayer player) {
-        BlockPos center = player.blockPosition();
-        List<BlockEntity> missing = new ArrayList<>();
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                net.minecraft.world.level.chunk.LevelChunk chunk =
-                        level.getChunk(center.getX() / 16 + dx, center.getZ() / 16 + dz);
-                chunk.findBlocks(state -> state.getBlock() instanceof FunFlowerBlock,
-                        (pos, state) -> {
-                            if (chunk.getBlockEntity(pos) == null) {
-                                BlockEntity be = ((FunFlowerBlock) state.getBlock()).newBlockEntity(pos, state);
-                                if (be != null) {
-                                    missing.add(be);
-                                }
-                            }
-                        });
-            }
+        ChunkPos center = player.chunkPosition();
+        // one chunk per pass: the ring around a player is 121 chunks and this must never stall
+        // the server tick, so the cursor walks outward over several passes instead.
+        int radius = 6;
+        int side = radius * 2 + 1;
+        int index = FUN_RESOW_CURSOR.getOrDefault(player.getUUID(), 0) % (side * side);
+        FUN_RESOW_CURSOR.put(player.getUUID(), index + FUN_RESOW_PER_PASS);
+        for (int n = 0; n < FUN_RESOW_PER_PASS; n++) {
+            int i = (index + n) % (side * side);
+            int dx = i % side - radius;
+            int dz = i / side - radius;
+            FunWorldChunkGenerator.resowChunk(level, new ChunkPos(center.x + dx, center.z + dz));
         }
-        for (BlockEntity be : missing) {
-            level.setBlockEntity(be);
+    }
+
+    /** How many chunks the Fun World plant repair re-seeds per pass. */
+    private static final int FUN_RESOW_PER_PASS = 4;
+    private static final Map<UUID, Integer> FUN_RESOW_CURSOR = new ConcurrentHashMap<>();
+
+    /**
+     * Keeps the Fun World meadow planted.
+     *
+     * <p>Runs for every player in the dimension (this used to hang off the Eyes of Fun night
+     * encounter, so nobody ever got their flowers fixed during the day) and walks a 13x13
+     * chunk ring around each player, a few chunks per pass so the tick stays cheap.
+     */
+    private static void tickFunWorldPlants(MinecraftServer server) {
+        ServerLevel funLevel = server.getLevel(ModDimensions.THE_FUN_WORLD);
+        if (funLevel == null || funLevel.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(funLevel.players())) {
+            repairFunFlowers(funLevel, player);
         }
     }
 
@@ -1647,11 +1731,6 @@ public final class UnderWorldEventDirector {
         for (ServerPlayer player : List.copyOf(funLevel.players())) {
             if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
                 continue;
-            }
-            // one-off healing for worlds generated before the flower fix
-            if (!FUN_FLOWERS_REPAIRED.contains(player.getUUID())) {
-                repairFunFlowers(funLevel, player);
-                FUN_FLOWERS_REPAIRED.add(player.getUUID());
             }
             AABB nearby = AABB.ofSize(player.position(), 72.0D, 48.0D, 72.0D);
             int existing = funLevel.getEntitiesOfClass(EyesOfFunEntity.class, nearby).size();
@@ -3322,13 +3401,27 @@ public final class UnderWorldEventDirector {
     }
 
     public static void grantSpawnProtection(ServerPlayer player, int ticks) {
-        long until = player.serverLevel().getGameTime() + ticks;
-        SPAWN_PROTECTION_UNTIL_TICK.put(player.getUUID(), until);
+        SPAWN_PROTECTION_TICKS.merge(player.getUUID(), Math.max(1, ticks), Math::max);
     }
 
     private static boolean isSpawnProtected(ServerPlayer player) {
-        Long until = SPAWN_PROTECTION_UNTIL_TICK.get(player.getUUID());
-        return until != null && player.serverLevel().getGameTime() < until;
+        Integer remaining = SPAWN_PROTECTION_TICKS.get(player.getUUID());
+        return remaining != null && remaining > 0;
+    }
+
+    /** Counts the spawn protection down once per server tick, for every player. */
+    private static void tickSpawnProtection(MinecraftServer server) {
+        for (UUID id : List.copyOf(SPAWN_PROTECTION_TICKS.keySet())) {
+            Integer remaining = SPAWN_PROTECTION_TICKS.get(id);
+            if (remaining == null) {
+                continue;
+            }
+            if (remaining <= 1) {
+                SPAWN_PROTECTION_TICKS.remove(id);
+            } else {
+                SPAWN_PROTECTION_TICKS.put(id, remaining - 1);
+            }
+        }
     }
 
     private static boolean isUnderWorldEntity(@Nullable Entity entity) {
@@ -3349,7 +3442,14 @@ public final class UnderWorldEventDirector {
      * stays where it is.
      */
     private static boolean shouldVanishOnPlayerDeath(Entity entity, ServerPlayer victim, boolean killedByUnderWorld) {
-        if (entity instanceof WorkerEntity worker && worker.isFriendly()) {
+        // A pet belongs to exactly one player. However many players are online, dying must
+        // never take somebody else's worker with them - not even when he happens to be
+        // standing next to you, and not when the thing that killed you was a worker.
+        if (entity instanceof WorkerEntity worker) {
+            UUID petOwner = worker.getOwnerUUID();
+            if (petOwner != null) {
+                return petOwner.equals(victim.getUUID());
+            }
             return false;
         }
         if (entity instanceof SmileEntity) {
@@ -3376,14 +3476,15 @@ public final class UnderWorldEventDirector {
             if (nearby instanceof FriendEntity || nearby instanceof TheInfectedEntity) {
                 continue;
             }
-            if (nearby instanceof WorkerEntity worker && worker.isFriendly()) {
+            if (nearby instanceof WorkerEntity worker && worker.getOwnerUUID() != null) {
+                // somebody's pet, not a monster
                 continue;
             }
             if (nearby instanceof TreeMimicEntity tree && !tree.isAwakened()) {
                 continue;
             }
             if (nearby instanceof TheTruthEntity) {
-                NetworkHandler.syncTruthHudToDimension(level, false, 0, 600);
+                NetworkHandler.syncTruthHudToPlayer(player, false, 0, 600);
             }
             nearby.discard();
         }
