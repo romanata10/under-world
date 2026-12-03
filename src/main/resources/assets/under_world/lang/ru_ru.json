@@ -876,5 +876,7 @@
   "subtitles.under_world.worker_happy": "worker радостно пищит",
   "message.under_world.worker_arrived": "Где-то в офисе что-то начинает слушать.",
   "command.under_world.multiplayer.status": "Under World в мультиплеере: %1$s | игроков онлайн: %2$s | измерений: %3$s | приручённых worker: %4$s | диких worker: %5$s",
-  "command.under_world.multiplayer.hint": "Всё в моде считается на сервере: измерения, телепорты, события, синхронизация HUD и приручение worker работают на сервере, так что друзьям достаточно поставить ту же версию мода."
+  "command.under_world.multiplayer.hint": "Всё в моде считается на сервере: измерения, телепорты, события, синхронизация HUD и приручение worker работают на сервере, так что друзьям достаточно поставить ту же версию мода.",
+  "message.under_world.worker_sit": "worker садится и остаётся здесь.",
+  "message.under_world.worker_stand": "worker встаёт."
 }

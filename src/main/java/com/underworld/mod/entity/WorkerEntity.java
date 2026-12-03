@@ -68,6 +68,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
     private static final RawAnimation ANIM_STRIKE = RawAnimation.begin().thenPlay("misc.strike");
     private static final RawAnimation ANIM_STRIKE_PLUG = RawAnimation.begin().thenPlay("misc.strike_plug");
     private static final RawAnimation ANIM_TAIL_WAG = RawAnimation.begin().thenLoop("misc.tail_wag");
+    private static final RawAnimation ANIM_SIT = RawAnimation.begin().thenLoop("misc.sit");
 
     private final AnimatableInstanceCache animCache = GeckoLibUtil.createInstanceCache(this);
 
@@ -114,6 +115,9 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
     /** Countdown for the "madly wagging tail" after a pat or a redstone snack. */
     private static final EntityDataAccessor<Integer> DATA_LASH =
             SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.INT);
+    /** Order: he is told to stay put and just sits there, like a dog told to sit. */
+    private static final EntityDataAccessor<Boolean> DATA_SITTING =
+            SynchedEntityData.defineId(WorkerEntity.class, EntityDataSerializers.BOOLEAN);
 
     @Nullable
     private Vec3 noiseTarget = null;
@@ -149,6 +153,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         this.entityData.define(DATA_SMILE_TICKS, 0);
         this.entityData.define(DATA_HELD, ItemStack.EMPTY);
         this.entityData.define(DATA_LASH, 0);
+        this.entityData.define(DATA_SITTING, false);
     }
 
     /** True while he is sprinting at a noise — the screen flickers and the tail whips. */
@@ -206,6 +211,32 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         this.entityData.set(DATA_HELD, stack.copy());
     }
 
+    /** True while he has been told to stay put. */
+    public boolean isSitting() {
+        return this.entityData.get(DATA_SITTING);
+    }
+
+    /**
+     * Tells him to stay (or to get up again).
+     *
+     * <p>Like a dog in vanilla: while sitting he does not walk, does not follow, does not
+     * teleport after his owner and does not chase anything. That makes him parkable - leave him
+     * at the base instead of dragging him into every dimension.
+     */
+    public void setSitting(boolean sitting) {
+        this.entityData.set(DATA_SITTING, sitting);
+        if (sitting) {
+            this.getNavigation().stop();
+            this.setTarget(null);
+            this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+            this.setWorkerState(STATE_FRIENDLY);
+            this.setRunning(false);
+            this.setHeard(false);
+            this.noiseTarget = null;
+            this.noiseMemory = 0;
+        }
+    }
+
     /** How long the current burst of tail-lashing has left, in ticks. */
     public int getLashTicks() {
         return this.entityData.get(DATA_LASH);
@@ -253,6 +284,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         super.addAdditionalSaveData(tag);
         tag.putInt("WorkerState", this.getWorkerState());
         tag.putInt("WorkerHuntTicks", this.huntTicks);
+        tag.putBoolean("WorkerSitting", this.isSitting());
         ItemStack held = this.getHeldItem();
         if (!held.isEmpty()) {
             tag.put("WorkerHeld", held.save(new CompoundTag()));
@@ -264,6 +296,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         super.readAdditionalSaveData(tag);
         this.setWorkerState(tag.getInt("WorkerState"));
         this.huntTicks = tag.getInt("WorkerHuntTicks");
+        this.setSitting(tag.getBoolean("WorkerSitting"));
         this.setHeldItem(tag.contains("WorkerHeld") ? ItemStack.of(tag.getCompound("WorkerHeld")) : ItemStack.EMPTY);
     }
 
@@ -275,27 +308,53 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.45D, true) {
             @Override
             public boolean canUse() {
-                return WorkerEntity.this.isTame() && super.canUse();
+                return WorkerEntity.this.isTame() && !WorkerEntity.this.isSitting() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return !WorkerEntity.this.isSitting() && super.canContinueToUse();
             }
         });
-        this.goalSelector.addGoal(2, new FollowOwnerGoal(this, 1.35D, 6.0F, 3.0F, false));
+        this.goalSelector.addGoal(2, new FollowOwnerGoal(this, 1.35D, 6.0F, 3.0F, false) {
+            @Override
+            public boolean canUse() {
+                return !WorkerEntity.this.isSitting() && super.canUse();
+            }
+
+            @Override
+            public boolean canContinueToUse() {
+                return !WorkerEntity.this.isSitting() && super.canContinueToUse();
+            }
+        });
         this.goalSelector.addGoal(8, new LookAtPlayerGoal(this, Player.class, 8.0F) {
             @Override
             public boolean canUse() {
                 return WorkerEntity.this.isTame() && super.canUse();
             }
         });
-        this.targetSelector.addGoal(1, new OwnerHurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new OwnerHurtTargetGoal(this));
+        this.targetSelector.addGoal(1, new OwnerHurtByTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                return !WorkerEntity.this.isSitting() && super.canUse();
+            }
+        });
+        this.targetSelector.addGoal(2, new OwnerHurtTargetGoal(this) {
+            @Override
+            public boolean canUse() {
+                return !WorkerEntity.this.isSitting() && super.canUse();
+            }
+        });
         this.targetSelector.addGoal(3, new HurtByTargetGoal(this) {
             @Override
             public boolean canUse() {
-                return WorkerEntity.this.isTame() && super.canUse();
+                return WorkerEntity.this.isTame() && !WorkerEntity.this.isSitting() && super.canUse();
             }
         });
         // Once tamed he goes after anything hostile that comes near his owner.
         this.targetSelector.addGoal(4, new NearestAttackableTargetGoal<>(this, Mob.class, 5, false, false,
-                target -> this.isTame() && target instanceof Enemy && !(target instanceof WorkerEntity)));
+                target -> this.isTame() && !this.isSitting()
+                        && target instanceof Enemy && !(target instanceof WorkerEntity)));
     }
 
     /**
@@ -384,15 +443,34 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
             return InteractionResult.SUCCESS;
         }
 
-        // --- empty hand: take the weapon back ---------------------------------
-        if (held.isEmpty() && this.isArmed()) {
-            ItemStack previous = this.getHeldItem();
-            this.setHeldItem(ItemStack.EMPTY);
-            if (!player.getInventory().add(previous)) {
-                player.drop(previous, false);
+        // --- empty hand: take the weapon back, otherwise sit / stand up --------
+        // An armed worker gives his weapon back first; the next empty-handed click then parks
+        // him. Sitting is the same gesture as a vanilla dog or cat, and crouching still means
+        // "pat", so the three never fight over the same input.
+        if (held.isEmpty()) {
+            if (this.isArmed()) {
+                ItemStack previous = this.getHeldItem();
+                this.setHeldItem(ItemStack.EMPTY);
+                if (!player.getInventory().add(previous)) {
+                    player.drop(previous, false);
+                }
+                this.level().playSound(null, this.blockPosition(), SoundEvents.ITEM_PICKUP,
+                        SoundSource.NEUTRAL, 0.7F, 1.1F);
+                return InteractionResult.SUCCESS;
             }
-            this.level().playSound(null, this.blockPosition(), SoundEvents.ITEM_PICKUP,
-                    SoundSource.NEUTRAL, 0.7F, 1.1F);
+            boolean nowSitting = !this.isSitting();
+            this.setSitting(nowSitting);
+            this.setScreenFace(nowSitting ? SCREEN_SMILE_D : SCREEN_CALM);
+            this.setSmileTicks(nowSitting ? 40 : 0);
+            this.level().playSound(null, this.blockPosition(), ModSounds.WORKER_BEEP.get(),
+                    SoundSource.NEUTRAL, 0.9F, nowSitting ? 1.35F : 1.65F);
+            if (nowSitting) {
+                this.level().playSound(null, this.blockPosition(), ModSounds.WORKER_HAPPY.get(),
+                        SoundSource.NEUTRAL, 0.5F, 1.8F);
+            }
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                    nowSitting ? "message.under_world.worker_sit" : "message.under_world.worker_stand")
+                    .withStyle(net.minecraft.ChatFormatting.DARK_GRAY), true);
             return InteractionResult.SUCCESS;
         }
 
@@ -511,6 +589,22 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         if (this.attackCooldown > 0) this.attackCooldown--;
         if (this.noiseMemory > 0) this.noiseMemory--;
 
+        // Ordered to stay: no noise hunting, no walking, no teleporting after the owner.
+        // This is checked before every other pet behaviour so "sit" really means "stay".
+        if (this.isSitting()) {
+            this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+            this.getNavigation().stop();
+            this.setHeard(false);
+            this.noiseTarget = null;
+            this.noiseMemory = 0;
+            this.setRunning(false);
+            if (this.getLashTicks() > 0) {
+                this.setLashTicks(this.getLashTicks() - 1);
+            }
+            this.tickScreen(sl);
+            return;
+        }
+
         this.scanPlayerNoise(sl);
         this.tickScreen(sl);
 
@@ -543,7 +637,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
             this.setRunning(dist < 20.0D);
             this.setWorkerState(dist < 12.0D ? STATE_HUNTING : STATE_SEARCHING);
             this.getNavigation().moveTo(this.noiseTarget.x, this.noiseTarget.y, this.noiseTarget.z, 1.55D);
-            if (this.horizontalCollision && this.onGround()) {
+            if (this.horizontalCollision && this.onGround() && !this.isSitting()) {
                 this.jumpFromGround();
             }
             if (dist < 2.1D && this.huntTicks > 8) {
@@ -601,7 +695,8 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
 
         // If he gets left behind (a fast player, a portal, a chunk he could not walk through),
         // he finds his way back to his owner instead of becoming permanent office furniture.
-        if (this.distanceToSqr(owner) > 32.0D * 32.0D) {
+        // Sitting pets are exempt - the whole point of "sit" is that he stays where he is.
+        if (!this.isSitting() && this.distanceToSqr(owner) > 32.0D * 32.0D) {
             this.getNavigation().stop();
             this.setTarget(null);
             this.teleportTo(owner.getX() + 1.0D, owner.getY(), owner.getZ() + 1.0D);
@@ -837,6 +932,21 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         return false;
     }
 
+    /**
+     * A pet never despawns on its own.
+     *
+     * <p>Vanilla can still remove a mob that is far from every player, and a worker parked at a
+     * base (or told to sit) is exactly that. Being a pet is enough to opt out of that entirely.
+     */
+    @Override
+    public void checkDespawn() {
+        if (this.getOwnerUUID() != null) {
+            return;
+        }
+        super.checkDespawn();
+    }
+
+
     @Override
     public boolean causeFallDamage(float fallDistance, float multiplier, DamageSource source) {
         return false;
@@ -861,6 +971,10 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
             // After a pat or a redstone snack his tail goes wild for a few seconds.
             if (this.getLashTicks() > 0) {
                 return state.setAndContinue(ANIM_TAIL_WAG);
+            }
+            // Ordered to stay: he folds his legs and waits.
+            if (this.isSitting()) {
+                return state.setAndContinue(ANIM_SIT);
             }
             if (this.isRunning() && state.isMoving()) {
                 return state.setAndContinue(ANIM_RUN);
