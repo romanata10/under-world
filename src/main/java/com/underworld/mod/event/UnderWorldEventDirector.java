@@ -856,10 +856,10 @@ public final class UnderWorldEventDirector {
         Entity dir = source.getDirectEntity();
 
         List<Entity> toRemove = new ArrayList<>();
-        if (isUnderWorldEntity(src)) {
+        if (isUnderWorldEntity(src) && !isPet(src)) {
             toRemove.add(src);
         }
-        if (isUnderWorldEntity(dir) && !toRemove.contains(dir)) {
+        if (isUnderWorldEntity(dir) && !isPet(dir) && !toRemove.contains(dir)) {
             toRemove.add(dir);
         }
 
@@ -964,6 +964,13 @@ public final class UnderWorldEventDirector {
         }
         syncTruthHudForPlayerDimension(player);
 
+        // A pet left in another dimension stays loaded while its chunk is; pull him over.
+        schedule(20, () -> {
+            if (server.getPlayerList().getPlayer(player.getUUID()) != null) {
+                ensurePetsFollow(server);
+            }
+        });
+
         if (player.isAlive() && data.hasPendingNetherWarp(player.getUUID())) {
             UUID id = player.getUUID();
             schedule(4, () -> {
@@ -1060,61 +1067,110 @@ public final class UnderWorldEventDirector {
         teleportTamedWorkers(player, event.getFrom(), event.getTo());
     }
 
+    /** Big enough to contain an entire dimension's worth of loaded entities. */
+    private static final AABB EVERYTHING =
+            new AABB(-3.0E7D, -1024.0D, -3.0E7D, 3.0E7D, 1024.0D, 3.0E7D);
+
     /**
      * A tamed worker travels with his owner.
      *
-     * <p>He is a pet, so leaving him behind in the dimension he was adopted in made him
-     * unreachable - and once you were gone, The Office? had no worker in it at all, which also
-     * throttled the spawn rate for the next visit. This pulls him over on every dimension
-     * change, in both directions, and drops him beside the player on arrival.
+     * <p>Doing this from {@code PlayerChangedDimensionEvent} alone was not enough, and two
+     * things went wrong:
+     *
+     * <ul>
+     *   <li>the search was a 96-block box around the player's <em>new</em> position in the
+     *       <em>old</em> dimension. He was standing in The Office? while his owner stepped into
+     *       a portal somewhere else entirely, so he was simply never found;</li>
+     *   <li>any teleport that did not fire a dimension event (a plugin, a command, a modded
+     *       portal, dying and respawning) never even got here.</li>
+     * </ul>
+     *
+     * <p>He is looked up by owner UUID over the whole old dimension instead, and the same
+     * routine is also called on respawn, on login and from his own tick, so there is no way to
+     * leave him behind by accident. A worker that has been told to sit stays where he is.
      */
     private static void teleportTamedWorkers(ServerPlayer player, ResourceKey<Level> from, ResourceKey<Level> to) {
         MinecraftServer server = player.getServer();
         if (server == null) {
             return;
         }
-        ServerLevel target = server.getLevel(to);
-        ServerLevel origin = server.getLevel(from);
-        if (target == null) {
-            return;
-        }
-        UUID owner = player.getUUID();
+        // The dimension event fires before the player is actually moved, so wait two ticks.
         schedule(2, () -> {
+            if (player.isRemoved() || !player.isAlive()) {
+                return;
+            }
             ServerLevel destination = player.serverLevel();
-            List<WorkerEntity> pets = new ArrayList<>();
-            if (origin != null) {
-                pets.addAll(origin.getEntitiesOfClass(WorkerEntity.class,
-                        AABB.ofSize(player.position(), 96.0D, 64.0D, 96.0D),
-                        w -> w.isTame() && owner.equals(w.getOwnerUUID())));
-            }
-            // if the chunk he was standing in is not loaded any more, look him up in the new one
-            if (pets.isEmpty()) {
-                pets.addAll(destination.getEntitiesOfClass(WorkerEntity.class,
-                        AABB.ofSize(player.position(), 96.0D, 64.0D, 96.0D),
-                        w -> w.isTame() && owner.equals(w.getOwnerUUID())));
-            }
-            for (WorkerEntity pet : pets) {
-                if (pet.level() == destination) {
-                    if (pet.distanceToSqr(player) > 12.0D * 12.0D) {
-                        pet.teleportTo(player.getX() + 1.2D, player.getY(), player.getZ() + 1.2D);
-                    }
-                    continue;
-                }
-                WorkerEntity moved = (WorkerEntity) pet.changeDimension(destination);
-                if (moved == null) {
-                    continue;
-                }
-                moved.setPersistenceRequired();
-                moved.setTarget(null);
-                moved.moveTo(player.getX() + 1.2D, player.getY(), player.getZ() + 1.2D,
-                        player.getYRot(), 0.0F);
-                moved.teleportTo(player.getX() + 1.2D, player.getY(), player.getZ() + 1.2D);
-                destination.sendParticles(ParticleTypes.PORTAL, moved.getX(), moved.getY() + 1.0D, moved.getZ(),
-                        18, 0.4D, 0.7D, 0.4D, 0.15D);
-                destination.playSound(null, moved.blockPosition(), ModSounds.WORKER_BEEP.get(),
-                        SoundSource.NEUTRAL, 0.8F, 1.5F);
+            ServerLevel origin = server.getLevel(from);
+            if (origin != null && origin != destination) {
+                followOwnerInto(player, destination, origin);
             }
         });
+    }
+
+    /**
+     * Brings every pet the player owns from {@code origin} into {@code destination}.
+     *
+     * @return how many workers were moved
+     */
+    private static int followOwnerInto(ServerPlayer player, ServerLevel destination, ServerLevel origin) {
+        UUID owner = player.getUUID();
+        // Whole dimension, not a box around the player: he may be anywhere in it.
+        List<WorkerEntity> pets = origin.getEntitiesOfClass(WorkerEntity.class,
+                EVERYTHING, w -> owner.equals(w.getOwnerUUID()) && !w.isSitting());
+
+        int moved = 0;
+        for (WorkerEntity pet : pets) {
+            ServerLevel from = (ServerLevel) pet.level();
+            WorkerEntity result = (WorkerEntity) pet.changeDimension(destination);
+            if (result == null) {
+                continue;
+            }
+            result.setPersistenceRequired();
+            result.setTarget(null);
+            double x = player.getX() + 1.2D;
+            double y = player.getY();
+            double z = player.getZ() + 1.2D;
+            result.moveTo(x, y, z, player.getYRot(), 0.0F);
+            result.teleportTo(x, y, z);
+            destination.sendParticles(ParticleTypes.PORTAL, x, y + 1.0D, z, 18, 0.4D, 0.7D, 0.4D, 0.15D);
+            destination.playSound(null, result.blockPosition(), ModSounds.WORKER_BEEP.get(),
+                    SoundSource.NEUTRAL, 0.8F, 1.5F);
+            moved++;
+            if (from != destination) {
+                UnderWorldMod.LOGGER.debug("worker moved from {} to {} for {}",
+                        from.dimension().location(), destination.dimension().location(), player.getName().getString());
+            }
+        }
+        return moved;
+    }
+
+    /**
+     * Safety net: called every couple of seconds for every online player.
+     *
+     * <p>Portals, commands, deaths and dimension changes all end up covered by this, even the
+     * ones that never fire a dimension event. It is deliberately cheap - it only scans when the
+     * player's dimension differs from the one recorded for their pet.
+     */
+    public static void ensurePetsFollow(MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.isRemoved() || !player.isAlive() || player.isSpectator()) {
+                continue;
+            }
+            ServerLevel current = player.serverLevel();
+            UUID owner = player.getUUID();
+            for (ServerLevel level : server.getAllLevels()) {
+                if (level == current) {
+                    continue;
+                }
+                if (level.getEntities(ModEntities.WORKER.get(),
+                        w -> owner.equals(w.getOwnerUUID()) && !w.isSitting() && !w.isRemoved()).isEmpty()) {
+                    continue;
+                }
+                followOwnerInto(player, current, level);
+            }
+            // Nothing to do when !hasPetElsewhere: the catch-up when he falls behind lives in
+            // his own tick (WorkerEntity.tickPet), which already teleports him back to his owner.
+        }
     }
 
     @SubscribeEvent
@@ -1123,6 +1179,13 @@ public final class UnderWorldEventDirector {
             return;
         }
         grantSpawnProtection(player, 300);
+        // Dying moves you back to a respawn point, which can be in another dimension entirely.
+        schedule(20, () -> {
+            MinecraftServer server = player.getServer();
+            if (server != null && !player.isRemoved()) {
+                ensurePetsFollow(server);
+            }
+        });
         if (UnderWorldConfigHolder.get() == null || UnderWorldConfigHolder.get().general.antiSpawnKillEnabled.get()) {
             discardNearbyHostileUnderWorld(player.serverLevel(), player, 24.0D);
         }
@@ -1191,9 +1254,17 @@ public final class UnderWorldEventDirector {
                 || isUnderWorldEntity(lastHurtMob);
 
         List<Entity> toRemove = new ArrayList<>();
-        if (isUnderWorldEntity(sourceEntity)) toRemove.add(sourceEntity);
-        if (isUnderWorldEntity(directEntity) && !toRemove.contains(directEntity)) toRemove.add(directEntity);
-        if (isUnderWorldEntity(lastHurtMob) && !toRemove.contains(lastHurtMob)) toRemove.add(lastHurtMob);
+        // A tamed worker is a pet: neither the killer nor a bystander may ever be swept up.
+        // This has to be checked *here* as well - the killer and the last attacker used to be
+        // added to the removal list unconditionally, so a worker who killed his owner (or a
+        // hostile worker standing next to him) took the owner's own pet with it.
+        if (isUnderWorldEntity(sourceEntity) && !isPet(sourceEntity)) toRemove.add(sourceEntity);
+        if (isUnderWorldEntity(directEntity) && !isPet(directEntity) && !toRemove.contains(directEntity)) {
+            toRemove.add(directEntity);
+        }
+        if (isUnderWorldEntity(lastHurtMob) && !isPet(lastHurtMob) && !toRemove.contains(lastHurtMob)) {
+            toRemove.add(lastHurtMob);
+        }
 
         AABB radiusBox = AABB.ofSize(player.position(), 64.0D, 48.0D, 64.0D);
         for (Entity nearby : level.getEntities(player, radiusBox, UnderWorldEventDirector::isUnderWorldEntity)) {
@@ -1314,6 +1385,10 @@ public final class UnderWorldEventDirector {
         // Fun World meadow re-seeding: a few chunks per second, forever, so old worlds heal
         if (server.getTickCount() % 20 == 0) {
             tickFunWorldPlants(server);
+        }
+        // Pets follow their owner no matter how the owner got to another dimension.
+        if (server.getTickCount() % 40 == 0) {
+            ensurePetsFollow(server);
         }
 
         if (!UnderWorldConfigHolder.isModEnabled() || data.areEventsPaused()) {
@@ -1888,7 +1963,8 @@ public final class UnderWorldEventDirector {
         // Keep "the void" completely devoid of any entities
         List<Entity> toDiscard = new ArrayList<>();
         for (Entity ent : theVoid.getAllEntities()) {
-            if (!(ent instanceof ServerPlayer) && ent instanceof LivingEntity) {
+            // his own pet is not part of the void's emptiness - he travelled here with you
+            if (!(ent instanceof ServerPlayer) && ent instanceof LivingEntity && !isPet(ent)) {
                 toDiscard.add(ent);
             }
         }
@@ -2496,7 +2572,8 @@ public final class UnderWorldEventDirector {
         // Keep The Hall completely devoid of all entities
         List<Entity> hallRemove = new ArrayList<>();
         for (Entity ent : hall.getAllEntities()) {
-            if (!(ent instanceof ServerPlayer) && ent instanceof LivingEntity) {
+            // The Hall strips everything, but a pet who followed his owner in is not "everything"
+            if (!(ent instanceof ServerPlayer) && ent instanceof LivingEntity && !isPet(ent)) {
                 hallRemove.add(ent);
             }
         }
@@ -3438,25 +3515,28 @@ public final class UnderWorldEventDirector {
         return key != null && UnderWorldMod.MOD_ID.equals(key.getNamespace());
     }
 
+    /** True for somebody's pet - a worker with an owner. */
+    private static boolean isPet(@Nullable Entity entity) {
+        return entity instanceof WorkerEntity worker && worker.getOwnerUUID() != null;
+    }
+
     /**
      * Should this entity be cleaned up because the player just died?
      *
-     * <p>Tamed pets are never cleaned up, whatever killed the player and however close they
-     * happened to be. worker used to keep a target on the victim while attacking, so the
-     * "this mob was hunting you" check - and the 32-block catch-all - both ate him even when
-     * the player died to a completely different mob. A pet is not a spawn-kill threat, so it
-     * stays where it is.
+     * <p>Tamed pets are <b>never</b> cleaned up - not his own pet, not another player's pet,
+     * whatever killed the player and however close they happened to be. A worker keeps a target
+     * on whoever he is attacking, so the "this mob was hunting you" check caught him while he
+     * was helping, and the 32-block catch-all caught him whenever the killing blow came from
+     * another worker or any other Under World entity. A pet is not a spawn-kill threat, so he
+     * stays exactly where he is standing.
      */
     private static boolean shouldVanishOnPlayerDeath(Entity entity, ServerPlayer victim, boolean killedByUnderWorld) {
-        // A pet belongs to exactly one player. However many players are online, dying must
-        // never take somebody else's worker with them - not even when he happens to be
-        // standing next to you, and not when the thing that killed you was a worker.
-        if (entity instanceof WorkerEntity worker) {
-            UUID petOwner = worker.getOwnerUUID();
-            if (petOwner != null) {
-                return petOwner.equals(victim.getUUID());
-            }
+        if (isPet(entity)) {
             return false;
+        }
+        if (entity instanceof WorkerEntity) {
+            // an untamed worker is a monster of this dimension, the usual rules apply to him
+            return killedByUnderWorld && entity.distanceToSqr(victim) <= 32.0D * 32.0D;
         }
         if (entity instanceof SmileEntity) {
             return killedByUnderWorld || ModDimensions.isMaze(victim.level());
