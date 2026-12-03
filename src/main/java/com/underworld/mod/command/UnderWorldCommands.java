@@ -792,25 +792,28 @@ public final class UnderWorldCommands {
      */
     private static int executeMultiplayerStatus(CommandSourceStack source) {
         MinecraftServer server = source.getServer();
-        int online = server.getPlayerList().getPlayerCount();
+        final int online = server.getPlayerList().getPlayerCount();
         boolean dedicated = server instanceof net.minecraft.server.dedicated.DedicatedServer;
         boolean published = server.isPublished();
-        int levels = 0;
+        int levelCount = 0;
         for (ServerLevel ignored : server.getAllLevels()) {
-            levels++;
+            levelCount++;
         }
-        int workersOwned = 0;
-        int workersWild = 0;
+        final int levels = levelCount;
+        int owned = 0;
+        int wild = 0;
         for (ServerLevel level : server.getAllLevels()) {
             for (WorkerEntity worker : level.getEntities(ModEntities.WORKER.get(), Entity::isAlive)) {
                 if (worker.getOwnerUUID() != null) {
-                    workersOwned++;
+                    owned++;
                 } else {
-                    workersWild++;
+                    wild++;
                 }
             }
         }
-        String mode = dedicated ? "dedicated server" : (published ? "lan / open to friends" : "singleplayer");
+        final int workersOwned = owned;
+        final int workersWild = wild;
+        final String mode = dedicated ? "dedicated server" : (published ? "lan / open to friends" : "singleplayer");
         source.sendSuccess(() -> Component.translatable("command.under_world.multiplayer.status",
                 mode, online, levels, workersOwned, workersWild), false);
         source.sendSuccess(() -> Component.translatable("command.under_world.multiplayer.hint"), false);
