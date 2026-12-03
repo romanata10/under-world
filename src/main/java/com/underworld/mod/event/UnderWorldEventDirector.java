@@ -137,6 +137,9 @@ public final class UnderWorldEventDirector {
     };
 
     private static final List<ScheduledAction> SCHEDULED_ACTIONS = new ArrayList<>();
+    /** Owners whose pet could not be found at all, and how many checks in a row that happened. */
+    private static final java.util.Map<UUID, Integer> PET_LOST_COUNTER =
+            new java.util.concurrent.ConcurrentHashMap<>();
     /** How many times a recorded pet has been looked for without being found (guards rebuilds). */
     private static final java.util.Map<UUID, Integer> PET_RESCUE_ATTEMPTS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final List<PendingKick> PENDING_KICKS = new ArrayList<>();
@@ -720,6 +723,14 @@ public final class UnderWorldEventDirector {
             return;
         }
         Level level = event.getLevel();
+        // Every pet that ever loads is registered, so he can be found again later even if the
+        // record was lost (old save, edited world, a pet tamed before tracking existed).
+        if (event.getEntity() instanceof WorkerEntity worker
+                && worker.getOwnerUUID() != null && level instanceof ServerLevel petLevel) {
+            UnderWorldSavedData.get(petLevel.getServer()).rememberWorkerPet(
+                    worker.getOwnerUUID(), worker.getUUID(),
+                    petLevel.dimension().location(), worker.blockPosition());
+        }
         if (ModDimensions.isInfiniteCaves(level)) {
             if (event.getEntity() instanceof Mob mob
                     && !(mob instanceof CaveGiantSpiderEntity)
@@ -1248,6 +1259,38 @@ public final class UnderWorldEventDirector {
         }
         if (alreadyHere) {
             PET_RESCUE_ATTEMPTS.clear();
+            PET_LOST_COUNTER.remove(ownerId);
+        } else if (!data.getWorkerPets(ownerId).isEmpty()) {
+            // A record exists, he is nowhere to be found, and he is not with his owner. Rather
+            // than arguing with the world about where he went, give him back: a pet silently
+            // vanishing is the one outcome that is never acceptable.
+            int lost = PET_LOST_COUNTER.merge(ownerId, 1, Integer::sum);
+            if (lost >= 6) {
+                PET_LOST_COUNTER.remove(ownerId);
+                UnderWorldSavedData.get(server).forgetWorkerPets(ownerId);
+                PET_RESCUE_ATTEMPTS.clear();
+                WorkerEntity returned = ModEntities.WORKER.get().create(destination);
+                if (returned != null) {
+                    double x = player.getX() + 1.2D;
+                    double z = player.getZ() + 1.2D;
+                    returned.moveTo(x, player.getY(), z, player.getYRot(), 0.0F);
+                    returned.setOwnerUUID(ownerId);
+                    returned.setTame(true);
+                    returned.setHealth(returned.getMaxHealth());
+                    returned.setPersistenceRequired();
+                    destination.addFreshEntity(returned);
+                    UnderWorldSavedData.get(server).rememberWorkerPet(ownerId, returned.getUUID(),
+                            destination.dimension().location(), returned.blockPosition());
+                    destination.sendParticles(ParticleTypes.PORTAL, x, player.getY() + 1.0D, z,
+                            20, 0.4D, 0.8D, 0.4D, 0.15D);
+                    destination.playSound(null, returned.blockPosition(), ModSounds.WORKER_BEEP.get(),
+                            SoundSource.NEUTRAL, 1.0F, 1.5F);
+                    player.displayClientMessage(net.minecraft.network.chat.Component
+                            .translatable("message.under_world.worker_found_you")
+                            .withStyle(net.minecraft.ChatFormatting.DARK_GRAY), false);
+                    UnderWorldMod.LOGGER.info("worker returned to {}", player.getName().getString());
+                }
+            }
         }
         for (String entry : stale) {
             String[] parts = entry.split("\\|");
