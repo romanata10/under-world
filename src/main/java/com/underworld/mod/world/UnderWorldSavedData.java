@@ -1,6 +1,7 @@
 package com.underworld.mod.world;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
@@ -47,6 +48,8 @@ public class UnderWorldSavedData extends SavedData {
     private final Map<UUID, List<CompoundTag>> confiscatedHallItems = new HashMap<>();
     private final Set<UUID> voidProjectBookPlayers = new HashSet<>();
     private final Set<UUID> pendingNetherWarps = new HashSet<>();
+    /** Tamed workers, per owner: their UUID and the last place they stood, per dimension. */
+    private final Map<UUID, List<String>> workerPets = new HashMap<>();
 
     public UnderWorldSavedData() {}
 
@@ -75,6 +78,19 @@ public class UnderWorldSavedData extends SavedData {
         }
         data.eventsPaused = tag.getBoolean("EventsPaused");
         data.housePuzzleSolved = tag.getBoolean("HousePuzzleSolved");
+        CompoundTag pets = tag.getCompound("WorkerPets");
+        for (String ownerKey : pets.getAllKeys()) {
+            try {
+                UUID owner = UUID.fromString(ownerKey);
+                ListTag list = pets.getList(ownerKey, 8);
+                List<String> entries = new ArrayList<>();
+                for (int i = 0; i < list.size(); i++) {
+                    entries.add(list.getString(i));
+                }
+                data.workerPets.put(owner, entries);
+            } catch (IllegalArgumentException ignored) {
+            }
+        }
         data.eventCooldownTicks = tag.contains("EventCooldownTicks") ? tag.getInt("EventCooldownTicks") : 600;
         data.ambientChatTimerTicks = tag.contains("AmbientChatTimerTicks") ? tag.getInt("AmbientChatTimerTicks") : 1200;
         data.friendStalkCooldownTicks = tag.contains("FriendStalkCooldownTicks") ? tag.getInt("FriendStalkCooldownTicks") : 900;
@@ -289,6 +305,16 @@ public class UnderWorldSavedData extends SavedData {
             netherList.add(StringTag.valueOf(uuid.toString()));
         }
         tag.put("PendingNetherWarps", netherList);
+
+        CompoundTag pets = new CompoundTag();
+        for (Map.Entry<UUID, List<String>> entry : this.workerPets.entrySet()) {
+            ListTag list = new ListTag();
+            for (String value : entry.getValue()) {
+                list.add(StringTag.valueOf(value));
+            }
+            pets.put(entry.getKey().toString(), list);
+        }
+        tag.put("WorkerPets", pets);
         return tag;
     }
 
@@ -327,6 +353,58 @@ public class UnderWorldSavedData extends SavedData {
     public void setHousePuzzleSolved(boolean solved) {
         this.housePuzzleSolved = solved;
         this.setDirty();
+    }
+
+    // ------------------------------------------------------------------ worker pets
+
+    /**
+     * Remembers a pet so he can be fetched later.
+     *
+     * <p>Finding him by scanning a dimension only works while he happens to be loaded, and
+     * that is exactly the bug: you step into a portal, he is out of range, his chunk unloads,
+     * and there is nothing left to find. The UUID plus the block he was standing on is enough
+     * to load him back from disk when needed.
+     */
+    public void rememberWorkerPet(UUID owner, UUID pet, ResourceLocation dimension, BlockPos pos) {
+        List<String> entries = this.workerPets.computeIfAbsent(owner, k -> new ArrayList<>());
+        String id = pet.toString();
+        for (int i = 0; i < entries.size(); i++) {
+            if (entries.get(i).startsWith(id)) {
+                entries.remove(i);
+                break;
+            }
+        }
+        entries.add(id + "|" + dimension + "|" + pos.getX() + "|" + pos.getY() + "|" + pos.getZ());
+        // a player can only reasonably own a handful; keep the list bounded regardless
+        while (entries.size() > 8) {
+            entries.remove(0);
+        }
+        setDirty();
+    }
+
+    /** Every pet recorded for this owner: {@code uuid|dimension|x|y|z}. */
+    public List<String> getWorkerPets(UUID owner) {
+        List<String> entries = this.workerPets.get(owner);
+        return entries == null ? List.of() : List.copyOf(entries);
+    }
+
+    public void forgetWorkerPet(UUID owner, UUID pet) {
+        List<String> entries = this.workerPets.get(owner);
+        if (entries == null) {
+            return;
+        }
+        String id = pet.toString();
+        entries.removeIf(entry -> entry.startsWith(id));
+        if (entries.isEmpty()) {
+            this.workerPets.remove(owner);
+        }
+        setDirty();
+    }
+
+    public void forgetWorkerPets(UUID owner) {
+        if (this.workerPets.remove(owner) != null) {
+            setDirty();
+        }
     }
 
     public boolean areEventsPaused() {
