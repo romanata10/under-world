@@ -137,6 +137,8 @@ public final class UnderWorldEventDirector {
     };
 
     private static final List<ScheduledAction> SCHEDULED_ACTIONS = new ArrayList<>();
+    /** How many times a recorded pet has been looked for without being found (guards rebuilds). */
+    private static final java.util.Map<UUID, Integer> PET_RESCUE_ATTEMPTS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final List<PendingKick> PENDING_KICKS = new ArrayList<>();
     /**
      * Remaining spawn-protection ticks per player.
@@ -1225,14 +1227,27 @@ public final class UnderWorldEventDirector {
                 continue;
             }
             WorkerEntity pet = loadPetAt(home, pos, petId);
-            if (pet == null && !alreadyHere) {
-                pet = spawnPetFromDisk(server, home, pos, ownerId, petId, player);
+            if (pet == null) {
+                // The chunk is loaded but he is not in it: the entity was already gone. Give
+                // the world a few chances to hand him back before rebuilding, otherwise a slow
+                // chunk load would leave a second worker standing next to the first.
+                int attempts = PET_RESCUE_ATTEMPTS.merge(petId, 1, Integer::sum);
+                if (!alreadyHere && attempts >= 3) {
+                    pet = spawnPetFromDisk(server, home, pos, ownerId, petId, player);
+                }
+                if (pet == null) {
+                    continue;
+                }
             }
-            if (pet != null && !pet.isSitting() && !movePetToOwner(pet, player, destination)) {
+            PET_RESCUE_ATTEMPTS.remove(petId);
+            if (!pet.isSitting() && !movePetToOwner(pet, player, destination)) {
                 // the dimension refused the crossing; the rebuilt copy is our only option
                 UnderWorldMod.LOGGER.warn("worker {} could not enter {}; rebuilding him there",
                         pet.getUUID(), destination.dimension().location());
             }
+        }
+        if (alreadyHere) {
+            PET_RESCUE_ATTEMPTS.clear();
         }
         for (String entry : stale) {
             String[] parts = entry.split("\\|");
