@@ -96,6 +96,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LeverBlock;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.AttachFace;
@@ -1072,104 +1073,150 @@ public final class UnderWorldEventDirector {
             new AABB(-3.0E7D, -1024.0D, -3.0E7D, 3.0E7D, 1024.0D, 3.0E7D);
 
     /**
-     * A tamed worker travels with his owner.
+     * A tamed worker follows his owner into any dimension, without a portal of his own.
      *
-     * <p>Doing this from {@code PlayerChangedDimensionEvent} alone was not enough, and two
-     * things went wrong:
+     * <p>What was actually broken: he was only ever looked for among the entities that were
+     * <em>loaded</em>. The moment his owner walked through a portal, the owner's chunk changed,
+     * his chunk unloaded, and there was nothing left to find - so every version of "search
+     * around the player and move him" silently did nothing. Which is why it kept looking fixed
+     * and kept not working.
      *
-     * <ul>
-     *   <li>the search was a 96-block box around the player's <em>new</em> position in the
-     *       <em>old</em> dimension. He was standing in The Office? while his owner stepped into
-     *       a portal somewhere else entirely, so he was simply never found;</li>
-     *   <li>any teleport that did not fire a dimension event (a plugin, a command, a modded
-     *       portal, dying and respawning) never even got here.</li>
-     * </ul>
-     *
-     * <p>He is looked up by owner UUID over the whole old dimension instead, and the same
-     * routine is also called on respawn, on login and from his own tick, so there is no way to
-     * leave him behind by accident. A worker that has been told to sit stays where he is.
+     * <p>Now he is tracked by identity: every tamed worker is written into the world save with
+     * his UUID and the block he is standing on. On a dimension change the record is read, his
+     * chunk is loaded if needed, the entity comes back from disk, and he is moved to his owner.
      */
-    private static void teleportTamedWorkers(ServerPlayer player, ResourceKey<Level> from, ResourceKey<Level> to) {
+    public static void teleportTamedWorkers(ServerPlayer player, ResourceKey<Level> from, ResourceKey<Level> to) {
         MinecraftServer server = player.getServer();
         if (server == null) {
             return;
         }
-        // The dimension event fires before the player is actually moved, so wait two ticks.
-        schedule(2, () -> {
-            if (player.isRemoved() || !player.isAlive()) {
-                return;
-            }
-            ServerLevel destination = player.serverLevel();
-            ServerLevel origin = server.getLevel(from);
-            if (origin != null && origin != destination) {
-                followOwnerInto(player, destination, origin);
-            }
-        });
+        UUID id = player.getUUID();
+        // The dimension event fires before the player has actually been moved.
+        schedule(2, () -> collectPet(server, id));
+        schedule(12, () -> collectPet(server, id));
     }
 
-    /**
-     * Brings every pet the player owns from {@code origin} into {@code destination}.
-     *
-     * @return how many workers were moved
-     */
-    private static int followOwnerInto(ServerPlayer player, ServerLevel destination, ServerLevel origin) {
-        UUID owner = player.getUUID();
-        // Whole dimension, not a box around the player: he may be anywhere in it.
-        List<WorkerEntity> pets = origin.getEntitiesOfClass(WorkerEntity.class,
-                EVERYTHING, w -> owner.equals(w.getOwnerUUID()) && !w.isSitting());
+    /** One attempt at bringing every pet of this player into the player's dimension. */
+    private static void collectPet(MinecraftServer server, UUID ownerId) {
+        ServerPlayer player = server.getPlayerList().getPlayer(ownerId);
+        if (player == null || player.isRemoved() || !player.isAlive()) {
+            return;
+        }
+        ServerLevel destination = player.serverLevel();
 
-        int moved = 0;
-        for (WorkerEntity pet : pets) {
-            ServerLevel from = (ServerLevel) pet.level();
-            WorkerEntity result = (WorkerEntity) pet.changeDimension(destination);
-            if (result == null) {
+        // 1. Pets already loaded in another dimension: move them over directly.
+        for (ServerLevel level : server.getAllLevels()) {
+            if (level == destination) {
                 continue;
             }
-            result.setPersistenceRequired();
-            result.setTarget(null);
-            double x = player.getX() + 1.2D;
-            double y = player.getY();
-            double z = player.getZ() + 1.2D;
-            result.moveTo(x, y, z, player.getYRot(), 0.0F);
-            result.teleportTo(x, y, z);
-            destination.sendParticles(ParticleTypes.PORTAL, x, y + 1.0D, z, 18, 0.4D, 0.7D, 0.4D, 0.15D);
-            destination.playSound(null, result.blockPosition(), ModSounds.WORKER_BEEP.get(),
-                    SoundSource.NEUTRAL, 0.8F, 1.5F);
-            moved++;
-            if (from != destination) {
-                UnderWorldMod.LOGGER.debug("worker moved from {} to {} for {}",
-                        from.dimension().location(), destination.dimension().location(), player.getName().getString());
+            List<WorkerEntity> loaded = level.getEntitiesOfClass(WorkerEntity.class,
+                    EVERYTHING, w -> ownerId.equals(w.getOwnerUUID()) && !w.isSitting() && !w.isRemoved());
+            for (WorkerEntity pet : loaded) {
+                movePetToOwner(pet, player, destination);
             }
         }
-        return moved;
+
+        // 2. Pets that were left behind and are no longer loaded: bring them back from disk.
+        UnderWorldSavedData data = UnderWorldSavedData.get(server);
+        List<String> stale = new ArrayList<>();
+        for (String entry : data.getWorkerPets(ownerId)) {
+            String[] parts = entry.split("\\|");
+            if (parts.length < 5) {
+                continue;
+            }
+            UUID petId;
+            BlockPos pos;
+            ResourceLocation dim;
+            try {
+                petId = UUID.fromString(parts[0]);
+                dim = new ResourceLocation(parts[1]);
+                pos = new BlockPos(Integer.parseInt(parts[2]), Integer.parseInt(parts[3]),
+                        Integer.parseInt(parts[4]));
+            } catch (RuntimeException malformed) {
+                // unreadable record (edited save, removed dimension): drop it rather than retry
+                stale.add(entry);
+                continue;
+            }
+            ServerLevel home = server.getLevel(ResourceKey.create(Registries.DIMENSION, dim));
+            if (home == null) {
+                continue;
+            }
+            if (home == destination) {
+                // he is in the right dimension: just make sure his chunk is loaded and leave him be
+                home.getChunk(pos);
+                continue;
+            }
+            // Loads the chunk from disk, which also brings the entity back into the level.
+            home.getChunk(pos);
+            Entity found = home.getEntity(petId);
+            if (found instanceof WorkerEntity pet && !pet.isSitting()) {
+                movePetToOwner(pet, player, destination);
+            }
+        }
+        for (String entry : stale) {
+            String[] parts = entry.split("\\|");
+            if (parts.length >= 1) {
+                try {
+                    data.forgetWorkerPet(ownerId, UUID.fromString(parts[0]));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
+    }
+
+    /** Actually crosses the dimension boundary and puts him next to his owner. */
+    private static void movePetToOwner(WorkerEntity pet, ServerPlayer player, ServerLevel destination) {
+        if (pet.level() == destination) {
+            if (pet.distanceToSqr(player) > 16.0D * 16.0D) {
+                pet.teleportTo(player.getX() + 1.2D, player.getY(), player.getZ() + 1.2D);
+            }
+            return;
+        }
+        WorkerEntity moved = (WorkerEntity) pet.changeDimension(destination);
+        if (moved == null) {
+            return;
+        }
+        moved.setPersistenceRequired();
+        moved.setTarget(null);
+        double x = player.getX() + 1.2D;
+        double y = player.getY();
+        double z = player.getZ() + 1.2D;
+        moved.moveTo(x, y, z, player.getYRot(), 0.0F);
+        moved.teleportTo(x, y, z);
+        destination.sendParticles(ParticleTypes.PORTAL, x, y + 1.0D, z, 18, 0.4D, 0.7D, 0.4D, 0.15D);
+        destination.playSound(null, moved.blockPosition(), ModSounds.WORKER_BEEP.get(),
+                SoundSource.NEUTRAL, 0.8F, 1.5F);
+        UnderWorldSavedData.get(destination.getServer()).rememberWorkerPet(
+                player.getUUID(), moved.getUUID(), destination.dimension().location(), moved.blockPosition());
+        UnderWorldMod.LOGGER.info("worker {} followed {} into {}",
+                moved.getUUID(), player.getName().getString(), destination.dimension().location());
     }
 
     /**
-     * Safety net: called every couple of seconds for every online player.
-     *
-     * <p>Portals, commands, deaths and dimension changes all end up covered by this, even the
-     * ones that never fire a dimension event. It is deliberately cheap - it only scans when the
-     * player's dimension differs from the one recorded for their pet.
+     * Safety net, called a couple of times a second: catches every way a player can end up in
+     * another dimension, including the ones that fire no event at all.
      */
     public static void ensurePetsFollow(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (player.isRemoved() || !player.isAlive() || player.isSpectator()) {
                 continue;
             }
-            ServerLevel current = player.serverLevel();
             UUID owner = player.getUUID();
+            boolean anywhere = false;
             for (ServerLevel level : server.getAllLevels()) {
-                if (level == current) {
+                if (level == player.serverLevel()) {
                     continue;
                 }
-                if (level.getEntities(ModEntities.WORKER.get(),
+                if (!level.getEntities(ModEntities.WORKER.get(),
                         w -> owner.equals(w.getOwnerUUID()) && !w.isSitting() && !w.isRemoved()).isEmpty()) {
-                    continue;
+                    anywhere = true;
+                    break;
                 }
-                followOwnerInto(player, current, level);
             }
-            // Nothing to do when !hasPetElsewhere: the catch-up when he falls behind lives in
-            // his own tick (WorkerEntity.tickPet), which already teleports him back to his owner.
+            boolean recorded = !UnderWorldSavedData.get(server).getWorkerPets(owner).isEmpty();
+            if (anywhere || recorded) {
+                collectPet(server, owner);
+            }
         }
     }
 

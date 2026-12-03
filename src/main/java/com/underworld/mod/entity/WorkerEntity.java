@@ -32,6 +32,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.monster.Enemy;
+import com.underworld.mod.world.UnderWorldSavedData;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -209,6 +211,20 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
 
     public void setHeldItem(ItemStack stack) {
         this.entityData.set(DATA_HELD, stack.copy());
+    }
+
+    /** Records owner, dimension and position so the pet can be found while unloaded. */
+    private void trackForOwner(ServerLevel sl) {
+        UUID ownerId = this.getOwnerUUID();
+        if (ownerId == null || this.tickCount % 60 != 0) {
+            return;
+        }
+        MinecraftServer server = sl.getServer();
+        if (server == null) {
+            return;
+        }
+        UnderWorldSavedData.get(server).rememberWorkerPet(ownerId, this.getUUID(),
+                sl.dimension().location(), this.blockPosition());
     }
 
     /** True while he has been told to stay put. */
@@ -586,6 +602,9 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         if (this.level().isClientSide || !(this.level() instanceof ServerLevel sl)) {
             return;
         }
+        // Keep the world save pointed at him. This is what lets him be fetched back after his
+        // chunk was unloaded because his owner stepped through a portal and walked away.
+        this.trackForOwner(sl);
         if (this.attackCooldown > 0) this.attackCooldown--;
         if (this.noiseMemory > 0) this.noiseMemory--;
 
