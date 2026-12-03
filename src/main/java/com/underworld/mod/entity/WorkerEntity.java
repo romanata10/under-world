@@ -395,6 +395,12 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
                 && UnderWorldConfigHolder.isWorkerTameableEnabled() && held.is(Items.REDSTONE)) {
             this.setOwnerUUID(player.getUUID());
             this.tame(player);
+            // Register him in the world save right away, so he can already be fetched if the
+            // player leaves the dimension before his first tracking tick.
+            if (this.level() instanceof ServerLevel adopted) {
+                UnderWorldSavedData.get(adopted.getServer()).rememberWorkerPet(player.getUUID(),
+                        this.getUUID(), adopted.dimension().location(), this.blockPosition());
+            }
             this.setWorkerState(STATE_FRIENDLY);
             this.setHeard(false);
             this.noiseTarget = null;
