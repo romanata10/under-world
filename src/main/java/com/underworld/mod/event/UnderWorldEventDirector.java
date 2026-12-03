@@ -1129,7 +1129,10 @@ public final class UnderWorldEventDirector {
             ResourceLocation dim;
             try {
                 petId = UUID.fromString(parts[0]);
-                dim = new ResourceLocation(parts[1]);
+                dim = ResourceLocation.tryParse(parts[1]);
+                if (dim == null) {
+                    throw new IllegalArgumentException("bad dimension id");
+                }
                 pos = new BlockPos(Integer.parseInt(parts[2]), Integer.parseInt(parts[3]),
                         Integer.parseInt(parts[4]));
             } catch (RuntimeException malformed) {
