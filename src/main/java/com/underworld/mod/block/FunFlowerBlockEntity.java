@@ -8,14 +8,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import software.bernie.geckolib.animatable.GeoBlockEntity;
 import software.bernie.geckolib.core.animatable.instance.AnimatableInstanceCache;
 import software.bernie.geckolib.core.animation.AnimatableManager;
-import software.bernie.geckolib.core.animation.AnimationController;
-import software.bernie.geckolib.core.animation.RawAnimation;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 public class FunFlowerBlockEntity extends BlockEntity implements GeoBlockEntity {
-    private static final RawAnimation ANIM_IDLE = RawAnimation.begin().thenLoop("misc.idle");
-    private static final RawAnimation ANIM_WATCH = RawAnimation.begin().thenLoop("misc.watch");
-
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
 
     public FunFlowerBlockEntity(BlockPos pos, BlockState state) {
@@ -38,10 +33,18 @@ public class FunFlowerBlockEntity extends BlockEntity implements GeoBlockEntity 
         return time >= 12500L && time <= 23500L;
     }
 
+    /**
+     * No animation controller on purpose.
+     *
+     * <p>Every flower used to run a GeckoLib controller that swapped between an idle and a
+     * "watch" clip, and ahead of each one there is a block entity and a renderer. In a meadow
+     * that is thousands of controllers evaluated every frame for an animation that is a couple
+     * of degrees of sway - it is the main reason The Fun World stuttered. The flower now gets
+     * its motion from the model's per-frame head rotation alone, which costs one trig call and
+     * no controller, no animation state and no keyframe lookup.
+     */
     @Override
     public void registerControllers(AnimatableManager.ControllerRegistrar controllers) {
-        controllers.add(new AnimationController<>(this, "State", 6, state ->
-                state.setAndContinue(isNightActive() ? ANIM_WATCH : ANIM_IDLE)));
     }
 
     @Override

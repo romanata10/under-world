@@ -2,6 +2,8 @@ package com.underworld.mod.world.dimension;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import com.underworld.mod.block.FunFlowerBlock;
+import com.underworld.mod.block.FunPlantBlock;
 import com.underworld.mod.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -18,12 +20,14 @@ import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
@@ -135,7 +139,7 @@ public class FunWorldChunkGenerator extends ChunkGenerator {
         }
 
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int i = 0; i < 56; i++) {
+        for (int i = 0; i < PLANT_ATTEMPTS_PER_CHUNK; i++) {
             int lx = rng.nextInt(16);
             int lz = rng.nextInt(16);
             if ((hasMazeGateway || hasPlaygroundShrine) && lx >= 2 && lx <= 12 && lz >= 2 && lz <= 12) {
@@ -161,6 +165,20 @@ public class FunWorldChunkGenerator extends ChunkGenerator {
     }
 
     /**
+     * How many plant spots a chunk gets.
+     *
+     * <p>Every flower is an animated GeckoLib block entity, so plant density is directly
+     * frame time and network payload. This used to be one random spot per attempt (56 per
+     * chunk, and before that 30 more from a bugged pass that piled them near spawn), which
+     * looked like a solid carpet and tanked fps and ping. 12 attempts is a meadow with visible
+     * grass, not a snowstorm of block entities.
+     */
+    public static final int PLANT_ATTEMPTS_PER_CHUNK = 12;
+
+    /** A chunk with more plants than this came from the old over-dense generator. */
+    public static final int THIN_THRESHOLD = 18;
+
+    /**
      * Plants for one chunk, computed exactly the way decoration computes them (same seed,
      * same draw order), but written with real world coordinates.
      *
@@ -171,7 +189,8 @@ public class FunWorldChunkGenerator extends ChunkGenerator {
      * same spots - every candidate is skipped by the "is the block above still air" test.
      */
     public static int resowChunk(ServerLevel level, ChunkPos chunkPos) {
-        if (!level.hasChunk(chunkPos.x, chunkPos.z)) {
+        LevelChunk loaded = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
+        if (loaded == null) {
             return 0;
         }
         int cx = chunkPos.x;
@@ -186,7 +205,7 @@ public class FunWorldChunkGenerator extends ChunkGenerator {
                 || (Math.floorMod(cx, 14) == 10 && Math.floorMod(cz, 14) == 4));
 
         int placed = 0;
-        for (int i = 0; i < 56; i++) {
+        for (int i = 0; i < PLANT_ATTEMPTS_PER_CHUNK; i++) {
             int lx = rng.nextInt(16);
             int lz = rng.nextInt(16);
             if ((hasMazeGateway || hasPlaygroundShrine) && lx >= 2 && lx <= 12 && lz >= 2 && lz <= 12) {
@@ -197,11 +216,11 @@ public class FunWorldChunkGenerator extends ChunkGenerator {
             int surfaceY = getSurfaceY(wx, wz);
 
             BlockPos.MutableBlockPos groundPos = new BlockPos.MutableBlockPos(wx, surfaceY, wz);
-            if (!isPlantableGround(level.getBlockState(groundPos))) {
+            if (!isPlantableGround(loaded.getBlockState(groundPos))) {
                 continue;
             }
             BlockPos.MutableBlockPos plantPos = new BlockPos.MutableBlockPos(wx, surfaceY + 1, wz);
-            if (!level.getBlockState(plantPos).isAir()) {
+            if (!loaded.getBlockState(plantPos).isAir()) {
                 continue;
             }
             BlockState plant = plantFor(rng.nextInt(100));
@@ -214,26 +233,79 @@ public class FunWorldChunkGenerator extends ChunkGenerator {
         return placed;
     }
 
+    /**
+     * Thins an already generated chunk down to the current plant density.
+     *
+     * <p>Worlds made by 2.13.0 and earlier have 30-56 plants per chunk instead of 12. Those
+     * chunks are not regenerated, so they keep their animated block entities forever, and a
+     * dense patch of them is exactly what made The Fun World stutter and eat bandwidth. This
+     * walks the chunk, finds the plants and removes all but every {@code keepEvery}-th one, so
+     * the density becomes the same as a freshly generated chunk.
+     *
+     * @return how many plants were removed
+     */
+    public static int thinChunk(ServerLevel level, ChunkPos chunkPos, int keepEvery) {
+        if (keepEvery <= 1) {
+            return 0;
+        }
+        // getChunkNow returns null instead of blocking on a load: this runs on the server tick
+        LevelChunk chunk = level.getChunkSource().getChunkNow(chunkPos.x, chunkPos.z);
+        if (chunk == null) {
+            return 0;
+        }
+        List<BlockPos> plants = new ArrayList<>();
+        chunk.findBlocks(state -> state.getBlock() instanceof FunPlantBlock
+                        || state.getBlock() instanceof FunFlowerBlock,
+                (pos, state) -> plants.add(pos.immutable()));
+        // Idempotent: a chunk that is already at the new density is left alone, so this can be
+        // re-run on every pass (and after every restart) without eating the meadow away.
+        if (plants.size() <= THIN_THRESHOLD) {
+            return 0;
+        }
+        int removed = 0;
+        for (int i = 0; i < plants.size(); i++) {
+            // deterministic: every keepEvery-th plant stays, the rest goes
+            if (i % keepEvery == 0) {
+                continue;
+            }
+            BlockPos pos = plants.get(i);
+            if (level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3)) {
+                // dropping the plant item for hundreds of removed flowers would spam the world
+                // with entities, and the player did not break these - so nothing drops.
+                removed++;
+            }
+        }
+        return removed;
+    }
+
     /** Grass *and* dirt: the meadow has bare dirt patches that looked empty without plants. */
     public static boolean isPlantableGround(BlockState state) {
         return state.is(ModBlocks.FUN_GRASS_BLOCK.get()) || state.is(ModBlocks.FUN_DIRT.get());
     }
 
-    /** Shared plant roll so runtime re-seeding can pick exactly the same things. */
+    /**
+     * Shared plant roll so runtime re-seeding can pick exactly the same things.
+     *
+     * <p>The weights are deliberately grass-heavy. A grass tuft or a mushroom is a baked block
+     * model (one quad), while every flower is an animated GeckoLib block entity: it needs a
+     * block entity, a renderer instance, an animation controller and a per-frame head rotation.
+     * The old split put 59% of all plants on that far more expensive path, which is what turned
+     * the meadow into a stutterfest. Flowers are now 30% and grass is 58%.
+     */
     public static BlockState plantFor(int roll) {
-        if (roll < 34) {
+        if (roll < 58) {
             return ModBlocks.FUN_GRASS_TUFT.get().defaultBlockState();
-        } else if (roll < 50) {
+        } else if (roll < 66) {
             return ModBlocks.FUN_YELLOW_FLOWER.get().defaultBlockState();
-        } else if (roll < 64) {
+        } else if (roll < 72) {
             return ModBlocks.FUN_BLUE_FLOWER.get().defaultBlockState();
-        } else if (roll < 74) {
+        } else if (roll < 78) {
             return ModBlocks.FUN_FLAT_RED_FLOWER.get().defaultBlockState();
-        } else if (roll < 84) {
+        } else if (roll < 83) {
             return ModBlocks.FUN_FLAT_BLUE_FLOWER.get().defaultBlockState();
-        } else if (roll < 93) {
+        } else if (roll < 88) {
             return ModBlocks.FUN_FLAT_WHITE_FLOWER.get().defaultBlockState();
-        } else if (roll < 97) {
+        } else if (roll < 94) {
             return ModBlocks.FUN_MUSHROOM_BLUE.get().defaultBlockState();
         }
         return ModBlocks.FUN_MUSHROOM_RED.get().defaultBlockState();
