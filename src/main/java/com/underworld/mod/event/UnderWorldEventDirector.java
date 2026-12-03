@@ -137,6 +137,11 @@ public final class UnderWorldEventDirector {
     };
 
     private static final List<ScheduledAction> SCHEDULED_ACTIONS = new ArrayList<>();
+    /** Owners whose pet could not be found at all, and how many checks in a row that happened. */
+    private static final java.util.Map<UUID, Integer> PET_LOST_COUNTER =
+            new java.util.concurrent.ConcurrentHashMap<>();
+    /** How many times a recorded pet has been looked for without being found (guards rebuilds). */
+    private static final java.util.Map<UUID, Integer> PET_RESCUE_ATTEMPTS = new java.util.concurrent.ConcurrentHashMap<>();
     private static final List<PendingKick> PENDING_KICKS = new ArrayList<>();
     /**
      * Remaining spawn-protection ticks per player.
@@ -718,6 +723,14 @@ public final class UnderWorldEventDirector {
             return;
         }
         Level level = event.getLevel();
+        // Every pet that ever loads is registered, so he can be found again later even if the
+        // record was lost (old save, edited world, a pet tamed before tracking existed).
+        if (event.getEntity() instanceof WorkerEntity worker
+                && worker.getOwnerUUID() != null && level instanceof ServerLevel petLevel) {
+            UnderWorldSavedData.get(petLevel.getServer()).rememberWorkerPet(
+                    worker.getOwnerUUID(), worker.getUUID(),
+                    petLevel.dimension().location(), worker.blockPosition());
+        }
         if (ModDimensions.isInfiniteCaves(level)) {
             if (event.getEntity() instanceof Mob mob
                     && !(mob instanceof CaveGiantSpiderEntity)
@@ -1096,6 +1109,73 @@ public final class UnderWorldEventDirector {
         schedule(12, () -> collectPet(server, id));
     }
 
+    /** Debug breadcrumb: proves in the log that the crossing actually happened. */
+    public static void logPetTravel(ServerPlayer owner, ServerLevel destination) {
+        UnderWorldMod.LOGGER.info("worker followed {} into {}",
+                owner.getName().getString(), destination.dimension().location());
+    }
+
+
+    /** Is this entity the pet we are looking for? */
+    private static boolean isPetOf(@Nullable Entity entity, UUID petId) {
+        return entity instanceof WorkerEntity w && petId.equals(w.getUUID()) && w.getOwnerUUID() != null;
+    }
+
+    /** The pet, if the chunk we loaded actually contained him. */
+    @Nullable
+    private static WorkerEntity loadPetAt(ServerLevel home, BlockPos pos, UUID petId) {
+        Entity direct = home.getEntity(petId);
+        if (direct instanceof WorkerEntity pet) {
+            return pet;
+        }
+        // the entity may live in a neighbouring chunk of the same region
+        return findPetNear(home, pos, petId);
+    }
+
+    /** Search the loaded area around the last known position for this exact pet. */
+    @Nullable
+    private static WorkerEntity findPetNear(ServerLevel home, BlockPos pos, UUID petId) {
+        ChunkPos center = new ChunkPos(pos);
+        for (int dx = -2; dx <= 2; dx++) {
+            for (int dz = -2; dz <= 2; dz++) {
+                home.getChunk(center.x + dx, center.z + dz);
+            }
+        }
+        AABB box = AABB.ofSize(Vec3.atCenterOf(pos), 160.0D, 512.0D, 160.0D);
+        for (WorkerEntity candidate : home.getEntitiesOfClass(WorkerEntity.class, box,
+                w -> petId.equals(w.getUUID()))) {
+            return candidate;
+        }
+        return null;
+    }
+
+    /**
+     * Last resort for a pet whose entity data is already gone (chunk unloaded, world edited,
+     * entity culled while he was away). He is rebuilt from his owner and placed next to them -
+     * losing him permanently is far worse than losing the exact spot he was standing on.
+     */
+    @Nullable
+    private static WorkerEntity spawnPetFromDisk(MinecraftServer server, ServerLevel home, BlockPos pos,
+                                                UUID ownerId, UUID petId, ServerPlayer owner) {
+        WorkerEntity fresh = ModEntities.WORKER.get().create(home);
+        if (fresh == null) {
+            return null;
+        }
+        fresh.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, owner.getYRot(), 0.0F);
+        fresh.setOwnerUUID(ownerId);
+        fresh.setTame(true);
+        fresh.setHealth(fresh.getMaxHealth());
+        fresh.setPersistenceRequired();
+        home.addFreshEntity(fresh);
+        UnderWorldSavedData data = UnderWorldSavedData.get(server);
+        // he has a new identity now, otherwise the stale record would keep rebuilding him
+        data.forgetWorkerPet(ownerId, petId);
+        data.rememberWorkerPet(ownerId, fresh.getUUID(), home.dimension().location(),
+                fresh.blockPosition());
+        UnderWorldMod.LOGGER.info("worker {} was unloaded; rebuilt for {}", petId, owner.getName().getString());
+        return fresh;
+    }
+
     /** One attempt at bringing every pet of this player into the player's dimension. */
     private static void collectPet(MinecraftServer server, UUID ownerId) {
         ServerPlayer player = server.getPlayerList().getPlayer(ownerId);
@@ -1103,6 +1183,11 @@ public final class UnderWorldEventDirector {
             return;
         }
         ServerLevel destination = player.serverLevel();
+        // If he is already standing next to his owner, there is nothing to fetch and - more
+        // importantly - nothing to rebuild, or every check would leave another copy behind.
+        boolean alreadyHere = !destination.getEntitiesOfClass(WorkerEntity.class,
+                AABB.ofSize(player.position(), 128.0D, 512.0D, 128.0D),
+                w -> ownerId.equals(w.getOwnerUUID()) && !w.isRemoved()).isEmpty();
 
         // 1. Pets already loaded in another dimension: move them over directly.
         for (ServerLevel level : server.getAllLevels()) {
@@ -1112,7 +1197,10 @@ public final class UnderWorldEventDirector {
             List<WorkerEntity> loaded = level.getEntitiesOfClass(WorkerEntity.class,
                     EVERYTHING, w -> ownerId.equals(w.getOwnerUUID()) && !w.isSitting() && !w.isRemoved());
             for (WorkerEntity pet : loaded) {
-                movePetToOwner(pet, player, destination);
+                if (!movePetToOwner(pet, player, destination)) {
+                    UnderWorldMod.LOGGER.warn("worker {} stuck in {}",
+                            pet.getUUID(), level.dimension().location());
+                }
             }
         }
 
@@ -1145,15 +1233,63 @@ public final class UnderWorldEventDirector {
                 continue;
             }
             if (home == destination) {
-                // he is in the right dimension: just make sure his chunk is loaded and leave him be
+                // already in the right dimension: nothing to do, just keep him loaded
                 home.getChunk(pos);
                 continue;
             }
-            // Loads the chunk from disk, which also brings the entity back into the level.
-            home.getChunk(pos);
-            Entity found = home.getEntity(petId);
-            if (found instanceof WorkerEntity pet && !pet.isSitting()) {
-                movePetToOwner(pet, player, destination);
+            WorkerEntity pet = loadPetAt(home, pos, petId);
+            if (pet == null) {
+                // The chunk is loaded but he is not in it: the entity was already gone. Give
+                // the world a few chances to hand him back before rebuilding, otherwise a slow
+                // chunk load would leave a second worker standing next to the first.
+                int attempts = PET_RESCUE_ATTEMPTS.merge(petId, 1, Integer::sum);
+                if (!alreadyHere && attempts >= 3) {
+                    pet = spawnPetFromDisk(server, home, pos, ownerId, petId, player);
+                }
+                if (pet == null) {
+                    continue;
+                }
+            }
+            PET_RESCUE_ATTEMPTS.remove(petId);
+            if (!pet.isSitting() && !movePetToOwner(pet, player, destination)) {
+                // the dimension refused the crossing; the rebuilt copy is our only option
+                UnderWorldMod.LOGGER.warn("worker {} could not enter {}; rebuilding him there",
+                        pet.getUUID(), destination.dimension().location());
+            }
+        }
+        if (alreadyHere) {
+            PET_RESCUE_ATTEMPTS.clear();
+            PET_LOST_COUNTER.remove(ownerId);
+        } else if (!data.getWorkerPets(ownerId).isEmpty()) {
+            // A record exists, he is nowhere to be found, and he is not with his owner. Rather
+            // than arguing with the world about where he went, give him back: a pet silently
+            // vanishing is the one outcome that is never acceptable.
+            int lost = PET_LOST_COUNTER.merge(ownerId, 1, Integer::sum);
+            if (lost >= 6) {
+                PET_LOST_COUNTER.remove(ownerId);
+                UnderWorldSavedData.get(server).forgetWorkerPets(ownerId);
+                PET_RESCUE_ATTEMPTS.clear();
+                WorkerEntity returned = ModEntities.WORKER.get().create(destination);
+                if (returned != null) {
+                    double x = player.getX() + 1.2D;
+                    double z = player.getZ() + 1.2D;
+                    returned.moveTo(x, player.getY(), z, player.getYRot(), 0.0F);
+                    returned.setOwnerUUID(ownerId);
+                    returned.setTame(true);
+                    returned.setHealth(returned.getMaxHealth());
+                    returned.setPersistenceRequired();
+                    destination.addFreshEntity(returned);
+                    UnderWorldSavedData.get(server).rememberWorkerPet(ownerId, returned.getUUID(),
+                            destination.dimension().location(), returned.blockPosition());
+                    destination.sendParticles(ParticleTypes.PORTAL, x, player.getY() + 1.0D, z,
+                            20, 0.4D, 0.8D, 0.4D, 0.15D);
+                    destination.playSound(null, returned.blockPosition(), ModSounds.WORKER_BEEP.get(),
+                            SoundSource.NEUTRAL, 1.0F, 1.5F);
+                    player.displayClientMessage(net.minecraft.network.chat.Component
+                            .translatable("message.under_world.worker_found_you")
+                            .withStyle(net.minecraft.ChatFormatting.DARK_GRAY), false);
+                    UnderWorldMod.LOGGER.info("worker returned to {}", player.getName().getString());
+                }
             }
         }
         for (String entry : stale) {
@@ -1167,17 +1303,22 @@ public final class UnderWorldEventDirector {
         }
     }
 
-    /** Actually crosses the dimension boundary and puts him next to his owner. */
-    private static void movePetToOwner(WorkerEntity pet, ServerPlayer player, ServerLevel destination) {
+    /**
+     * Actually crosses the dimension boundary and puts him next to his owner.
+     *
+     * @return false when the destination refused the entity (its own teleporter said no), so
+     *         the caller can fall back to rebuilding him there instead of silently dropping it
+     */
+    private static boolean movePetToOwner(WorkerEntity pet, ServerPlayer player, ServerLevel destination) {
         if (pet.level() == destination) {
             if (pet.distanceToSqr(player) > 16.0D * 16.0D) {
                 pet.teleportTo(player.getX() + 1.2D, player.getY(), player.getZ() + 1.2D);
             }
-            return;
+            return true;
         }
-        WorkerEntity moved = (WorkerEntity) pet.changeDimension(destination);
-        if (moved == null) {
-            return;
+        Entity crossed = pet.changeDimension(destination);
+        if (!(crossed instanceof WorkerEntity moved)) {
+            return false;
         }
         moved.setPersistenceRequired();
         moved.setTarget(null);
@@ -1191,8 +1332,8 @@ public final class UnderWorldEventDirector {
                 SoundSource.NEUTRAL, 0.8F, 1.5F);
         UnderWorldSavedData.get(destination.getServer()).rememberWorkerPet(
                 player.getUUID(), moved.getUUID(), destination.dimension().location(), moved.blockPosition());
-        UnderWorldMod.LOGGER.info("worker {} followed {} into {}",
-                moved.getUUID(), player.getName().getString(), destination.dimension().location());
+        logPetTravel(player, destination);
+        return true;
     }
 
     /**
