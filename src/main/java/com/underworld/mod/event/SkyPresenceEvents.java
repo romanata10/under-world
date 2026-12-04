@@ -79,6 +79,7 @@ public final class SkyPresenceEvents {
 
     /** Called a few times a second from the director. */
     public static void tick(MinecraftServer server) {
+        tickSkyHouseEyes(server);
         ServerLevel overworld = server.getLevel(Level.OVERWORLD);
         if (overworld != null) {
             tickStars(overworld);
@@ -97,6 +98,41 @@ public final class SkyPresenceEvents {
         if (skyCity != null && server.getTickCount() % 20 == 0) {
             tickStars(skyCity);
         }
+    }
+
+    /**
+     * A handful of Sky Eyes live in the Sky House, drifting between the rooms.
+     *
+     * <p>Kept deliberately sparse: they are meant to be met, not farmed.
+     */
+    private static void tickSkyHouseEyes(MinecraftServer server) {
+        ServerLevel skyHouse = server.getLevel(ModDimensions.SKY_HOUSE);
+        if (skyHouse == null || skyHouse.players().isEmpty()) {
+            return;
+        }
+        if (skyHouse.getRandom().nextInt(120) != 0) {
+            return;
+        }
+        ServerPlayer target = pickSurvivalPlayer(skyHouse);
+        if (target == null) {
+            return;
+        }
+        long nearby = skyHouse.getEntities(ModEntities.SKY_EYE.get(),
+                e -> e.distanceToSqr(target) < 96.0D * 96.0D).size();
+        if (nearby >= 2) {
+            return;
+        }
+        var eye = ModEntities.SKY_EYE.get().create(skyHouse);
+        if (eye == null) {
+            return;
+        }
+        double angle = skyHouse.getRandom().nextDouble() * Math.PI * 2.0D;
+        double distance = 26.0D + skyHouse.getRandom().nextDouble() * 26.0D;
+        double x = target.getX() + Math.cos(angle) * distance;
+        double z = target.getZ() + Math.sin(angle) * distance;
+        double y = com.underworld.mod.world.dimension.SkyHouseChunkGenerator.FLOOR_Y + 2.5D;
+        eye.moveTo(x, y, z, skyHouse.getRandom().nextFloat() * 360.0F, 0.0F);
+        skyHouse.addFreshEntity(eye);
     }
 
     // ------------------------------------------------------------------ star

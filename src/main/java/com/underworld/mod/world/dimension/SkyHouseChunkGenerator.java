@@ -160,20 +160,6 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
             setInChunk(chunk, minX, minZ, wx, CEILING_Y - 1, wz, Blocks.LANTERN.defaultBlockState());
         }
 
-        // The Sky Eye lives here: one per handful of sectors, quietly watching
-        if (Math.floorMod(Math.floorDiv(minX, SECTOR) * 31 + Math.floorDiv(minZ, SECTOR) * 17, 6) == 0
-                && level.getRandom().nextInt(3) == 0) {
-            RandomSource spawnRng = RandomSource.create(level.getSeed() ^ (cx * 0x51EDL + cz * 0x27D4L));
-            net.minecraft.world.entity.Mob eye = com.underworld.mod.registry.ModEntities.SKY_EYE.get()
-                    .create(level.getLevel());
-            if (eye != null) {
-                double ex = minX + 8 + spawnRng.nextInt(8);
-                double ez = minZ + 8 + spawnRng.nextInt(8);
-                eye.moveTo(ex, FLOOR_Y + 2.5D, ez, spawnRng.nextFloat() * 360.0F, 0.0F);
-                level.addFreshEntityWithPassengers(eye);
-            }
-        }
-
         // Rare broken window: the glass is gone and the sky is just a hole
         RandomSource glitch = RandomSource.create(level.getSeed() ^ (cx * 0x9E37L + cz * 0x85EBL));
         if (glitch.nextInt(9) == 0) {

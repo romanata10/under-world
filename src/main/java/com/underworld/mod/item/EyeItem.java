@@ -88,10 +88,6 @@ public class EyeItem extends Item {
             super(level, thrower);
         }
 
-        public void setItem(ItemStack stack) {
-            this.setItem(stack);
-        }
-
         @Override
         protected void onHitEntity(net.minecraft.world.phys.EntityHitResult result) {
             if (spent) {
