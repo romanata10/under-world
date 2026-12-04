@@ -95,7 +95,8 @@ public final class UnderWorldCommands {
                 .then(buildSpawnNode("worker", ModEntities.WORKER, false))
                 .then(buildSpawnNode("the_eyes", ModEntities.THE_EYES, false))
                 .then(buildSpawnNode("eyes", ModEntities.THE_EYES, false))
-                .then(buildSpawnNode("sky_eye", ModEntities.SKY_EYE, false));
+                .then(buildSpawnNode("sky_eye", ModEntities.SKY_EYE, false))
+                .then(buildSpawnNode("star", ModEntities.STAR, false));
 
         // /underworld trigger <event> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> triggerCmd = Commands.literal("trigger")
@@ -728,7 +729,12 @@ public final class UnderWorldCommands {
     // ------------------------------------------------------------------ v2.14.0 triggers
 
     private static int executeTriggerStar(CommandSourceStack source, ServerPlayer target) {
-        com.underworld.mod.event.SkyPresenceEvents.spawnStar(target.serverLevel(), target);
+        com.underworld.mod.entity.StarEntity star =
+                com.underworld.mod.event.SkyPresenceEvents.spawnStar(target.serverLevel(), target);
+        if (star == null) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
         source.sendSuccess(() -> Component.translatable("command.under_world.trigger.star", target.getName()), true);
         return 1;
     }

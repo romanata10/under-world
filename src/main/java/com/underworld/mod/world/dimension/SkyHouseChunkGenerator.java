@@ -27,14 +27,24 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
- * The Sky House: an endless beige house, in sectors.
+ * The Sky House, rebuilt from the reference photographs.
  *
- * <p>Every 32-block sector is one room of the same flat apartment: pale carpet, low ceiling,
- * and a window or a doorway in the blue sky. Rooms repeat forever, so walking always looks
- * like walking down a corridor you have already walked down.
+ * <p>The references are a liminal apartment corridor: cream painted walls, a deep blue blotchy
+ * carpet, a suspended tiled ceiling with fluorescent panels, a white door at the end, and -
+ * the strange part - framed pictures of blue sky hanging where windows should be.
  *
- * <p>There is no exit block. To leave you break a window and jump out of it - the empty sky
- * outside the house is what takes you back to Sky City.
+ * <p>So this dimension is one long, absolutely straight corridor rather than a field of rooms:
+ * <ul>
+ *   <li>a 7-block-wide corridor running north to south without end;</li>
+ *   <li>cream walls on both sides, a tiled ceiling 3 blocks up with a light every 8 blocks;</li>
+ *   <li>blue carpet floor;</li>
+ *   <li>a framed sky panel on one wall and a white door on the other, every 16 blocks; and</li>
+ *   <li>narrow side stubs - the corridor "turning" - every 64 blocks, always ending in a wall,
+ *       so it never becomes a maze but always feels like it should.</li>
+ * </ul>
+ *
+ * <p>There is still no exit block: break a sky panel, or fall off the end of the floor, and the
+ * open sky outside returns you to Sky City.
  */
 public class SkyHouseChunkGenerator extends ChunkGenerator {
     public static final Codec<SkyHouseChunkGenerator> CODEC = RecordCodecBuilder.create(instance ->
@@ -43,11 +53,17 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
             ).apply(instance, SkyHouseChunkGenerator::new)
     );
 
-    public static final int SECTOR = 32;
+    /** The corridor is centred on x = SPAWN_X and this wide. */
+    public static final int CORRIDOR_HALF_WIDTH = 3;
     public static final int FLOOR_Y = 64;
-    public static final int CEILING_Y = FLOOR_Y + 6;
+    /** Ceiling is 3 blocks above the carpet: the reference corridor is low and flat. */
+    public static final int CEILING_Y = FLOOR_Y + 3;
     public static final int SPAWN_X = 8;
     public static final int SPAWN_Z = 8;
+    /** How often a side branch opens off the corridor, and how far it reaches. */
+    public static final int STUB_PERIOD = 64;
+    public static final int STUB_LENGTH = 5;
+    public static final int STUB_REACH = 8;
 
     public SkyHouseChunkGenerator(BiomeSource biomeSource) {
         super(biomeSource);
@@ -58,7 +74,6 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
         return CODEC;
     }
 
-    /** Deterministic per-sector layout hash. */
     private static long sectorHash(int sx, int sz) {
         long h = sx * 0x9E3779B97F4A7C15L + sz * 0xC2B2AE3D27D4EB4FL + 0x51A7F9L;
         h ^= (h >>> 30);
@@ -67,6 +82,27 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
         h *= 0x94D049BB133111EBL;
         h ^= (h >>> 31);
         return h;
+    }
+
+    /** Is this column inside the main corridor? */
+    public static boolean inCorridor(int wx) {
+        return Math.abs(wx - SPAWN_X) <= CORRIDOR_HALF_WIDTH;
+    }
+
+    /**
+     * A short branch that opens off the corridor to the east every {@link #STUB_PERIOD} blocks:
+     * the corridor "turns" and then simply stops at a wall with a picture of sky in it.
+     */
+    public static boolean inStub(int wx, int wz) {
+        int mod = Math.floorMod(wz, STUB_PERIOD);
+        if (mod >= STUB_LENGTH) {
+            return false;
+        }
+        return wx > SPAWN_X + CORRIDOR_HALF_WIDTH && wx <= SPAWN_X + CORRIDOR_HALF_WIDTH + STUB_REACH;
+    }
+
+    public static boolean isFloor(int wx, int wz) {
+        return inCorridor(wx) || inStub(wx, wz);
     }
 
     @Override
@@ -106,31 +142,42 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockState wall = ModBlocks.SKY_HOUSE_WALL.get().defaultBlockState();
         BlockState carpet = ModBlocks.SKY_HOUSE_CARPET.get().defaultBlockState();
-        BlockState ceiling = Blocks.SMOOTH_STONE.defaultBlockState();
+        BlockState ceiling = ModBlocks.SKY_HOUSE_CEILING.get().defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
 
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
                 int wx = minX + lx;
                 int wz = minZ + lz;
-                int localX = Math.floorMod(wx, SECTOR);
-                int localZ = Math.floorMod(wz, SECTOR);
-                boolean onSectorEdge = localX == 0 || localZ == 0;
+                boolean floor = isFloor(wx, wz);
 
-                // solid block of house: floor, walls only on sector seams, flat ceiling
-                pos.set(lx, FLOOR_Y - 1, lz);
-                chunk.setBlockState(pos, wall, false);
-                pos.set(lx, FLOOR_Y, lz);
-                chunk.setBlockState(pos, carpet, false);
-                for (int y = FLOOR_Y + 1; y < CEILING_Y; y++) {
+                for (int y = FLOOR_Y - 1; y <= CEILING_Y; y++) {
                     pos.set(lx, y, lz);
-                    if (onSectorEdge) {
-                        chunk.setBlockState(pos, wall, false);
+                    if (y == FLOOR_Y - 1) {
+                        chunk.setBlockState(pos, floor ? wall : air, false);
+                    } else if (y == FLOOR_Y) {
+                        chunk.setBlockState(pos, floor ? carpet : air, false);
+                    } else if (y == CEILING_Y) {
+                        chunk.setBlockState(pos, floor ? ceiling : air, false);
+                    } else if (floor) {
+                        // a wall wherever the floor stops, so the corridor has sides and the
+                        // branch has a dead end - and nowhere else
+                        boolean edge = !isFloor(wx - 1, wz) || !isFloor(wx + 1, wz)
+                                || !isFloor(wx, wz - 1) || !isFloor(wx, wz + 1);
+                        chunk.setBlockState(pos, edge ? wall : air, false);
                     } else {
-                        chunk.setBlockState(pos, Blocks.AIR.defaultBlockState(), false);
+                        chunk.setBlockState(pos, air, false);
                     }
                 }
-                pos.set(lx, CEILING_Y, lz);
-                chunk.setBlockState(pos, ceiling, false);
+                // nothing above or below the house: it hangs in the sky
+                for (int y = 0; y < FLOOR_Y - 1; y++) {
+                    pos.set(lx, y, lz);
+                    chunk.setBlockState(pos, air, false);
+                }
+                for (int y = CEILING_Y + 1; y < 256; y++) {
+                    pos.set(lx, y, lz);
+                    chunk.setBlockState(pos, air, false);
+                }
             }
         }
         return CompletableFuture.completedFuture(chunk);
@@ -140,82 +187,60 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager) {
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
-        int cx = chunk.getPos().x;
-        int cz = chunk.getPos().z;
 
-        // Punch doors and windows through the sector seams so the rooms connect and you can
-        // always see far too much blue sky.
-        for (int sx = Math.floorDiv(minX, SECTOR) - 1; sx <= Math.floorDiv(minX + 15, SECTOR) + 1; sx++) {
-            for (int sz = Math.floorDiv(minZ, SECTOR) - 1; sz <= Math.floorDiv(minZ + 15, SECTOR) + 1; sz++) {
-                openSeams(chunk, minX, minZ, sx, sz);
-                furnishRoom(chunk, minX, minZ, sx, sz);
+        // Fluorescent ceiling panels every 8 blocks: the corridor's only source of light.
+        for (int wz = minZ - Math.floorMod(minZ, 8); wz < minZ + 16; wz += 8) {
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = 0; dz <= 1; dz++) {
+                    if (isFloor(SPAWN_X + dx, wz + dz)) {
+                        setInChunk(chunk, minX, minZ, SPAWN_X + dx, CEILING_Y - 1, wz + dz,
+                                Blocks.OCHRE_FROGLIGHT.defaultBlockState());
+                    }
+                }
             }
         }
 
-        // Nobody ever lived here, but the lights are on in every sector
-        for (int i = 0; i < 2; i++) {
-            RandomSource rng = RandomSource.create(level.getSeed() ^ (cx * 0x27D4EB2FL + cz * 0x165667B1L) ^ i);
-            int wx = minX + 2 + rng.nextInt(12);
-            int wz = minZ + 2 + rng.nextInt(12);
-            setInChunk(chunk, minX, minZ, wx, CEILING_Y - 1, wz, Blocks.LANTERN.defaultBlockState());
+        for (int wz = minZ - Math.floorMod(minZ, 16) + 5; wz < minZ + 16; wz += 16) {
+            // west wall: the big framed photograph of a blue sky, two blocks high
+            for (int dy = FLOOR_Y + 1; dy <= FLOOR_Y + 2; dy++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    setInChunk(chunk, minX, minZ, SPAWN_X - CORRIDOR_HALF_WIDTH, dy, wz + dz,
+                            ModBlocks.SKY_HOUSE_WINDOW.get().defaultBlockState());
+                }
+            }
+            // east wall: a plain white door, both halves, one block in front of the wall
+            BlockPos doorPos = new BlockPos(SPAWN_X + CORRIDOR_HALF_WIDTH, FLOOR_Y + 1, wz);
+            BlockState lower = Blocks.BIRCH_DOOR.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.WEST)
+                    .setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
+            BlockState upper = lower.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                    net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
+            setInChunk(chunk, minX, minZ, doorPos.getX(), doorPos.getY(), doorPos.getZ(), lower);
+            setInChunk(chunk, minX, minZ, doorPos.getX(), doorPos.getY() + 1, doorPos.getZ(), upper);
         }
 
-        // Rare broken window: the glass is gone and the sky is just a hole
-        RandomSource glitch = RandomSource.create(level.getSeed() ^ (cx * 0x9E37L + cz * 0x85EBL));
-        if (glitch.nextInt(9) == 0) {
-            int wx = minX + glitch.nextInt(16);
-            int wz = minZ + glitch.nextInt(16);
-            setInChunk(chunk, minX, minZ, wx, FLOOR_Y + 3, wz, Blocks.AIR.defaultBlockState());
+        // The dead end of every side branch: a wall with a picture of sky in it.
+        int stubStart = minZ - Math.floorMod(minZ, STUB_PERIOD);
+        if (stubStart + STUB_LENGTH + 1 >= minZ && stubStart <= minZ + 16) {
+            int endX = SPAWN_X + CORRIDOR_HALF_WIDTH + STUB_REACH + 1;
+            for (int dy = FLOOR_Y + 1; dy <= FLOOR_Y + 2; dy++) {
+                for (int dz = 0; dz < STUB_LENGTH; dz++) {
+                    setInChunk(chunk, minX, minZ, endX, dy, stubStart + dz,
+                            ModBlocks.SKY_HOUSE_WINDOW.get().defaultBlockState());
+                }
+            }
         }
-    }
 
-    private static void openSeams(ChunkAccess chunk, int minX, int minZ, int sx, int sz) {
-        int seamX = sx * SECTOR;
-        int seamZ = sz * SECTOR;
-        long h = sectorHash(sx, sz);
-        // doorway on the X seam
-        int doorZ = seamZ + 4 + (int) Math.floorMod(h >> 8, SECTOR - 8);
-        for (int dy = 1; dy <= 3; dy++) {
-            for (int dz = 0; dz <= 1; dz++) {
-                setInChunk(chunk, minX, minZ, seamX, FLOOR_Y + dy, doorZ + dz, Blocks.AIR.defaultBlockState());
+        // A rare broken panel: the sky behind it is not a picture at all.
+        RandomSource rng = RandomSource.create(level.getSeed()
+                ^ (chunk.getPos().x * 0x9E37L + chunk.getPos().z * 0x85EBL));
+        if (rng.nextInt(11) == 0) {
+            int wz = minZ + rng.nextInt(16);
+            if (isFloor(SPAWN_X, wz)) {
+                setInChunk(chunk, minX, minZ, SPAWN_X - CORRIDOR_HALF_WIDTH, FLOOR_Y + 2, wz,
+                        Blocks.AIR.defaultBlockState());
             }
-        }
-        // doorway on the Z seam
-        int doorX = seamX + 4 + (int) Math.floorMod(h >> 16, SECTOR - 8);
-        for (int dy = 1; dy <= 3; dy++) {
-            for (int dx = 0; dx <= 1; dx++) {
-                setInChunk(chunk, minX, minZ, doorX + dx, FLOOR_Y + dy, seamZ, Blocks.AIR.defaultBlockState());
-            }
-        }
-        // windows in the seam, floor to almost ceiling, in wall-facing pairs
-        for (int i = 0; i < 4; i++) {
-            int wz = seamZ + 2 + i * 7;
-            int wx = seamX + 2 + i * 7;
-            for (int dy = 1; dy <= 4; dy++) {
-                setInChunk(chunk, minX, minZ, seamX, FLOOR_Y + dy, wz, Blocks.GLASS.defaultBlockState());
-                setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, seamZ, Blocks.GLASS.defaultBlockState());
-            }
-        }
-    }
-
-    private static void furnishRoom(ChunkAccess chunk, int minX, int minZ, int sx, int sz) {
-        long h = sectorHash(sx, sz);
-        int baseX = sx * SECTOR + 6 + (int) Math.floorMod(h >> 3, 12);
-        int baseZ = sz * SECTOR + 6 + (int) Math.floorMod(h >> 11, 12);
-        BlockState[] furniture = {
-                Blocks.WHITE_WOOL.defaultBlockState(),
-                Blocks.OAK_PLANKS.defaultBlockState(),
-                Blocks.BOOKSHELF.defaultBlockState(),
-                Blocks.OAK_STAIRS.defaultBlockState(),
-                Blocks.FLOWER_POT.defaultBlockState(),
-                Blocks.WHITE_CARPET.defaultBlockState(),
-        };
-        int count = (int) Math.floorMod(h >> 19, 3);
-        for (int i = 0; i < count; i++) {
-            int wx = baseX + (int) Math.floorMod(h >> (i * 5 + 2), 5);
-            int wz = baseZ + (int) Math.floorMod(h >> (i * 7 + 3), 5);
-            BlockState state = furniture[(int) Math.floorMod(h >> (i * 3 + 1), furniture.length)];
-            setInChunk(chunk, minX, minZ, wx, FLOOR_Y + 1, wz, state);
         }
     }
 
@@ -229,7 +254,7 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
 
     @Override
     public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
-        return CEILING_Y + 1;
+        return isFloor(x, z) ? CEILING_Y + 1 : FLOOR_Y;
     }
 
     @Override
@@ -237,16 +262,19 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
         int height = level.getHeight();
         int minY = level.getMinBuildHeight();
         BlockState[] states = new BlockState[height];
+        boolean floor = isFloor(x, z);
         for (int i = 0; i < height; i++) {
             int y = minY + i;
-            if (y == FLOOR_Y - 1) {
+            if (!floor) {
+                states[i] = Blocks.AIR.defaultBlockState();
+            } else if (y == FLOOR_Y - 1) {
                 states[i] = ModBlocks.SKY_HOUSE_WALL.get().defaultBlockState();
             } else if (y == FLOOR_Y) {
                 states[i] = ModBlocks.SKY_HOUSE_CARPET.get().defaultBlockState();
-            } else if (y > FLOOR_Y && y < CEILING_Y) {
-                states[i] = Blocks.AIR.defaultBlockState();
             } else if (y == CEILING_Y) {
-                states[i] = Blocks.SMOOTH_STONE.defaultBlockState();
+                states[i] = ModBlocks.SKY_HOUSE_CEILING.get().defaultBlockState();
+            } else if (y > CEILING_Y) {
+                states[i] = Blocks.AIR.defaultBlockState();
             } else {
                 states[i] = Blocks.AIR.defaultBlockState();
             }
@@ -257,8 +285,8 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
     @Override
     public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
         info.add("Under World: Sky House");
-        info.add("sector: " + Math.floorDiv(pos.getX(), SECTOR) + ", " + Math.floorDiv(pos.getZ(), SECTOR));
-        double sky = 1.0D - Mth.clamp(1.0D - Math.abs(pos.getY() - (FLOOR_Y + 3)) / 3.0D, 0.0D, 1.0D);
+        info.add("corridor: " + (inCorridor(pos.getX()) ? "yes" : (inStub(pos.getX(), pos.getZ()) ? "stub" : "wall")));
+        double sky = 1.0D - Mth.clamp(1.0D - Math.abs(pos.getY() - (FLOOR_Y + 1.5D)) / 2.0D, 0.0D, 1.0D);
         info.add("sky: " + (int) (sky * 100) + "%");
     }
 }

@@ -5,7 +5,7 @@
   "has_skylight": true,
   "has_ceiling": false,
   "fixed_time": 6000,
-  "ambient_light": 0.25,
+  "ambient_light": 0.9,
   "piglin_safe": false,
   "bed_works": false,
   "respawn_anchor_works": false,

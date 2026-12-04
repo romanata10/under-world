@@ -52,7 +52,8 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("entity.the_builder_pro2", 0xFFE63946),
                     new WikiEntry("entity.worker", 0xFF2A2E38),
                     new WikiEntry("entity.the_eyes", 0xFFE8C6D2),
-                    new WikiEntry("entity.sky_eye", 0xFFBFD9F2)
+                    new WikiEntry("entity.sky_eye", 0xFFBFD9F2),
+                    new WikiEntry("entity.star", 0xFFFFF7C8)
             },
             // 1: All 21 Dimensions
             {
@@ -97,6 +98,7 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("blocks.v210_items", 0xFF6A7FA8),
                     new WikiEntry("blocks.effects", 0xFFC070FF),
                     new WikiEntry("blocks.v214_blocks", 0xFFD8C070),
+                    new WikiEntry("blocks.v215", 0xFFB8E070),
                     new WikiEntry("items.v214_items", 0xFF9FE8D8)
             },
             // 3: Structures & Lore Builds
@@ -124,7 +126,8 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("cmd.events_reset", 0xFF70EE88),
                     new WikiEntry("cmd.config", 0xFFC4CCE0),
                     new WikiEntry("cmd.v210_dims", 0xFF8AA8C8),
-                    new WikiEntry("cmd.v214", 0xFFFF8844)
+                    new WikiEntry("cmd.v214", 0xFFFF8844),
+                    new WikiEntry("cmd.v215", 0xFFFFA860)
             }
     };
 

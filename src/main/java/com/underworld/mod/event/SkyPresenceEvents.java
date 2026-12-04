@@ -1,5 +1,6 @@
 package com.underworld.mod.event;
 
+import com.underworld.mod.entity.StarEntity;
 import com.underworld.mod.entity.TheEyesEntity;
 import com.underworld.mod.registry.ModBlocks;
 import com.underworld.mod.registry.ModDimensions;
@@ -39,8 +40,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * </ul>
  */
 public final class SkyPresenceEvents {
-    /** One star at a time per level. */
-    private static final java.util.Map<net.minecraft.resources.ResourceKey<Level>, BlockPos> ACTIVE_STARS =
+    /** One star at a time per level. Stars are entities now, keyed by UUID. */
+    private static final java.util.Map<net.minecraft.resources.ResourceKey<Level>, UUID> ACTIVE_STARS =
             new ConcurrentHashMap<>();
     /** One pair of eyes per level. */
     private static final java.util.Map<net.minecraft.resources.ResourceKey<Level>, UUID> ACTIVE_EYES =
@@ -141,14 +142,9 @@ public final class SkyPresenceEvents {
         if (level.players().isEmpty()) {
             return;
         }
-        BlockPos existing = ACTIVE_STARS.get(level.dimension());
+        UUID existing = ACTIVE_STARS.get(level.dimension());
         if (existing != null) {
-            // keep the light alive while it exists, and clean up if nobody is around any more
-            if (level.getBlockState(existing).is(ModBlocks.STAR_LIGHT.get())) {
-                if (level.getNearestPlayer(existing.getX(), existing.getY(), existing.getZ(), 128.0D, false) == null) {
-                    level.removeBlock(existing, false);
-                    ACTIVE_STARS.remove(level.dimension());
-                }
+            if (level.getEntity(existing) instanceof StarEntity star && star.isAlive()) {
                 return;
             }
             ACTIVE_STARS.remove(level.dimension());
@@ -163,31 +159,40 @@ public final class SkyPresenceEvents {
         spawnStar(level, target);
     }
 
-    /** Puts a star a dozen or two blocks out in front of a player, just above the ground. */
-    public static void spawnStar(ServerLevel level, ServerPlayer player) {
+    /**
+     * Puts a star a dozen or two blocks out in front of a player, hanging just above the
+     * ground. It is a real entity: it can be hit, saved, and found with a name tag.
+     */
+    public static StarEntity spawnStar(ServerLevel level, ServerPlayer player) {
         RandomSource random = level.getRandom();
         double angle = random.nextDouble() * Math.PI * 2.0D;
         double distance = 18.0D + random.nextDouble() * 14.0D;
-        int x = Mth.floor(player.getX() + Math.cos(angle) * distance);
-        int z = Mth.floor(player.getZ() + Math.sin(angle) * distance);
-        int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-        int y = surface + 2 + random.nextInt(3);
-        BlockPos pos = new BlockPos(x, y, z);
-        if (!level.getBlockState(pos).isAir()) {
-            return;
-        }
-        level.setBlock(pos, ModBlocks.STAR_LIGHT.get().defaultBlockState(), 3);
-        ACTIVE_STARS.put(level.dimension(), pos);
-        level.playSound(null, pos, ModSounds.WORKER_BEEP.get(), SoundSource.AMBIENT, 0.45F, 2.0F);
+        double x = player.getX() + Math.cos(angle) * distance;
+        double z = player.getZ() + Math.sin(angle) * distance;
+        int surface = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                Mth.floor(x), Mth.floor(z));
+        double y = surface + 1.6D + random.nextDouble() * 1.2D;
+        return spawnStarAt(level, x, y, z);
     }
 
-    /** Touch: the flash. Called by the star block. */
-    public static void touchStar(ServerLevel level, BlockPos pos, ServerPlayer player) {
-        level.removeBlock(pos, false);
-        ACTIVE_STARS.remove(level.dimension());
+    /** Puts a star at an exact spot. */
+    public static StarEntity spawnStarAt(ServerLevel level, double x, double y, double z) {
+        StarEntity star = ModEntities.STAR.get().create(level);
+        if (star == null) {
+            return null;
+        }
+        star.moveTo(x, y, z, level.getRandom().nextFloat() * 360.0F, 0.0F);
+        level.addFreshEntity(star);
+        ACTIVE_STARS.put(level.dimension(), star.getUUID());
+        level.playSound(null, star.blockPosition(), ModSounds.WORKER_BEEP.get(), SoundSource.AMBIENT, 0.45F, 2.0F);
+        return star;
+    }
+
+    /** The flash itself, kept public so the star entity and the command share one implementation. */
+    public static void flash(ServerLevel level, ServerPlayer player) {
         player.addEffect(new MobEffectInstance(ModEffects.FLASH.get(), 100, 0, false, false, true));
         level.playSound(null, player.blockPosition(), ModSounds.FLASH_RING.get(), SoundSource.PLAYERS, 1.0F, 2.0F);
-        level.sendParticles(ParticleTypes.END_ROD, pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D,
+        level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0D, player.getZ(),
                 40, 0.4D, 0.4D, 0.4D, 0.12D);
     }
 
