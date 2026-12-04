@@ -294,10 +294,63 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
         }
         setInChunk(chunk, minX, minZ, HOUSE_X + 2, baseY + wallTop + 6, HOUSE_Z + 1, chimney);
 
-        // inside: a lamp so the empty room is visible through the door, one shelf, one chair
+        // --- inside: furniture, and nothing else. Two lamps, a bed in the corner, a table with
+        // two chairs, a chest and a shelf. No puzzle, no monster - the house is the reward.
         setInChunk(chunk, minX, minZ, HOUSE_X, baseY + wallTop - 1, HOUSE_Z, Blocks.LANTERN.defaultBlockState());
-        setInChunk(chunk, minX, minZ, HOUSE_X - 2, baseY + 1, HOUSE_Z + 2, Blocks.BOOKSHELF.defaultBlockState());
-        setInChunk(chunk, minX, minZ, HOUSE_X + 2, baseY + 1, HOUSE_Z + 2, Blocks.OAK_STAIRS.defaultBlockState());
+        setInChunk(chunk, minX, minZ, HOUSE_X - 2, baseY + wallTop - 1, HOUSE_Z - 1,
+                Blocks.LANTERN.defaultBlockState());
+        setInChunk(chunk, minX, minZ, HOUSE_X + 2, baseY + wallTop - 1, HOUSE_Z + 1,
+                Blocks.LANTERN.defaultBlockState());
+
+        // a rug in the middle of the floor, so the room reads as lived in from the door
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                setInChunk(chunk, minX, minZ, HOUSE_X + dx, baseY + 1, HOUSE_Z + dz,
+                        Blocks.RED_CARPET.defaultBlockState());
+            }
+        }
+
+        // the bed, head against the west wall
+        setInChunk(chunk, minX, minZ, HOUSE_X - 3, baseY + 1, HOUSE_Z - 2,
+                Blocks.RED_BED.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST)
+                        .setValue(net.minecraft.world.level.block.BedBlock.PART,
+                                net.minecraft.world.level.block.state.properties.BedPart.HEAD));
+        setInChunk(chunk, minX, minZ, HOUSE_X - 2, baseY + 1, HOUSE_Z - 2,
+                Blocks.RED_BED.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.EAST)
+                        .setValue(net.minecraft.world.level.block.BedBlock.PART,
+                                net.minecraft.world.level.block.state.properties.BedPart.FOOT));
+
+        // a table (a fence post under a slab) with two chairs
+        setInChunk(chunk, minX, minZ, HOUSE_X - 1, baseY + 1, HOUSE_Z + 1,
+                Blocks.OAK_FENCE.defaultBlockState());
+        setInChunk(chunk, minX, minZ, HOUSE_X - 1, baseY + 2, HOUSE_Z + 1,
+                Blocks.OAK_SLAB.defaultBlockState());
+        setInChunk(chunk, minX, minZ, HOUSE_X - 1, baseY + 3, HOUSE_Z + 1,
+                Blocks.LANTERN.defaultBlockState());
+        setInChunk(chunk, minX, minZ, HOUSE_X - 3, baseY + 1, HOUSE_Z + 1,
+                Blocks.OAK_STAIRS.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.StairBlock.FACING,
+                                net.minecraft.core.Direction.EAST));
+        setInChunk(chunk, minX, minZ, HOUSE_X + 1, baseY + 1, HOUSE_Z + 1,
+                Blocks.OAK_STAIRS.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.StairBlock.FACING,
+                                net.minecraft.core.Direction.WEST));
+
+        // a chest, two shelves and a crafting bench against the east wall
+        setInChunk(chunk, minX, minZ, HOUSE_X + 3, baseY + 1, HOUSE_Z - 2,
+                Blocks.CHEST.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.ChestBlock.FACING,
+                                net.minecraft.core.Direction.WEST));
+        setInChunk(chunk, minX, minZ, HOUSE_X + 3, baseY + 1, HOUSE_Z,
+                Blocks.BOOKSHELF.defaultBlockState());
+        setInChunk(chunk, minX, minZ, HOUSE_X + 3, baseY + 2, HOUSE_Z,
+                Blocks.BOOKSHELF.defaultBlockState());
+        setInChunk(chunk, minX, minZ, HOUSE_X + 3, baseY + 1, HOUSE_Z + 2,
+                Blocks.CRAFTING_TABLE.defaultBlockState());
+
+        // the way home: the door behind the house
 
         // the way back: the door behind the house leads out of the field entirely
         for (int dy = 1; dy <= 3; dy++) {

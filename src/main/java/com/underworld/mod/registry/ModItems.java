@@ -169,6 +169,10 @@ public final class ModItems {
             blockItem("sky_house_frame", ModBlocks.SKY_HOUSE_FRAME);
     public static final RegistryObject<Item> SKY_HOUSE_LIGHT =
             blockItem("sky_house_light", ModBlocks.SKY_HOUSE_LIGHT);
+    public static final RegistryObject<Item> SKY_HOUSE_BRICK =
+            blockItem("sky_house_brick", ModBlocks.SKY_HOUSE_BRICK);
+    public static final RegistryObject<Item> SKY_HOUSE_CARPET_GOLD =
+            blockItem("sky_house_carpet_gold", ModBlocks.SKY_HOUSE_CARPET_GOLD);
 
     // v2.4.0 block items & Computer reward
     public static final RegistryObject<Item> PLAINS_GRASS_BLOCK = blockItem("plains_grass_block", ModBlocks.PLAINS_GRASS_BLOCK);
@@ -361,6 +365,8 @@ public final class ModItems {
                         output.accept(SKY_HOUSE_WINDOW.get());
                         output.accept(SKY_HOUSE_FRAME.get());
                         output.accept(SKY_HOUSE_LIGHT.get());
+                        output.accept(SKY_HOUSE_BRICK.get());
+                        output.accept(SKY_HOUSE_CARPET_GOLD.get());
                         output.accept(TELEPORTER_STEP.get());
                         output.accept(TELEPORTER_STEP_SIDE.get());
                         output.accept(TELEPORTER_CHECKER_WHITE.get());

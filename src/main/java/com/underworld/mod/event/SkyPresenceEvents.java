@@ -97,7 +97,7 @@ public final class SkyPresenceEvents {
         }
         ServerLevel skyCity = server.getLevel(ModDimensions.SKY_CITY);
         if (skyCity != null && server.getTickCount() % 20 == 0) {
-            tickStars(skyCity);
+            tickSkyCityStars(skyCity);
         }
     }
 
@@ -134,6 +134,33 @@ public final class SkyPresenceEvents {
         double y = com.underworld.mod.world.dimension.SkyHouseChunkGenerator.FLOOR_Y + 2.5D;
         eye.moveTo(x, y, z, skyHouse.getRandom().nextFloat() * 360.0F, 0.0F);
         skyHouse.addFreshEntity(eye);
+    }
+
+    /**
+     * A star over Sky City is the rare one: about one every twenty in-game minutes, and only
+     * when the city is quiet. {@link #tickStars} is far too eager for that - it rolls every
+     * twenty ticks and would put a star over the city all the time.
+     */
+    private static void tickSkyCityStars(ServerLevel skyCity) {
+        if (skyCity.players().isEmpty()) {
+            return;
+        }
+        UUID existing = ACTIVE_STARS.get(skyCity.dimension());
+        if (existing != null) {
+            if (skyCity.getEntity(existing) instanceof StarEntity star && star.isAlive()) {
+                return;
+            }
+            ACTIVE_STARS.remove(skyCity.dimension());
+        }
+        // 1 in 60 checks, and a check runs twice a second: roughly one every half hour
+        if (skyCity.getRandom().nextInt(3600) != 0) {
+            return;
+        }
+        ServerPlayer target = pickSurvivalPlayer(skyCity);
+        if (target == null) {
+            return;
+        }
+        spawnStar(skyCity, target);
     }
 
     // ------------------------------------------------------------------ star

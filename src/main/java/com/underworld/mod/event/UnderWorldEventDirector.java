@@ -145,6 +145,44 @@ public final class UnderWorldEventDirector {
             new java.util.concurrent.ConcurrentHashMap<>();
     /** How many times a recorded pet has been looked for without being found (guards rebuilds). */
     private static final java.util.Map<UUID, Integer> PET_RESCUE_ATTEMPTS = new java.util.concurrent.ConcurrentHashMap<>();
+    /**
+     * Tick until which a pet must not be moved again by anybody.
+     *
+     * <p>This is the fix for the duplicate pets. Two independent paths cross a dimension for the
+     * same worker on the same tick: the worker's own {@code tick()} (which does it because he
+     * has his owner's dimension) and {@link #collectPet} (which does it because the owner changed
+     * dimension). Both call {@code changeDimension}, and whichever loses the race leaves a copy
+     * behind - which is exactly the "he cloned himself in the Overworld and even in the Nether"
+     * report. A pet that was just moved is now locked for a moment, and both paths respect it.
+     */
+    private static final java.util.Map<UUID, Long> PET_MOVE_LOCK = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** How long a pet refuses to be moved again after a crossing, in ticks. */
+    private static final int PET_MOVE_LOCK_TICKS = 60;
+    /** How long after one rebuild the next rebuild is refused outright: ten minutes. */
+    private static final int PET_REBUILD_COOLDOWN = 20 * 60 * 10;
+
+    /** May this pet be moved right now? */
+    public static boolean canMovePet(WorkerEntity pet) {
+        Long until = PET_MOVE_LOCK.get(pet.getUUID());
+        if (until == null) {
+            return true;
+        }
+        MinecraftServer server = pet.getServer();
+        long now = server == null ? 0L : server.getTickCount();
+        if (now >= until) {
+            PET_MOVE_LOCK.remove(pet.getUUID());
+            return true;
+        }
+        return false;
+    }
+
+    /** Marks a pet as just crossed, so neither path moves him again this second. */
+    public static void lockPetAfterMove(WorkerEntity pet) {
+        MinecraftServer server = pet.getServer();
+        long now = server == null ? 0L : server.getTickCount();
+        PET_MOVE_LOCK.put(pet.getUUID(), now + PET_MOVE_LOCK_TICKS);
+    }
     private static final List<PendingKick> PENDING_KICKS = new ArrayList<>();
     /**
      * Remaining spawn-protection ticks per player.
@@ -742,6 +780,14 @@ public final class UnderWorldEventDirector {
             }
             return;
         }
+        // The mountains are a pure Under World space: nothing vanilla belongs in them, and a
+        // stray cow or zombie would break the emptiness the reference is all about.
+        if (ModDimensions.isEndlessMountains(level)) {
+            if (event.getEntity() instanceof Mob mob && !isUnderWorldEntity(mob)) {
+                event.setCanceled(true);
+            }
+            return;
+        }
         if (ModDimensions.isVoidcraft(level) || ModDimensions.isThePlayground(level)
                 || ModDimensions.isTheHouse(level) || ModDimensions.isTheOffice(level)) {
             if (event.getEntity() instanceof Mob mob && !isUnderWorldEntity(mob)) {
@@ -1028,6 +1074,9 @@ public final class UnderWorldEventDirector {
         OFFICE_CHEST_SEEDED.remove(id);
         HOUSE_CHEST_SEEDED.remove(id);
         FUN_RESOW_CURSOR.remove(id);
+        PET_MOVE_LOCK.remove(id);
+        PET_LOST_COUNTER.remove(id);
+        PET_REBUILT_AT.remove(id);
     }
 
     @SubscribeEvent
@@ -1268,7 +1317,16 @@ public final class UnderWorldEventDirector {
         // Overworld and even in the Nether.
         Long rebuiltAt = PET_REBUILT_AT.get(ownerId);
         if (rebuiltAt != null) {
-            return;
+            // Never build a second copy. But the marker must not be permanent either: once
+            // enough time has passed, the missing pet is gone for good and a later loss is a
+            // new loss that deserves the same one rebuild. Otherwise a single early rebuild
+            // silently disabled the safety net for the rest of the world's life - and the old
+            // behaviour of rebuilding over and over is what produced the duplicates.
+            long age = (long) server.getTickCount() - rebuiltAt;
+            if (age < PET_REBUILD_COOLDOWN && age >= 0) {
+                return;
+            }
+            PET_REBUILT_AT.remove(ownerId);
         }
         int lost = PET_LOST_COUNTER.merge(ownerId, 1, Integer::sum);
         if (lost < 30) {
@@ -1318,6 +1376,10 @@ public final class UnderWorldEventDirector {
      *         the caller can fall back to rebuilding him there instead of silently dropping it
      */
     private static boolean movePetToOwner(WorkerEntity pet, ServerPlayer player, ServerLevel destination) {
+        // somebody else just crossed him; a second changeDimension would leave a copy behind
+        if (!canMovePet(pet)) {
+            return true;
+        }
         if (pet.level() == destination) {
             if (pet.distanceToSqr(player) > 16.0D * 16.0D) {
                 pet.teleportTo(player.getX() + 1.2D, player.getY(), player.getZ() + 1.2D);
@@ -1335,6 +1397,7 @@ public final class UnderWorldEventDirector {
         double z = player.getZ() + 1.2D;
         moved.moveTo(x, y, z, player.getYRot(), 0.0F);
         moved.teleportTo(x, y, z);
+        lockPetAfterMove(moved);
         destination.sendParticles(ParticleTypes.PORTAL, x, y + 1.0D, z, 18, 0.4D, 0.7D, 0.4D, 0.15D);
         destination.playSound(null, moved.blockPosition(), ModSounds.WORKER_BEEP.get(),
                 SoundSource.NEUTRAL, 0.8F, 1.5F);
@@ -1573,6 +1636,7 @@ public final class UnderWorldEventDirector {
             tickWindOceanDimension(server);
             tickCoralReefDimension(server);
             tickInfiniteCavesDimension(server);
+            tickEndlessMountainsDimension(server);
             tickVoidcraftDimension(server);
             tickPlaygroundDimension(server);
             tickTheHouseDimension(server);
@@ -2219,6 +2283,128 @@ public final class UnderWorldEventDirector {
                 ModDimensions.sendToVoidcraft(player);
             }
         }
+    }
+
+    /**
+     * The living part of the Endless Mountains.
+     *
+     * <p>The reference is an empty-looking place, so this is deliberately quiet: a handful of
+     * hands and cave spiders in the folds of the hills, one the sky hanging over the ridge now
+     * and then, and - in the copses - a tree that is not quite a tree. Nothing spawns in view;
+     * everything appears at least thirty blocks out, and the cap is low, so the mountains stay
+     * the lonely place the picture shows.
+     */
+    private static void tickEndlessMountainsDimension(MinecraftServer server) {
+        ServerLevel mountains = server.getLevel(ModDimensions.ENDLESS_MOUNTAINS);
+        if (mountains == null || mountains.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(mountains.players())) {
+            if (player.isCreative() || player.isSpectator() || !player.isAlive() || isSpawnProtected(player)) {
+                continue;
+            }
+            AABB nearby = AABB.ofSize(player.position(), 96.0D, 64.0D, 96.0D);
+            int mobs = mountains.getEntitiesOfClass(HandsEntity.class, nearby).size()
+                    + mountains.getEntitiesOfClass(CaveGiantSpiderEntity.class, nearby).size()
+                    + mountains.getEntitiesOfClass(TreeMimicEntity.class, nearby).size();
+            if (mobs >= 5 || mountains.getRandom().nextFloat() >= 0.55F) {
+                continue;
+            }
+            BlockPos spot = findMountainSpotAroundPlayer(mountains, player, 30, 54);
+            if (spot == null) {
+                continue;
+            }
+            float roll = mountains.getRandom().nextFloat();
+            if (roll < 0.42F) {
+                CaveGiantSpiderEntity spider = ModEntities.CAVE_GIANT_SPIDER.get().create(mountains);
+                if (spider != null) {
+                    spider.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D,
+                            mountains.getRandom().nextFloat() * 360.0F, 0.0F);
+                    spider.finalizeSpawn(mountains, mountains.getCurrentDifficultyAt(spot),
+                            MobSpawnType.NATURAL, null, null);
+                    mountains.addFreshEntity(spider);
+                }
+            } else if (roll < 0.82F) {
+                HandsEntity hands = ModEntities.HANDS.get().create(mountains);
+                if (hands != null) {
+                    hands.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D,
+                            mountains.getRandom().nextFloat() * 360.0F, 0.0F);
+                    hands.finalizeSpawn(mountains, mountains.getCurrentDifficultyAt(spot),
+                            MobSpawnType.NATURAL, null, null);
+                    hands.setTarget(player);
+                    mountains.addFreshEntity(hands);
+                }
+            } else if (mountains.getRandom().nextFloat() < 0.35F) {
+                // only ever in a copse - a tree among trees
+                if (!com.underworld.mod.world.dimension.EndlessMountainsChunkGenerator
+                        .inGrove(spot.getX(), spot.getZ())) {
+                    continue;
+                }
+                TreeMimicEntity tree = ModEntities.TREE_MIMIC.get().create(mountains);
+                if (tree != null) {
+                    tree.moveTo(spot.getX() + 0.5D, spot.getY(), spot.getZ() + 0.5D,
+                            mountains.getRandom().nextFloat() * 360.0F, 0.0F);
+                    tree.finalizeSpawn(mountains, mountains.getCurrentDifficultyAt(spot),
+                            MobSpawnType.NATURAL, null, null);
+                    mountains.addFreshEntity(tree);
+                }
+            }
+        }
+
+        // the sky: one at a time, very high, and only when the weather is quiet
+        if (server.getTickCount() % 400 != 0 || mountains.players().isEmpty()) {
+            return;
+        }
+        long existing = mountains.getEntitiesOfClass(TheSkyEntity.class,
+                AABB.ofSize(mountains.players().get(0).position(), 400.0D, 256.0D, 400.0D)).size();
+        if (existing > 0 || mountains.getRandom().nextFloat() > 0.25F) {
+            return;
+        }
+        ServerPlayer target = pickSurvivalPlayer(mountains);
+        if (target == null) {
+            return;
+        }
+        TheSkyEntity sky = ModEntities.THE_SKY.get().create(mountains);
+        if (sky == null) {
+            return;
+        }
+        double angle = mountains.getRandom().nextDouble() * Math.PI * 2.0D;
+        double distance = 60.0D + mountains.getRandom().nextDouble() * 40.0D;
+        double x = target.getX() + Math.cos(angle) * distance;
+        double z = target.getZ() + Math.sin(angle) * distance;
+        int surface = com.underworld.mod.world.dimension.EndlessMountainsChunkGenerator.getSurfaceY(
+                Mth.floor(x), Mth.floor(z));
+        sky.moveTo(x, surface + 46.0D, z, mountains.getRandom().nextFloat() * 360.0F, 0.0F);
+        mountains.addFreshEntity(sky);
+    }
+
+    /**
+     * A standable spot on the hillside in an annulus around the player, found by asking the
+     * generator itself for the surface height instead of trusting a heightmap query.
+     */
+    @Nullable
+    private static BlockPos findMountainSpotAroundPlayer(ServerLevel level, ServerPlayer player,
+                                                         int minDist, int maxDist) {
+        RandomSource rng = level.getRandom();
+        for (int attempt = 0; attempt < 40; attempt++) {
+            double ang = rng.nextDouble() * Math.PI * 2.0D;
+            double dist = minDist + rng.nextDouble() * (maxDist - minDist);
+            int tx = Mth.floor(player.getX() + Math.cos(ang) * dist);
+            int tz = Mth.floor(player.getZ() + Math.sin(ang) * dist);
+            int surface = com.underworld.mod.world.dimension.EndlessMountainsChunkGenerator
+                    .getSurfaceY(tx, tz);
+            if (surface < 58 || surface > 112) {
+                continue;
+            }
+            BlockPos cand = new BlockPos(tx, surface + 1, tz);
+            if (!level.hasChunkAt(cand)) {
+                continue;
+            }
+            if (level.getBlockState(cand).isAir() && level.getBlockState(cand.above()).isAir()) {
+                return cand;
+            }
+        }
+        return null;
     }
 
     private static void tickInfiniteCavesDimension(MinecraftServer server) {
@@ -3028,6 +3214,19 @@ public final class UnderWorldEventDirector {
         }
         for (ServerPlayer player : List.copyOf(skyHouse.players())) {
             if (player.isSpectator() || !player.isAlive() || player.isOnPortalCooldown()) {
+                continue;
+            }
+            // Out through the roof: the framed window at the top of the stairs is the exit the
+            // player is told about, so falling from above the ceiling counts as breaking it.
+            if (player.getY() > com.underworld.mod.world.dimension.SkyHouseChunkGenerator.CEILING_Y + 0.5D) {
+                player.setPortalCooldown(120);
+                UUID throughWindow = player.getUUID();
+                schedule(1, () -> {
+                    ServerPlayer p = server.getPlayerList().getPlayer(throughWindow);
+                    if (p != null && p.isAlive()) {
+                        ModDimensions.fallOutOfSkyHouse(p);
+                    }
+                });
                 continue;
             }
             if (player.getY() > com.underworld.mod.world.dimension.SkyHouseChunkGenerator.FLOOR_Y - 0.6D) {

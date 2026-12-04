@@ -16,6 +16,7 @@ import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkAccess;
@@ -30,25 +31,27 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
- * The Sky House - the liminal apartment of the reference pictures.
+ * The Sky House - the endless empty apartment of the reference pictures.
  *
- * <p>The references (image-56, image-57, image-58) show one thing very clearly: it is an
- * <em>apartment</em>, not a cave. Cream painted walls, deep blue blotchy carpet, a low suspended
- * ceiling of white tiles with lit panels, white doors that lead nowhere, framed pictures of sky
- * bolted to the walls where a window should be, and - in image-58 - whole sections where the
- * ceiling is simply missing and you are looking up at real clouds.
+ * <p>Three references, and they are <em>two different wings of the same flat</em>:
  *
- * <p>So the layout here is a corridor system rather than a straight tube:
  * <ul>
- *   <li>a main corridor running north, seven blocks wide, carpeted, 3 blocks high;</li>
- *   <li>a cross corridor every {@link #CROSS_PERIOD} blocks, running far east and west and
- *       ending in a wall with a sky picture in it;</li>
- *   <li>white doors along the walls, half of them set into nothing;</li>
- *   <li>every so often the ceiling is open to the sky for a stretch - the "hole" of image-58.</li>
+ *   <li><b>image-4</b> is the brick wing: dark crimson glazed brick on both sides, a mustard
+ *       brown carpet, a white pressed-tin ceiling with a rosette in every tile, and a doorway
+ *       standing open at the far end.</li>
+ *   <li><b>image-56 / image-57 / image-58</b> are the painted wing: cream walls, deep blue
+ *       blotchy carpet, white ceiling tiles with fluorescent panels, white doors that open onto
+ *       nothing, framed pictures of cloud where a window should be, and - in image-57 - a
+ *       staircase climbing to a hole torn in the ceiling with raw sky behind it.</li>
  * </ul>
  *
- * <p>There is still no exit block: smash a sky panel, or step off the carpet into open air, and
- * the sky outside returns you to Sky City.
+ * <p>So the generator makes <b>both</b> wings and alternates between them along Z: every
+ * {@link #WING_PERIOD} blocks the walls change from brick to cream and back, but the corridor,
+ * the doors, the sky pictures and the climbable stairs stay the same. The brick wing also has a
+ * blocked doorway at the end of every stretch, exactly like image-4.
+ *
+ * <p>There is still no exit block: climb the staircase and step through the hole in the roof,
+ * or drop off the edge, and the sky outside returns you to Sky City.
  */
 public class SkyHouseChunkGenerator extends ChunkGenerator {
     public static final Codec<SkyHouseChunkGenerator> CODEC = RecordCodecBuilder.create(instance ->
@@ -67,11 +70,31 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
     /** A cross corridor every this many blocks, reaching this far each way. */
     public static final int CROSS_PERIOD = 56;
     public static final int CROSS_REACH = 26;
-    /** The ceiling is open to the sky from wz here to there of every open-ceiling period. */
-    public static final int SKY_CEILING_PERIOD = 96;
-    public static final int SKY_CEILING_LENGTH = 18;
+    /**
+     * The ceiling is open to the sky from wz here to there of every open-ceiling period.
+     *
+     * <p>The period is two wings (2 x {@link #WING_PERIOD}), so a hole never straddles the seam
+     * between the brick wing and the painted wing - half a hole in each corridor looked wrong.
+     */
+    public static final int SKY_CEILING_PERIOD = 128;
+    public static final int SKY_CEILING_LENGTH = 24;
+    /** The open-ceiling stretch starts where the roof staircase starts. */
+    public static final int SKY_CEILING_OFFSET = 92;
     /** Frames of sky picture and doors on the corridor walls. */
     public static final int WALL_ITEM_PERIOD = 12;
+    /** Length of one wing before the decoration changes from brick to cream and back. */
+    public static final int WING_PERIOD = 64;
+    /**
+     * Where the roof staircase of image-57 is: straight up the middle of the corridor, inside the
+     * open-ceiling stretch so it climbs into real sky.
+     *
+     * <p>Ten treads of half a block each: slabs and full blocks alternating, so every step is a
+     * 0.5 rise and the climb is walkable - a run of full blocks one above the other has to be
+     * jumped, and a staircase you have to jump up is not a staircase.
+     */
+    public static final int STAIRS_PERIOD = SKY_CEILING_PERIOD;
+    public static final int STAIRS_OFFSET = SKY_CEILING_OFFSET + 2;
+    public static final int STAIRS_STEPS = 10;
 
     public SkyHouseChunkGenerator(BiomeSource biomeSource) {
         super(biomeSource);
@@ -101,14 +124,51 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
         return inMainCorridor(wx) || (inCrossCorridor(wz) && withinCrossReach(wx));
     }
 
+    /**
+     * Which wing a column belongs to: {@code true} for the brick wing of image-4, {@code false}
+     * for the cream-and-blue wing of image-56.
+     */
+    public static boolean isBrickWing(int wz) {
+        return Math.floorMod(wz - SPAWN_Z, 2 * WING_PERIOD) < WING_PERIOD;
+    }
+
     /** Is the ceiling missing here - the open-sky stretch of image-58? */
     public static boolean isOpenSky(int wx, int wz) {
         if (!isFloor(wx, wz)) {
             return false;
         }
-        // the spawn room keeps its ceiling; the first hole opens 24 blocks up the corridor
-        int m = Math.floorMod(wz - SPAWN_Z - 24, SKY_CEILING_PERIOD);
+        // the spawn room keeps its ceiling; the first hole opens later up the corridor
+        int m = Math.floorMod(wz - SPAWN_Z - SKY_CEILING_OFFSET, SKY_CEILING_PERIOD);
         return m >= 0 && m < SKY_CEILING_LENGTH;
+    }
+
+    /**
+     * Has the roof staircase been cut here? It is a narrow run of blocks straight up the main
+     * corridor every {@link #STAIRS_PERIOD} blocks, ending in a hole in the ceiling.
+     */
+    public static boolean isRoofStairs(int wx, int wz) {
+        if (!inMainCorridor(wx)) {
+            return false;
+        }
+        int m = Math.floorMod(wz - SPAWN_Z - STAIRS_OFFSET, STAIRS_PERIOD);
+        return m >= 0 && m <= STAIRS_STEPS;
+    }
+
+    /** Y of the stair block at this column, or -1 when there is no staircase here. */
+    public static int roofStairY(int wx, int wz) {
+        if (!isRoofStairs(wx, wz)) {
+            return -1;
+        }
+        int m = Math.floorMod(wz - SPAWN_Z - STAIRS_OFFSET, STAIRS_PERIOD);
+        // one full block of height for every two treads: half a block per step, starting one
+        // block above the corridor floor so the first tread is a comfortable 0.5 step up
+        return FLOOR_Y + 1 + m / 2;
+    }
+
+    /** Is tread {@code m} a full block rather than a slab? Alternating them keeps steps at 0.5. */
+    public static boolean stairTreadIsFull(int wz) {
+        int m = Math.floorMod(wz - SPAWN_Z - STAIRS_OFFSET, STAIRS_PERIOD);
+        return (m & 1) == 1;
     }
 
     @Override
@@ -146,8 +206,11 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        BlockState wall = ModBlocks.SKY_HOUSE_WALL.get().defaultBlockState();
-        BlockState carpet = ModBlocks.SKY_HOUSE_CARPET.get().defaultBlockState();
+
+        BlockState brick = ModBlocks.SKY_HOUSE_BRICK.get().defaultBlockState();
+        BlockState cream = ModBlocks.SKY_HOUSE_WALL.get().defaultBlockState();
+        BlockState blueCarpet = ModBlocks.SKY_HOUSE_CARPET.get().defaultBlockState();
+        BlockState goldCarpet = ModBlocks.SKY_HOUSE_CARPET_GOLD.get().defaultBlockState();
         BlockState ceiling = ModBlocks.SKY_HOUSE_CEILING.get().defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
 
@@ -157,28 +220,30 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
                 int wz = minZ + lz;
                 boolean floor = isFloor(wx, wz);
                 boolean openSky = isOpenSky(wx, wz);
+                boolean brickHere = isBrickWing(wz);
+                BlockState wall = brickHere ? brick : cream;
+                BlockState carpet = brickHere ? goldCarpet : blueCarpet;
+                // a wall wherever the carpet stops: that is what makes the corridors
+                boolean edge = floor && (!isFloor(wx - 1, wz) || !isFloor(wx + 1, wz)
+                        || !isFloor(wx, wz - 1) || !isFloor(wx, wz + 1));
 
                 for (int y = FLOOR_Y - 1; y <= CEILING_Y; y++) {
                     pos.set(lx, y, lz);
-                    if (y == FLOOR_Y - 1) {
-                        chunk.setBlockState(pos, floor ? wall : air, false);
+                    if (!floor) {
+                        chunk.setBlockState(pos, air, false);
+                    } else if (y == FLOOR_Y - 1) {
+                        chunk.setBlockState(pos, wall, false);
                     } else if (y == FLOOR_Y) {
-                        chunk.setBlockState(pos, floor ? carpet : air, false);
+                        chunk.setBlockState(pos, carpet, false);
                     } else if (y == CEILING_Y) {
-                        chunk.setBlockState(pos, (floor && !openSky) ? ceiling : air, false);
-                    } else if (floor) {
-                        // a wall wherever the carpet stops: that is what makes the corridors
-                        boolean edge = !isFloor(wx - 1, wz) || !isFloor(wx + 1, wz)
-                                || !isFloor(wx, wz - 1) || !isFloor(wx, wz + 1);
-                        chunk.setBlockState(pos, edge ? wall : air, false);
+                        chunk.setBlockState(pos, openSky ? air : ceiling, false);
+                    } else if (edge) {
+                        chunk.setBlockState(pos, wall, false);
                     } else {
                         chunk.setBlockState(pos, air, false);
                     }
                 }
-                for (int y = 0; y < FLOOR_Y - 1; y++) {
-                    pos.set(lx, y, lz);
-                    chunk.setBlockState(pos, air, false);
-                }
+                // the ceiling above the open stretch is torn away entirely, so the sky is real
                 for (int y = CEILING_Y + 1; y < 256; y++) {
                     pos.set(lx, y, lz);
                     chunk.setBlockState(pos, air, false);
@@ -194,6 +259,7 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
         int minZ = chunk.getPos().getMinBlockZ();
         BlockState window = ModBlocks.SKY_HOUSE_WINDOW.get().defaultBlockState();
         BlockState frame = ModBlocks.SKY_HOUSE_FRAME.get().defaultBlockState();
+        BlockState brick = ModBlocks.SKY_HOUSE_BRICK.get().defaultBlockState();
 
         // --- fluorescent panels in the ceiling, every 7 blocks along every corridor
         for (int wz = minZ - Math.floorMod(minZ - SPAWN_Z, 7); wz < minZ + 16; wz += 7) {
@@ -214,13 +280,10 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
 
         // --- the two long walls of the main corridor
         for (int wz = minZ - Math.floorMod(minZ - SPAWN_Z, WALL_ITEM_PERIOD); wz < minZ + 16; wz += WALL_ITEM_PERIOD) {
-            if (!isFloor(SPAWN_X - CORRIDOR_HALF_WIDTH, wz) && !inCrossCorridor(wz)) {
-                continue;
-            }
             int westX = SPAWN_X - CORRIDOR_HALF_WIDTH - 1;
             int eastX = SPAWN_X + CORRIDOR_HALF_WIDTH + 1;
-            boolean westIsWall = !isFloor(SPAWN_X - CORRIDOR_HALF_WIDTH - 1, wz);
-            boolean eastIsWall = !isFloor(SPAWN_X + CORRIDOR_HALF_WIDTH + 1, wz);
+            boolean westIsWall = !isFloor(westX, wz);
+            boolean eastIsWall = !isFloor(eastX, wz);
             if (!westIsWall && !eastIsWall) {
                 continue;
             }
@@ -246,6 +309,26 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
             }
         }
 
+        // --- image-4: a bricked-up doorway at the end of every brick stretch
+        for (int wz = minZ - 8; wz < minZ + 24; wz++) {
+            if (!isBrickWing(wz) || isBrickWing(wz + 1) || !isFloor(SPAWN_X, wz) || !isFloor(SPAWN_X, wz + 1)) {
+                continue;
+            }
+            // never wall off a crossroads: the cross corridor has to stay walkable
+            if (inCrossCorridor(wz) || inCrossCorridor(wz + 1)) {
+                continue;
+            }
+            // close the corridor with a brick wall and cut a doorway-shaped recess into it
+            for (int dx = -CORRIDOR_HALF_WIDTH - 1; dx <= CORRIDOR_HALF_WIDTH + 1; dx++) {
+                for (int dy = 1; dy <= 2; dy++) {
+                    boolean doorway = Math.abs(dx) <= 1;
+                    setInChunk(chunk, minX, minZ, SPAWN_X + dx, FLOOR_Y + dy, wz,
+                            doorway ? Blocks.AIR.defaultBlockState() : brick);
+                }
+                setInChunk(chunk, minX, minZ, SPAWN_X + dx, FLOOR_Y + 3, wz, brick);
+            }
+        }
+
         // --- the far end of every cross corridor: a wall of sky picture, floor to ceiling
         int crossStart = minZ - Math.floorMod(minZ - SPAWN_Z, CROSS_PERIOD);
         if (crossStart >= minZ - 3 && crossStart < minZ + 16) {
@@ -259,26 +342,51 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
             }
         }
 
-        // --- a rare broken pane: the sky behind it is not a picture at all
-        RandomSource rng = RandomSource.create(level.getSeed()
-                ^ (chunk.getPos().x * 0x9E3779B97F4A7C15L + chunk.getPos().z * 0x2545F4914F6CDD1DL));
-        if (rng.nextInt(9) == 0) {
-            int wz = minZ + rng.nextInt(16);
-            if (isFloor(SPAWN_X, wz)) {
-                setInChunk(chunk, minX, minZ, SPAWN_X - CORRIDOR_HALF_WIDTH - 1, FLOOR_Y + 2, wz,
+        // --- image-57: the staircase up to the hole in the roof
+        for (int wz = minZ; wz < minZ + 16; wz++) {
+            if (!isRoofStairs(SPAWN_X, wz)) {
+                continue;
+            }
+            int stairY = roofStairY(SPAWN_X, wz);
+            boolean full = stairTreadIsFull(wz);
+            for (int dx = -1; dx <= 1; dx++) {
+                setInChunk(chunk, minX, minZ, SPAWN_X + dx, stairY, wz,
+                        full ? Blocks.OAK_PLANKS.defaultBlockState()
+                                : Blocks.OAK_SLAB.defaultBlockState());
+                // keep the tread clear, and prop the slabs up so nothing floats
+                setInChunk(chunk, minX, minZ, SPAWN_X + dx, stairY + 1, wz,
                         Blocks.AIR.defaultBlockState());
+                if (!full) {
+                    for (int y = FLOOR_Y + 1; y < stairY; y++) {
+                        setInChunk(chunk, minX, minZ, SPAWN_X + dx, y, wz,
+                                Blocks.OAK_PLANKS.defaultBlockState());
+                    }
+                }
+            }
+            // pull the ceiling away above the climb, so it really does go into the sky
+            for (int y = CEILING_Y; y <= stairY + 2; y++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    setInChunk(chunk, minX, minZ, SPAWN_X + dx, y, wz,
+                            Blocks.AIR.defaultBlockState());
+                }
             }
         }
 
-        // --- the odd chair, so the apartment is lived in rather than empty
-        if (rng.nextInt(6) == 0) {
-            int wz = minZ + rng.nextInt(16);
-            int wx = rng.nextBoolean() ? SPAWN_X - CORRIDOR_HALF_WIDTH : SPAWN_X + CORRIDOR_HALF_WIDTH;
-            if (isFloor(wx, wz)) {
-                setInChunk(chunk, minX, minZ, wx, FLOOR_Y, wz, Blocks.BIRCH_PLANKS.defaultBlockState());
-                setInChunk(chunk, minX, minZ, wx, FLOOR_Y + 1, wz,
-                        Blocks.BIRCH_STAIRS.defaultBlockState().setValue(
-                                net.minecraft.world.level.block.StairBlock.FACING, Direction.NORTH));
+        // --- the top of the staircase: a framed window standing in the hole in the roof.
+        // Break the pane and step through it and the sky outside hands you back to Sky City -
+        // the exit described for this dimension, made visible instead of being a fall.
+        for (int wz = minZ; wz < minZ + 16; wz++) {
+            int m = Math.floorMod(wz - SPAWN_Z - STAIRS_OFFSET, STAIRS_PERIOD);
+            if (m != STAIRS_STEPS + 1) {
+                continue;
+            }
+            int topY = FLOOR_Y + 1 + STAIRS_STEPS / 2;
+            for (int dy = 0; dy <= 2; dy++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    boolean rim = dy == 2 || Math.abs(dx) == 1;
+                    setInChunk(chunk, minX, minZ, SPAWN_X + dx, topY + dy, wz,
+                            rim ? frame : Blocks.GLASS.defaultBlockState());
+                }
             }
         }
     }
@@ -293,6 +401,9 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
 
     @Override
     public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
+        if (roofStairY(x, z) >= 0) {
+            return roofStairY(x, z) + 1;
+        }
         return isFloor(x, z) ? CEILING_Y + 1 : FLOOR_Y;
     }
 
@@ -302,14 +413,24 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
         int minY = level.getMinBuildHeight();
         BlockState[] states = new BlockState[height];
         boolean floor = isFloor(x, z);
+        int stairY = roofStairY(x, z);
         for (int i = 0; i < height; i++) {
             int y = minY + i;
             if (!floor) {
                 states[i] = Blocks.AIR.defaultBlockState();
             } else if (y == FLOOR_Y - 1) {
-                states[i] = ModBlocks.SKY_HOUSE_WALL.get().defaultBlockState();
+                states[i] = isBrickWing(z)
+                        ? ModBlocks.SKY_HOUSE_BRICK.get().defaultBlockState()
+                        : ModBlocks.SKY_HOUSE_WALL.get().defaultBlockState();
             } else if (y == FLOOR_Y) {
-                states[i] = ModBlocks.SKY_HOUSE_CARPET.get().defaultBlockState();
+                states[i] = isBrickWing(z)
+                        ? ModBlocks.SKY_HOUSE_CARPET_GOLD.get().defaultBlockState()
+                        : ModBlocks.SKY_HOUSE_CARPET.get().defaultBlockState();
+            } else if (stairY >= 0 && y == stairY) {
+                states[i] = stairTreadIsFull(z) ? Blocks.OAK_PLANKS.defaultBlockState()
+                        : Blocks.OAK_SLAB.defaultBlockState();
+            } else if (stairY >= 0 && y > stairY) {
+                states[i] = Blocks.AIR.defaultBlockState();
             } else if (y == CEILING_Y && !isOpenSky(x, z)) {
                 states[i] = ModBlocks.SKY_HOUSE_CEILING.get().defaultBlockState();
             } else {
@@ -322,10 +443,12 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
     @Override
     public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
         info.add("Under World: Sky House");
+        info.add("wing: " + (isBrickWing(pos.getZ()) ? "brick (image-4)" : "painted (image-56)"));
         info.add("corridor: " + (inMainCorridor(pos.getX()) ? "main"
                 : (isFloor(pos.getX(), pos.getZ()) ? "cross" : "wall")));
         info.add("ceiling: " + (isOpenSky(pos.getX(), pos.getZ()) ? "open sky"
                 : (isFloor(pos.getX(), pos.getZ()) ? "tiled" : "-")));
+        info.add("roof stairs: " + (isRoofStairs(pos.getX(), pos.getZ()) ? "here" : "-"));
         double sky = 1.0D - Mth.clamp(1.0D - Math.abs(pos.getY() - (FLOOR_Y + 1.5D)) / 2.0D, 0.0D, 1.0D);
         info.add("sky: " + (int) (sky * 100) + "%");
     }

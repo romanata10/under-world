@@ -1,6 +1,40 @@
-# Under World (`under_world`) — v2.16.0
+# Under World (`under_world`) — v2.17.0
 
 A Minecraft **1.20.1 Forge** psychological & analog Dreamcore horror mod inspired by *The Broken Script*, built with **GeckoLib 4**, **Fzzy Config**, **Configured**, and full multiplayer server/client synchronization.
+
+## What's New in v2.17.0
+
+The four dimensions of 2.16.0 are rebuilt against the reference pictures again, and the pet bug is fixed.
+
+### Sky House — the brick wing (image-4) and the roof stairs (image-57)
+The reference set contains two different corridors, and both are in the mod now, alternating every 64 blocks along the main corridor:
+
+- **brick wing**: dark crimson glazed brick walls, mustard-brown worn carpet, a white pressed-tin ceiling with a rosette in every tile, and a bricked-up doorway standing at the end of every stretch — exactly the corridor of image-4;
+- **painted wing**: the cream walls, blue blotchy carpet, fluorescent ceiling panels and framed cloud pictures of image-56;
+
+and in both wings, every 96 blocks, a staircase now climbs the middle of the corridor to a hole torn in the ceiling, so the roof exit of image-57 actually exists. The other exit is unchanged: step off the carpet into open air and you land back in Sky City.
+
+### Endless Mountains — forests and the things that live in them (image-15)
+The mountains had no trees and no mobs at all. Now:
+
+- small copses of spruce and oak grow on the hillsides, one per 132-block cell in one cell out of three, never across the track — the dark clumps on the far slopes of the photograph;
+- hands, cave giant spiders, tree mimics and the sky spawn there now. They appear at least thirty blocks out, at most five at a time, and the sky only now and then, so the place stays as empty as the picture;
+- the surface, the winding chalk track, the pylons and the catenary wires are unchanged.
+
+### House in Plains — furnished
+Furniture and nothing else: a bed, a table with two chairs, a chest, two shelves, a crafting bench, a rug and three lamps. The portal behind the house still returns you to Old City.
+
+### Teleporter — a portal on every floor
+One framed panel per landing now, so each of the four floors of the staircase has its own way out: the brick world, the Sky House, House in Plains and the Endless Mountains. Falling still puts you in your own bed.
+
+### Fixed: tamed workers duplicated
+Two code paths crossed the same pet on the same tick — the worker's own tick and the pet collector in the event director — and both called `changeDimension`, so whichever lost the race left a copy behind in the Overworld or the Nether. A pet that has just crossed is now locked for three seconds and both paths respect it, and the "rebuild a lost pet" marker has a real cooldown instead of being permanent.
+
+### Also
+- the **star** fires when you walk up to it instead of needing a jump through its hitbox, and is properly rare over Sky City;
+- the **sky eye** sometimes drops the **Eye** (two rolls in three drop nothing);
+- new blocks **sky_house_brick** and **sky_house_carpet_gold**, hand-drawn, in the creative tab and the wiki;
+- wiki pages for 2.17.0 blocks and changes, version bumped to 2.17.0.
 
 ## What's New in v2.16.0
 

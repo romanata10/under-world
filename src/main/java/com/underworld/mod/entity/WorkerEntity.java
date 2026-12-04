@@ -228,6 +228,12 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         if (ownerId == null || this.isSitting()) {
             return false;
         }
+        // The director's pet collector crosses the same pet on the same tick. Two
+        // changeDimension calls for one worker is exactly how he ended up duplicated in the
+        // Overworld and in the Nether, so whichever path went first wins and the other backs off.
+        if (!UnderWorldEventDirector.canMovePet(this)) {
+            return true;
+        }
         MinecraftServer server = sl.getServer();
         if (server == null) {
             return false;
@@ -251,6 +257,7 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
         double z = owner.getZ() + 1.2D;
         pet.moveTo(x, y, z, owner.getYRot(), 0.0F);
         pet.teleportTo(x, y, z);
+        UnderWorldEventDirector.lockPetAfterMove(pet);
         target.sendParticles(ParticleTypes.PORTAL, x, y + 1.0D, z, 18, 0.4D, 0.7D, 0.4D, 0.15D);
         target.playSound(null, pet.blockPosition(), ModSounds.WORKER_BEEP.get(),
                 SoundSource.NEUTRAL, 0.8F, 1.5F);
