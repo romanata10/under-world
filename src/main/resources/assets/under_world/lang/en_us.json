@@ -1112,5 +1112,6 @@
   "subtitles.under_world.stairs_warp": "you fall",
   "subtitles.under_world.music_sky_house": "Sky House",
   "subtitles.under_world.music_house_in_plains": "House in Plains",
-  "subtitles.under_world.music_endless_mountains": "Endless Mountains"
+  "subtitles.under_world.music_endless_mountains": "Endless Mountains",
+  "block.under_world.mountain_sky_gate": "Cloud Gate"
 }

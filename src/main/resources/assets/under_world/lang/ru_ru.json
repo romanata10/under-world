@@ -908,5 +908,6 @@
   "subtitles.under_world.stairs_warp": "ты падаешь",
   "subtitles.under_world.music_sky_house": "Небесный дом",
   "subtitles.under_world.music_house_in_plains": "Дом в полях",
-  "subtitles.under_world.music_endless_mountains": "Бесконечные горы"
+  "subtitles.under_world.music_endless_mountains": "Бесконечные горы",
+  "block.under_world.mountain_sky_gate": "Врата в облаках"
 }

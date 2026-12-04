@@ -435,6 +435,15 @@ public final class ModItems {
                         output.accept(CLOCK_FACE_BLOCK.get());
                         output.accept(CLOCK_RIM_BLOCK.get());
                         output.accept(TIME_PORTAL.get());
+                        output.accept(STAR_LIGHT.get());
+                        output.accept(SKY_SPRING.get());
+                        output.accept(HOUSE_IN_PLAINS_PORTAL.get());
+                        output.accept(SKY_HOUSE_PORTAL.get());
+                        output.accept(ENDLESS_MOUNTAINS_PORTAL.get());
+                        output.accept(MOUNTAIN_SKY_GATE.get());
+                        output.accept(SKY_HOUSE_WALL.get());
+                        output.accept(SKY_HOUSE_CARPET.get());
+                        output.accept(MOUNTAIN_GRASS_BLOCK.get());
                     })
                     .build());
 
