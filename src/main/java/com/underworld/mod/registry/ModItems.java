@@ -100,6 +100,14 @@ public final class ModItems {
     public static final RegistryObject<Item> DISTORTED_SPIDER_EYE = ITEMS.register("distorted_spider_eye",
             () -> new com.underworld.mod.item.DistortedSpiderEyeItem(new Item.Properties().stacksTo(16)));
 
+    public static final RegistryObject<Item> DISTORTED_ENDER_PEARL = ITEMS.register("distorted_ender_pearl",
+            () -> new com.underworld.mod.item.DistortedPearlItem(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.EPIC)));
+
+    public static final RegistryObject<Item> EYE = ITEMS.register("eye",
+            () -> new com.underworld.mod.item.EyeItem(new Item.Properties().stacksTo(16).rarity(
+                    net.minecraft.world.item.Rarity.UNCOMMON)));
+
     public static final RegistryObject<Item> PLASTIC_BALLS_BUCKET = ITEMS.register("plastic_balls_bucket",
             () -> new BucketItem(ModFluids.PLASTIC_BALLS_SOURCE,
                     new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
@@ -288,6 +296,8 @@ public final class ModItems {
                         output.accept(THE_BUILDER_PRO2_SPAWN_EGG.get());
                         output.accept(WORKER_SPAWN_EGG.get());
                         output.accept(DISTORTED_SPIDER_EYE.get());
+                        output.accept(EYE.get());
+                        output.accept(DISTORTED_ENDER_PEARL.get());
                         output.accept(PLASTIC_BALLS_BUCKET.get());
 
                         output.accept(INFINITE_CAVES_PORTAL.get());

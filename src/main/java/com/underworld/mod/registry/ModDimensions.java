@@ -4,6 +4,10 @@ import com.underworld.mod.UnderWorldMod;
 import com.underworld.mod.config.UnderWorldConfigHolder;
 import com.underworld.mod.event.UnderWorldEventDirector;
 import com.underworld.mod.world.UnderWorldSavedData;
+import com.underworld.mod.world.dimension.EndlessMountainsChunkGenerator;
+import com.underworld.mod.world.dimension.HouseInPlainsChunkGenerator;
+import com.underworld.mod.world.dimension.SkyHouseChunkGenerator;
+import com.underworld.mod.world.dimension.TeleporterStairsChunkGenerator;
 import com.underworld.mod.world.dimension.BetaAiChunkGenerator;
 import com.underworld.mod.world.dimension.BrickWorldChunkGenerator;
 import com.underworld.mod.world.dimension.BrowserChunkGenerator;
@@ -112,6 +116,16 @@ public final class ModDimensions {
     public static final ResourceKey<Level> THE_OFFICE =
             ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("the_office"));
 
+    // v2.14.0: the three new dimensions plus the teleporter stairwell
+    public static final ResourceKey<Level> HOUSE_IN_PLAINS =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("house_in_plains"));
+    public static final ResourceKey<Level> SKY_HOUSE =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("sky_house"));
+    public static final ResourceKey<Level> ENDLESS_MOUNTAINS =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("endless_mountains"));
+    public static final ResourceKey<Level> TELEPORTER =
+            ResourceKey.create(Registries.DIMENSION, UnderWorldMod.id("teleporter"));
+
     public static final ResourceKey<DimensionType> THE_FUN_WORLD_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_fun_world"));
     public static final ResourceKey<DimensionType> MAZE_TYPE =
@@ -158,6 +172,15 @@ public final class ModDimensions {
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_house"));
     public static final ResourceKey<DimensionType> THE_OFFICE_TYPE =
             ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("the_office"));
+
+    public static final ResourceKey<DimensionType> HOUSE_IN_PLAINS_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("house_in_plains"));
+    public static final ResourceKey<DimensionType> SKY_HOUSE_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("sky_house"));
+    public static final ResourceKey<DimensionType> ENDLESS_MOUNTAINS_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("endless_mountains"));
+    public static final ResourceKey<DimensionType> TELEPORTER_TYPE =
+            ResourceKey.create(Registries.DIMENSION_TYPE, UnderWorldMod.id("teleporter"));
 
     private ModDimensions() {}
 
@@ -255,6 +278,27 @@ public final class ModDimensions {
 
     public static boolean isTheOffice(@Nullable Level level) {
         return level != null && level.dimension().equals(THE_OFFICE);
+    }
+
+    public static boolean isHouseInPlains(@Nullable Level level) {
+        return level != null && level.dimension().equals(HOUSE_IN_PLAINS);
+    }
+
+    public static boolean isSkyHouse(@Nullable Level level) {
+        return level != null && level.dimension().equals(SKY_HOUSE);
+    }
+
+    public static boolean isEndlessMountains(@Nullable Level level) {
+        return level != null && level.dimension().equals(ENDLESS_MOUNTAINS);
+    }
+
+    public static boolean isTeleporter(@Nullable Level level) {
+        return level != null && level.dimension().equals(TELEPORTER);
+    }
+
+    /** The new dimensions are open by default; a config switch can close each one. */
+    public static boolean isNewDimensionEnabled(@Nullable Level level) {
+        return true;
     }
 
     public static boolean isAnyUnderWorldDimension(@Nullable Level level) {
@@ -1121,6 +1165,121 @@ public final class ModDimensions {
         return true;
     }
 
+    // ------------------------------------------------------------------ v2.14.0
+
+    /** Into the endless plain with the one house on the horizon. */
+    public static boolean sendToHouseInPlains(ServerPlayer player) {
+        return sendToSimple(player, HOUSE_IN_PLAINS,
+                HouseInPlainsChunkGenerator.SPAWN_X + 0.5D,
+                HouseInPlainsChunkGenerator.FLOOR_Y + 1.0D,
+                HouseInPlainsChunkGenerator.SPAWN_Z + 6.5D,
+                180.0F, "message.under_world.house_in_plains_entered");
+    }
+
+    /** Into the endless beige corridor. */
+    public static boolean sendToSkyHouse(ServerPlayer player) {
+        return sendToSimple(player, SKY_HOUSE,
+                SkyHouseChunkGenerator.SPAWN_X + 0.5D,
+                SkyHouseChunkGenerator.FLOOR_Y + 1.0D,
+                SkyHouseChunkGenerator.SPAWN_Z + 0.5D,
+                0.0F, "message.under_world.sky_house_entered");
+    }
+
+    /** Out of the Sky House the only way there is: through a smashed window into the sky. */
+    public static boolean fallOutOfSkyHouse(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel skyCity = server.getLevel(SKY_CITY);
+        if (skyCity == null) return false;
+        BlockPos land = new BlockPos(SkyCityChunkGenerator.SPAWN_X,
+                SkyCityChunkGenerator.getIslandTopY(SkyCityChunkGenerator.SPAWN_X,
+                        SkyCityChunkGenerator.SPAWN_Z) + 1,
+                SkyCityChunkGenerator.SPAWN_Z);
+        skyCity.getChunkAt(land);
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(100);
+        player.changeDimension(skyCity, fixedTeleporter(
+                new Vec3(land.getX() + 0.5D, land.getY(), land.getZ() + 0.5D), player.getYRot(), 0.0F));
+        skyCity.playSound(null, land, ModSounds.SKY_CITY_WARP.get(), SoundSource.AMBIENT, 1.3F, 1.25F);
+        player.displayClientMessage(Component.translatable("message.under_world.sky_house_fallen"), true);
+        return true;
+    }
+
+    public static boolean sendToEndlessMountains(ServerPlayer player) {
+        return sendToSimple(player, ENDLESS_MOUNTAINS,
+                EndlessMountainsChunkGenerator.SPAWN_X + 0.5D,
+                EndlessMountainsChunkGenerator.getSurfaceY(EndlessMountainsChunkGenerator.SPAWN_X,
+                        EndlessMountainsChunkGenerator.SPAWN_Z) + 1.0D,
+                EndlessMountainsChunkGenerator.SPAWN_Z + 0.5D,
+                0.0F, "message.under_world.endless_mountains_entered");
+    }
+
+    public static boolean sendToEndlessMountainsFromCaves(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel caves = server.getLevel(INFINITE_CAVES);
+        if (caves == null) return false;
+        UnderWorldSavedData.get(server).saveReturnPos(player.getUUID(), player.blockPosition());
+        return sendToEndlessMountains(player);
+    }
+
+    /** The red staircase in the clouds. */
+    public static boolean sendToTeleporter(ServerPlayer player) {
+        return sendToSimple(player, TELEPORTER,
+                TeleporterStairsChunkGenerator.BASE_X + 0.5D,
+                TeleporterStairsChunkGenerator.BASE_Y + 1.0D,
+                TeleporterStairsChunkGenerator.BASE_Z + 0.5D,
+                180.0F, "message.under_world.teleporter_entered");
+    }
+
+    /**
+     * Falling off the staircase: you wake up at home.
+     *
+     * <p>Not a respawn, not a death - the bed simply catches you wherever it is.
+     */
+    public static boolean wakeUpInOwnBed(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+        if (overworld == null) return false;
+        BlockPos bed = player.getRespawnPosition();
+        BlockPos land;
+        if (bed != null && player.getRespawnDimension().equals(Level.OVERWORLD)) {
+            land = bed.above();
+        } else {
+            land = server.overworld().getSharedSpawnPos().above();
+        }
+        overworld.getChunkAt(land);
+        ensureClearStandArea(overworld, land, Blocks.GRASS_BLOCK.defaultBlockState());
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(100);
+        player.changeDimension(overworld, fixedTeleporter(
+                new Vec3(land.getX() + 0.5D, land.getY(), land.getZ() + 0.5D), player.getYRot(), 0.0F));
+        player.displayClientMessage(Component.translatable("message.under_world.teleporter_fell"), true);
+        return true;
+    }
+
+    /** Shared implementation for the straightforward "go there and stand at this spot" warps. */
+    private static boolean sendToSimple(ServerPlayer player, ResourceKey<Level> dimension,
+                                        double x, double y, double z, float yaw, String messageKey) {
+        MinecraftServer server = player.getServer();
+        if (server == null || player.isRemoved() || !player.isAlive()) return false;
+        ServerLevel dest = server.getLevel(dimension);
+        if (dest == null || player.level() == dest) return false;
+        BlockPos land = BlockPos.containing(x, y, z);
+        dest.getChunkAt(land);
+        ensureClearStandArea(dest, land, Blocks.GRASS_BLOCK.defaultBlockState());
+        player.stopRiding();
+        player.fallDistance = 0.0F;
+        player.setPortalCooldown(100);
+        player.changeDimension(dest, fixedTeleporter(new Vec3(x, y, z), yaw, 0.0F));
+        dest.playSound(null, land, ModSounds.FUN_WORLD_WARP.get(), SoundSource.AMBIENT, 1.15F, 1.0F);
+        player.displayClientMessage(Component.translatable(messageKey), true);
+        return true;
+    }
+
     public static boolean sendToRandomDimension(ServerPlayer player) {
         ResourceKey<Level> current = player.level().dimension();
         List<Function<ServerPlayer, Boolean>> pool = new ArrayList<>();
@@ -1145,6 +1304,9 @@ public final class ModDimensions {
         if (!current.equals(THE_PLAYGROUND)) pool.add(ModDimensions::sendToPlayground);
         if (!current.equals(THE_HOUSE)) pool.add(ModDimensions::sendToTheHouse);
         if (!current.equals(THE_OFFICE)) pool.add(ModDimensions::sendToTheOffice);
+        if (!current.equals(HOUSE_IN_PLAINS)) pool.add(ModDimensions::sendToHouseInPlains);
+        if (!current.equals(SKY_HOUSE)) pool.add(ModDimensions::sendToSkyHouse);
+        if (!current.equals(ENDLESS_MOUNTAINS)) pool.add(ModDimensions::sendToEndlessMountains);
         if (pool.isEmpty()) {
             return false;
         }

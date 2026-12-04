@@ -1182,5 +1182,108 @@
         "volume": 0.55
       }
     ]
+  },
+  "flash_ring": {
+    "subtitle": "subtitles.under_world.flash_ring",
+    "sounds": [
+      {
+        "name": "minecraft:block.note_block.pling",
+        "pitch": 1.95,
+        "volume": 0.9
+      }
+    ]
+  },
+  "eye_blind": {
+    "subtitle": "subtitles.under_world.eye_blind",
+    "sounds": [
+      {
+        "name": "minecraft:entity.enderman.teleport",
+        "pitch": 1.45,
+        "volume": 0.85
+      }
+    ]
+  },
+  "sky_house_ambient": {
+    "subtitle": "subtitles.under_world.sky_house_ambient",
+    "sounds": [
+      {
+        "name": "minecraft:ambient.cave",
+        "pitch": 1.4,
+        "volume": 0.35
+      }
+    ]
+  },
+  "moon_eye_open": {
+    "subtitle": "subtitles.under_world.moon_eye_open",
+    "sounds": [
+      {
+        "name": "minecraft:entity.warden.heartbeat",
+        "pitch": 0.65,
+        "volume": 0.9
+      }
+    ]
+  },
+  "door_slam": {
+    "subtitle": "subtitles.under_world.door_slam",
+    "sounds": [
+      {
+        "name": "minecraft:block.wooden_door.close",
+        "pitch": 0.85,
+        "volume": 1.0
+      }
+    ]
+  },
+  "chest_slam": {
+    "subtitle": "subtitles.under_world.chest_slam",
+    "sounds": [
+      {
+        "name": "minecraft:block.chest.close",
+        "pitch": 0.9,
+        "volume": 1.0
+      }
+    ]
+  },
+  "stairs_warp": {
+    "subtitle": "subtitles.under_world.stairs_warp",
+    "sounds": [
+      {
+        "name": "minecraft:block.beacon.activate",
+        "pitch": 1.3,
+        "volume": 0.9
+      }
+    ]
+  },
+  "music_sky_house": {
+    "subtitle": "subtitles.under_world.music_sky_house",
+    "sounds": [
+      {
+        "name": "minecraft:music.overworld.creative_mode",
+        "pitch": 1.0,
+        "volume": 0.5,
+        "stream": true
+      }
+    ]
+  },
+  "music_house_in_plains": {
+    "subtitle": "subtitles.under_world.music_house_in_plains",
+    "sounds": [
+      {
+        "name": "minecraft:music.overworld.creative_mode",
+        "pitch": 1.0,
+        "volume": 0.5,
+        "stream": true
+      }
+    ]
+  },
+  "music_endless_mountains": {
+    "subtitle": "subtitles.under_world.music_endless_mountains",
+    "sounds": [
+      {
+        "name": "minecraft:music.overworld.creative_mode",
+        "pitch": 1.0,
+        "volume": 0.5,
+        "stream": true
+      }
+    ]
   }
 }

@@ -1,0 +1,10 @@
+{
+  "type": "under_world:house_in_plains",
+  "generator": {
+    "type": "under_world:house_in_plains",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:plains_infinite"
+    }
+  }
+}

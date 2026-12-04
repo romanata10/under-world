@@ -1,0 +1,10 @@
+{
+  "type": "under_world:teleporter",
+  "generator": {
+    "type": "under_world:teleporter",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:teleporter_void"
+    }
+  }
+}

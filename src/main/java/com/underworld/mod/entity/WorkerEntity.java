@@ -443,8 +443,12 @@ public class WorkerEntity extends TamableAnimal implements GeoEntity, Enemy {
             // Register him in the world save right away, so he can already be fetched if the
             // player leaves the dimension before his first tracking tick.
             if (this.level() instanceof ServerLevel adopted) {
-                UnderWorldSavedData.get(adopted.getServer()).rememberWorkerPet(player.getUUID(),
-                        this.getUUID(), adopted.dimension().location(), this.blockPosition());
+                MinecraftServer petServer = adopted.getServer();
+                if (petServer != null) {
+                    UnderWorldEventDirector.enforceSinglePet(petServer, player.getUUID(), this.getUUID());
+                    UnderWorldSavedData.get(petServer).rememberWorkerPet(player.getUUID(),
+                            this.getUUID(), adopted.dimension().location(), this.blockPosition());
+                }
             }
             this.setWorkerState(STATE_FRIENDLY);
             this.setHeard(false);

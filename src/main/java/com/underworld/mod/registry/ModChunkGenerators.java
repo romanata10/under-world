@@ -12,6 +12,10 @@ import com.underworld.mod.world.dimension.FunWorldChunkGenerator;
 import com.underworld.mod.world.dimension.HallChunkGenerator;
 import com.underworld.mod.world.dimension.HouseChunkGenerator;
 import com.underworld.mod.world.dimension.OfficeChunkGenerator;
+import com.underworld.mod.world.dimension.EndlessMountainsChunkGenerator;
+import com.underworld.mod.world.dimension.HouseInPlainsChunkGenerator;
+import com.underworld.mod.world.dimension.SkyHouseChunkGenerator;
+import com.underworld.mod.world.dimension.TeleporterStairsChunkGenerator;
 import com.underworld.mod.world.dimension.InfiniteCavesChunkGenerator;
 import com.underworld.mod.world.dimension.MazeChunkGenerator;
 import com.underworld.mod.world.dimension.OldCityChunkGenerator;
@@ -102,6 +106,19 @@ public final class ModChunkGenerators {
 
     public static final RegistryObject<Codec<OfficeChunkGenerator>> THE_OFFICE =
             CHUNK_GENERATORS.register("the_office", () -> OfficeChunkGenerator.CODEC);
+
+    // v2.14.0
+    public static final RegistryObject<Codec<HouseInPlainsChunkGenerator>> HOUSE_IN_PLAINS =
+            CHUNK_GENERATORS.register("house_in_plains", () -> HouseInPlainsChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<SkyHouseChunkGenerator>> SKY_HOUSE =
+            CHUNK_GENERATORS.register("sky_house", () -> SkyHouseChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<EndlessMountainsChunkGenerator>> ENDLESS_MOUNTAINS =
+            CHUNK_GENERATORS.register("endless_mountains", () -> EndlessMountainsChunkGenerator.CODEC);
+
+    public static final RegistryObject<Codec<TeleporterStairsChunkGenerator>> TELEPORTER =
+            CHUNK_GENERATORS.register("teleporter", () -> TeleporterStairsChunkGenerator.CODEC);
 
     private ModChunkGenerators() {}
 }

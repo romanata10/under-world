@@ -142,6 +142,18 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> MUSIC_THE_HOUSE = register("music_the_house");
     public static final RegistryObject<SoundEvent> MUSIC_THE_OFFICE = register("music_the_office");
 
+    // v2.14.0: flash event, blinding Eye, Sky House, moon eye and the house events
+    public static final RegistryObject<SoundEvent> FLASH_RING = register("flash_ring");
+    public static final RegistryObject<SoundEvent> EYE_BLIND = register("eye_blind");
+    public static final RegistryObject<SoundEvent> SKY_HOUSE_AMBIENT = register("sky_house_ambient");
+    public static final RegistryObject<SoundEvent> MOON_EYE_OPEN = register("moon_eye_open");
+    public static final RegistryObject<SoundEvent> DOOR_SLAM = register("door_slam");
+    public static final RegistryObject<SoundEvent> CHEST_SLAM = register("chest_slam");
+    public static final RegistryObject<SoundEvent> STAIRS_WARP = register("stairs_warp");
+    public static final RegistryObject<SoundEvent> MUSIC_SKY_HOUSE = register("music_sky_house");
+    public static final RegistryObject<SoundEvent> MUSIC_HOUSE_IN_PLAINS = register("music_house_in_plains");
+    public static final RegistryObject<SoundEvent> MUSIC_ENDLESS_MOUNTAINS = register("music_endless_mountains");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> register(String name) {
