@@ -1275,7 +1275,7 @@ public final class UnderWorldEventDirector {
             return;
         }
         PET_LOST_COUNTER.remove(ownerId);
-        PET_REBUILT_AT.put(ownerId, server.getTickCount());
+        PET_REBUILT_AT.put(ownerId, (long) server.getTickCount());
         data.forgetWorkerPets(ownerId);
         PET_RESCUE_ATTEMPTS.clear();
         WorkerEntity returned = ModEntities.WORKER.get().create(destination);

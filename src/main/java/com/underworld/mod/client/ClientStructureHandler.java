@@ -21,6 +21,8 @@ import java.util.Set;
  */
 public final class ClientStructureHandler {
     private static final Set<Long> DONE = new HashSet<>();
+    /** Client levels don't expose the world seed; a fixed one keeps the layouts stable. */
+    private static final long SEED = 0x51A7F9C3L;
 
     private ClientStructureHandler() {}
 
@@ -67,7 +69,7 @@ public final class ClientStructureHandler {
         if (!DONE.add(key)) {
             return;
         }
-        RareStructureDecorator.decorate(chunk, level.getSeed());
+        RareStructureDecorator.decorate(chunk, SEED);
     }
 
     private static long key(String dimension, int x, int z) {
