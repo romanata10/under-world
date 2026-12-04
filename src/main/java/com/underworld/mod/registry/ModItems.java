@@ -137,6 +137,23 @@ public final class ModItems {
     public static final RegistryObject<Item> CLOCK_RIM_BLOCK = blockItem("clock_rim_block", ModBlocks.CLOCK_RIM_BLOCK);
     public static final RegistryObject<Item> TIME_PORTAL = blockItem("time_portal", ModBlocks.TIME_PORTAL);
 
+    // v2.14.0 block items
+    public static final RegistryObject<Item> STAR_LIGHT = blockItem("star_light", ModBlocks.STAR_LIGHT);
+    public static final RegistryObject<Item> SKY_SPRING = blockItem("sky_spring", ModBlocks.SKY_SPRING);
+    public static final RegistryObject<Item> HOUSE_IN_PLAINS_PORTAL =
+            blockItem("house_in_plains_portal", ModBlocks.HOUSE_IN_PLAINS_PORTAL);
+    public static final RegistryObject<Item> SKY_HOUSE_PORTAL =
+            blockItem("sky_house_portal", ModBlocks.SKY_HOUSE_PORTAL);
+    public static final RegistryObject<Item> ENDLESS_MOUNTAINS_PORTAL =
+            blockItem("endless_mountains_portal", ModBlocks.ENDLESS_MOUNTAINS_PORTAL);
+    public static final RegistryObject<Item> MOUNTAIN_SKY_GATE =
+            blockItem("mountain_sky_gate", ModBlocks.MOUNTAIN_SKY_GATE);
+    public static final RegistryObject<Item> SKY_HOUSE_WALL = blockItem("sky_house_wall", ModBlocks.SKY_HOUSE_WALL);
+    public static final RegistryObject<Item> SKY_HOUSE_CARPET =
+            blockItem("sky_house_carpet", ModBlocks.SKY_HOUSE_CARPET);
+    public static final RegistryObject<Item> MOUNTAIN_GRASS_BLOCK =
+            blockItem("mountain_grass_block", ModBlocks.MOUNTAIN_GRASS_BLOCK);
+
     // v2.4.0 block items & Computer reward
     public static final RegistryObject<Item> PLAINS_GRASS_BLOCK = blockItem("plains_grass_block", ModBlocks.PLAINS_GRASS_BLOCK);
     public static final RegistryObject<Item> PLAINS_PATH_BLOCK = blockItem("plains_path_block", ModBlocks.PLAINS_PATH_BLOCK);
