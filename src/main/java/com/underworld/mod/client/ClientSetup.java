@@ -13,6 +13,10 @@ import com.underworld.mod.client.dimension.FreedomDimensionEffects;
 import com.underworld.mod.client.dimension.FunWorldDimensionEffects;
 import com.underworld.mod.client.dimension.HallDimensionEffects;
 import com.underworld.mod.client.dimension.HouseDimensionEffects;
+import com.underworld.mod.client.dimension.HouseInPlainsDimensionEffects;
+import com.underworld.mod.client.dimension.SkyHouseDimensionEffects;
+import com.underworld.mod.client.dimension.EndlessMountainsDimensionEffects;
+import com.underworld.mod.client.dimension.TeleporterDimensionEffects;
 import com.underworld.mod.client.dimension.OfficeDimensionEffects;
 import com.underworld.mod.client.dimension.InfiniteCavesDimensionEffects;
 import com.underworld.mod.client.dimension.MazeDimensionEffects;
@@ -31,6 +35,7 @@ import com.underworld.mod.client.gui.ClientMenuHandler;
 import com.underworld.mod.client.hud.BetaAiHudOverlay;
 import com.underworld.mod.client.hud.DisguiseSenseClientHandler;
 import com.underworld.mod.client.hud.GeometricNightmareOverlay;
+import com.underworld.mod.client.hud.FlashOverlay;
 import com.underworld.mod.client.hud.JoyOverlay;
 import com.underworld.mod.client.hud.TheCubeCensorOverlay;
 import com.underworld.mod.client.hud.TheTruthHudOverlay;
@@ -47,7 +52,9 @@ import com.underworld.mod.client.renderer.LivingPylonRenderer;
 import com.underworld.mod.client.renderer.LoverGamesRenderer;
 import com.underworld.mod.client.renderer.OlderModelRenderer;
 import com.underworld.mod.client.renderer.PipeMasterRenderer;
+import com.underworld.mod.client.renderer.SkyEyeRenderer;
 import com.underworld.mod.client.renderer.SmileRenderer;
+import com.underworld.mod.client.renderer.TheEyesRenderer;
 import com.underworld.mod.client.renderer.TheBallRenderer;
 import com.underworld.mod.client.renderer.TheCubeRenderer;
 import com.underworld.mod.client.renderer.TheDotComRenderer;
@@ -114,6 +121,8 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntities.THE_JOY.get(), TheJoyRenderer::new);
         event.registerEntityRenderer(ModEntities.THE_BUILDER_PRO2.get(), TheBuilderPro2Renderer::new);
         event.registerEntityRenderer(ModEntities.WORKER.get(), WorkerRenderer::new);
+        event.registerEntityRenderer(ModEntities.THE_EYES.get(), TheEyesRenderer::new);
+        event.registerEntityRenderer(ModEntities.SKY_EYE.get(), SkyEyeRenderer::new);
 
         event.registerBlockEntityRenderer(ModBlockEntities.FUN_FLOWER.get(), context -> new FunFlowerBlockRenderer());
         event.registerBlockEntityRenderer(ModBlockEntities.GLITCH_BLOCK.get(), GlitchBlockRenderer::new);
@@ -143,6 +152,10 @@ public final class ClientSetup {
         event.register(UnderWorldMod.id("the_playground"), new PlaygroundDimensionEffects());
         event.register(UnderWorldMod.id("the_house"), new HouseDimensionEffects());
         event.register(UnderWorldMod.id("the_office"), new OfficeDimensionEffects());
+        event.register(UnderWorldMod.id("house_in_plains"), new HouseInPlainsDimensionEffects());
+        event.register(UnderWorldMod.id("sky_house"), new SkyHouseDimensionEffects());
+        event.register(UnderWorldMod.id("endless_mountains"), new EndlessMountainsDimensionEffects());
+        event.register(UnderWorldMod.id("teleporter"), new TeleporterDimensionEffects());
     }
 
     private static void onRegisterGuiOverlays(final RegisterGuiOverlaysEvent event) {
@@ -152,5 +165,6 @@ public final class ClientSetup {
         event.registerAboveAll("beta_ai_overlay", new BetaAiHudOverlay());
         event.registerAboveAll("the_cube_censor", TheCubeCensorOverlay::render);
         event.registerAboveAll("disguise_sense_overlay", DisguiseSenseClientHandler::renderHud);
+        event.registerAboveAll("flash_overlay", FlashOverlay::render);
     }
 }

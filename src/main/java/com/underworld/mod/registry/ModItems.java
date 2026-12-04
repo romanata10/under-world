@@ -100,6 +100,14 @@ public final class ModItems {
     public static final RegistryObject<Item> DISTORTED_SPIDER_EYE = ITEMS.register("distorted_spider_eye",
             () -> new com.underworld.mod.item.DistortedSpiderEyeItem(new Item.Properties().stacksTo(16)));
 
+    public static final RegistryObject<Item> DISTORTED_ENDER_PEARL = ITEMS.register("distorted_ender_pearl",
+            () -> new com.underworld.mod.item.DistortedPearlItem(new Item.Properties().stacksTo(1)
+                    .rarity(net.minecraft.world.item.Rarity.EPIC)));
+
+    public static final RegistryObject<Item> EYE = ITEMS.register("eye",
+            () -> new com.underworld.mod.item.EyeItem(new Item.Properties().stacksTo(16).rarity(
+                    net.minecraft.world.item.Rarity.UNCOMMON)));
+
     public static final RegistryObject<Item> PLASTIC_BALLS_BUCKET = ITEMS.register("plastic_balls_bucket",
             () -> new BucketItem(ModFluids.PLASTIC_BALLS_SOURCE,
                     new Item.Properties().craftRemainder(Items.BUCKET).stacksTo(1)));
@@ -128,6 +136,23 @@ public final class ModItems {
     public static final RegistryObject<Item> CLOCK_FACE_BLOCK = blockItem("clock_face_block", ModBlocks.CLOCK_FACE_BLOCK);
     public static final RegistryObject<Item> CLOCK_RIM_BLOCK = blockItem("clock_rim_block", ModBlocks.CLOCK_RIM_BLOCK);
     public static final RegistryObject<Item> TIME_PORTAL = blockItem("time_portal", ModBlocks.TIME_PORTAL);
+
+    // v2.14.0 block items
+    public static final RegistryObject<Item> STAR_LIGHT = blockItem("star_light", ModBlocks.STAR_LIGHT);
+    public static final RegistryObject<Item> SKY_SPRING = blockItem("sky_spring", ModBlocks.SKY_SPRING);
+    public static final RegistryObject<Item> HOUSE_IN_PLAINS_PORTAL =
+            blockItem("house_in_plains_portal", ModBlocks.HOUSE_IN_PLAINS_PORTAL);
+    public static final RegistryObject<Item> SKY_HOUSE_PORTAL =
+            blockItem("sky_house_portal", ModBlocks.SKY_HOUSE_PORTAL);
+    public static final RegistryObject<Item> ENDLESS_MOUNTAINS_PORTAL =
+            blockItem("endless_mountains_portal", ModBlocks.ENDLESS_MOUNTAINS_PORTAL);
+    public static final RegistryObject<Item> MOUNTAIN_SKY_GATE =
+            blockItem("mountain_sky_gate", ModBlocks.MOUNTAIN_SKY_GATE);
+    public static final RegistryObject<Item> SKY_HOUSE_WALL = blockItem("sky_house_wall", ModBlocks.SKY_HOUSE_WALL);
+    public static final RegistryObject<Item> SKY_HOUSE_CARPET =
+            blockItem("sky_house_carpet", ModBlocks.SKY_HOUSE_CARPET);
+    public static final RegistryObject<Item> MOUNTAIN_GRASS_BLOCK =
+            blockItem("mountain_grass_block", ModBlocks.MOUNTAIN_GRASS_BLOCK);
 
     // v2.4.0 block items & Computer reward
     public static final RegistryObject<Item> PLAINS_GRASS_BLOCK = blockItem("plains_grass_block", ModBlocks.PLAINS_GRASS_BLOCK);
@@ -288,6 +313,8 @@ public final class ModItems {
                         output.accept(THE_BUILDER_PRO2_SPAWN_EGG.get());
                         output.accept(WORKER_SPAWN_EGG.get());
                         output.accept(DISTORTED_SPIDER_EYE.get());
+                        output.accept(EYE.get());
+                        output.accept(DISTORTED_ENDER_PEARL.get());
                         output.accept(PLASTIC_BALLS_BUCKET.get());
 
                         output.accept(INFINITE_CAVES_PORTAL.get());
@@ -425,6 +452,15 @@ public final class ModItems {
                         output.accept(CLOCK_FACE_BLOCK.get());
                         output.accept(CLOCK_RIM_BLOCK.get());
                         output.accept(TIME_PORTAL.get());
+                        output.accept(STAR_LIGHT.get());
+                        output.accept(SKY_SPRING.get());
+                        output.accept(HOUSE_IN_PLAINS_PORTAL.get());
+                        output.accept(SKY_HOUSE_PORTAL.get());
+                        output.accept(ENDLESS_MOUNTAINS_PORTAL.get());
+                        output.accept(MOUNTAIN_SKY_GATE.get());
+                        output.accept(SKY_HOUSE_WALL.get());
+                        output.accept(SKY_HOUSE_CARPET.get());
+                        output.accept(MOUNTAIN_GRASS_BLOCK.get());
                     })
                     .build());
 

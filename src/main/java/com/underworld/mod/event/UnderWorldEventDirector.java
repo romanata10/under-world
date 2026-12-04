@@ -137,6 +137,9 @@ public final class UnderWorldEventDirector {
     };
 
     private static final List<ScheduledAction> SCHEDULED_ACTIONS = new ArrayList<>();
+    /** Owners for whom a pet has already been rebuilt, so a second copy is never made. */
+    private static final java.util.Map<UUID, Long> PET_REBUILT_AT =
+            new java.util.concurrent.ConcurrentHashMap<>();
     /** Owners whose pet could not be found at all, and how many checks in a row that happened. */
     private static final java.util.Map<UUID, Integer> PET_LOST_COUNTER =
             new java.util.concurrent.ConcurrentHashMap<>();
@@ -1239,16 +1242,10 @@ public final class UnderWorldEventDirector {
             }
             WorkerEntity pet = loadPetAt(home, pos, petId);
             if (pet == null) {
-                // The chunk is loaded but he is not in it: the entity was already gone. Give
-                // the world a few chances to hand him back before rebuilding, otherwise a slow
-                // chunk load would leave a second worker standing next to the first.
-                int attempts = PET_RESCUE_ATTEMPTS.merge(petId, 1, Integer::sum);
-                if (!alreadyHere && attempts >= 3) {
-                    pet = spawnPetFromDisk(server, home, pos, ownerId, petId, player);
-                }
-                if (pet == null) {
-                    continue;
-                }
+                // The chunk is loaded but he is not in it. That is not a reason to build a new
+                // worker - that is exactly how the world ended up with two of him. The record
+                // stays, and the lost-pet path below decides what to do once it is certain.
+                continue;
             }
             PET_RESCUE_ATTEMPTS.remove(petId);
             if (!pet.isSitting() && !movePetToOwner(pet, player, destination)) {
@@ -1260,38 +1257,49 @@ public final class UnderWorldEventDirector {
         if (alreadyHere) {
             PET_RESCUE_ATTEMPTS.clear();
             PET_LOST_COUNTER.remove(ownerId);
-        } else if (!data.getWorkerPets(ownerId).isEmpty()) {
-            // A record exists, he is nowhere to be found, and he is not with his owner. Rather
-            // than arguing with the world about where he went, give him back: a pet silently
-            // vanishing is the one outcome that is never acceptable.
-            int lost = PET_LOST_COUNTER.merge(ownerId, 1, Integer::sum);
-            if (lost >= 6) {
-                PET_LOST_COUNTER.remove(ownerId);
-                UnderWorldSavedData.get(server).forgetWorkerPets(ownerId);
-                PET_RESCUE_ATTEMPTS.clear();
-                WorkerEntity returned = ModEntities.WORKER.get().create(destination);
-                if (returned != null) {
-                    double x = player.getX() + 1.2D;
-                    double z = player.getZ() + 1.2D;
-                    returned.moveTo(x, player.getY(), z, player.getYRot(), 0.0F);
-                    returned.setOwnerUUID(ownerId);
-                    returned.setTame(true);
-                    returned.setHealth(returned.getMaxHealth());
-                    returned.setPersistenceRequired();
-                    destination.addFreshEntity(returned);
-                    UnderWorldSavedData.get(server).rememberWorkerPet(ownerId, returned.getUUID(),
-                            destination.dimension().location(), returned.blockPosition());
-                    destination.sendParticles(ParticleTypes.PORTAL, x, player.getY() + 1.0D, z,
-                            20, 0.4D, 0.8D, 0.4D, 0.15D);
-                    destination.playSound(null, returned.blockPosition(), ModSounds.WORKER_BEEP.get(),
-                            SoundSource.NEUTRAL, 1.0F, 1.5F);
-                    player.displayClientMessage(net.minecraft.network.chat.Component
-                            .translatable("message.under_world.worker_found_you")
-                            .withStyle(net.minecraft.ChatFormatting.DARK_GRAY), false);
-                    UnderWorldMod.LOGGER.info("worker returned to {}", player.getName().getString());
-                }
-            }
+            return;
         }
+        if (data.getWorkerPets(ownerId).isEmpty()) {
+            return;
+        }
+        // A record exists, he is nowhere to be found, and he is not with his owner. Give the
+        // world plenty of time to hand him back (chunk loading is slow) before ever rebuilding
+        // him, and never more than once: a rebuilt pet is what produced duplicates in the
+        // Overworld and even in the Nether.
+        Long rebuiltAt = PET_REBUILT_AT.get(ownerId);
+        if (rebuiltAt != null) {
+            return;
+        }
+        int lost = PET_LOST_COUNTER.merge(ownerId, 1, Integer::sum);
+        if (lost < 30) {
+            return;
+        }
+        PET_LOST_COUNTER.remove(ownerId);
+        PET_REBUILT_AT.put(ownerId, (long) server.getTickCount());
+        data.forgetWorkerPets(ownerId);
+        PET_RESCUE_ATTEMPTS.clear();
+        WorkerEntity returned = ModEntities.WORKER.get().create(destination);
+        if (returned == null) {
+            return;
+        }
+        double x = player.getX() + 1.2D;
+        double z = player.getZ() + 1.2D;
+        returned.moveTo(x, player.getY(), z, player.getYRot(), 0.0F);
+        returned.setOwnerUUID(ownerId);
+        returned.setTame(true);
+        returned.setHealth(returned.getMaxHealth());
+        returned.setPersistenceRequired();
+        destination.addFreshEntity(returned);
+        data.rememberWorkerPet(ownerId, returned.getUUID(),
+                destination.dimension().location(), returned.blockPosition());
+        destination.sendParticles(ParticleTypes.PORTAL, x, player.getY() + 1.0D, z,
+                20, 0.4D, 0.8D, 0.4D, 0.15D);
+        destination.playSound(null, returned.blockPosition(), ModSounds.WORKER_BEEP.get(),
+                SoundSource.NEUTRAL, 1.0F, 1.5F);
+        player.displayClientMessage(net.minecraft.network.chat.Component
+                .translatable("message.under_world.worker_found_you")
+                .withStyle(net.minecraft.ChatFormatting.DARK_GRAY), false);
+        UnderWorldMod.LOGGER.info("worker returned to {}", player.getName().getString());
         for (String entry : stale) {
             String[] parts = entry.split("\\|");
             if (parts.length >= 1) {
@@ -1577,8 +1585,25 @@ public final class UnderWorldEventDirector {
         if (server.getTickCount() % 20 == 0) {
             tickFunWorldPlants(server);
         }
-        // Pets follow their owner no matter how the owner got to another dimension.
+        // v2.14.0: things in the sky, doors that open themselves, chests that burst
+        if (server.getTickCount() % 20 == 0) {
+            SkyPresenceEvents.tick(server);
+            HouseEventDirector.tick(server);
+        }
+        // rare structures appear as players explore; they are written into the live world so
+        // worlds that already exist get them too
         if (server.getTickCount() % 40 == 0) {
+            for (ServerLevel level : server.getAllLevels()) {
+                com.underworld.mod.world.RareStructures.tick(level);
+            }
+        }
+        tickTeleporterFalls(server);
+        tickSkyHouseFalls(server);
+
+        // Pets follow their owner no matter how the owner got to another dimension. This is
+        // only the safety net for teleports that fire no event at all - the real crossing
+        // happens inside the pet's own tick, so it never needs to be polled often.
+        if (server.getTickCount() % 100 == 0) {
             ensurePetsFollow(server);
         }
 
@@ -2984,6 +3009,66 @@ public final class UnderWorldEventDirector {
         }
     }
 
+    /**
+     * Falling off the teleporter staircase lands you in your own bed.
+     *
+     * <p>There is no floor under those stairs, so the check is simply "are you in the
+     * teleporter and below the first landing".
+     */
+    /**
+     * The Sky House has no exit block: you break a window and jump out of it.
+     *
+     * <p>Stepping off the carpet into open air is the exit, so the check is "in the Sky House
+     * and below the floor".
+     */
+    private static void tickSkyHouseFalls(MinecraftServer server) {
+        ServerLevel skyHouse = server.getLevel(ModDimensions.SKY_HOUSE);
+        if (skyHouse == null || skyHouse.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(skyHouse.players())) {
+            if (player.isSpectator() || !player.isAlive() || player.isOnPortalCooldown()) {
+                continue;
+            }
+            if (player.getY() > com.underworld.mod.world.dimension.SkyHouseChunkGenerator.FLOOR_Y - 0.6D) {
+                continue;
+            }
+            player.setPortalCooldown(120);
+            UUID id = player.getUUID();
+            schedule(1, () -> {
+                ServerPlayer p = server.getPlayerList().getPlayer(id);
+                if (p != null && p.isAlive()) {
+                    ModDimensions.fallOutOfSkyHouse(p);
+                }
+            });
+        }
+    }
+
+    private static void tickTeleporterFalls(MinecraftServer server) {
+        ServerLevel teleporter = server.getLevel(ModDimensions.TELEPORTER);
+        if (teleporter == null || teleporter.players().isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : List.copyOf(teleporter.players())) {
+            if (player.isSpectator() || !player.isAlive() || player.isOnPortalCooldown()) {
+                continue;
+            }
+            if (player.getY() > com.underworld.mod.world.dimension.TeleporterStairsChunkGenerator.BASE_Y) {
+                continue;
+            }
+            player.setPortalCooldown(120);
+            player.level().playSound(null, player.blockPosition(), ModSounds.STAIRS_WARP.get(),
+                    SoundSource.AMBIENT, 1.1F, 1.0F);
+            UUID id = player.getUUID();
+            schedule(2, () -> {
+                ServerPlayer p = server.getPlayerList().getPlayer(id);
+                if (p != null && p.isAlive()) {
+                    ModDimensions.wakeUpInOwnBed(p);
+                }
+            });
+        }
+    }
+
     private static void processScheduledActions() {
         List<Runnable> ready = new ArrayList<>();
         synchronized (SCHEDULED_ACTIONS) {
@@ -3704,6 +3789,32 @@ public final class UnderWorldEventDirector {
         }
         ResourceLocation key = ForgeRegistries.ENTITY_TYPES.getKey(entity.getType());
         return key != null && UnderWorldMod.MOD_ID.equals(key.getNamespace());
+    }
+
+    /**
+     * Keeps exactly one tamed worker per player.
+     *
+     * <p>Two of them used to be possible: a taming could happen twice, a rebuilt duplicate could
+     * appear in another dimension, and from then on both followed the owner around - in the
+     * Overworld and even in the Nether. The newest pet wins and the older copies are released.
+     */
+    public static void enforceSinglePet(MinecraftServer server, UUID ownerId, UUID keepId) {
+        for (ServerLevel level : server.getAllLevels()) {
+            List<WorkerEntity> copies = level.getEntitiesOfClass(WorkerEntity.class, EVERYTHING,
+                    w -> ownerId.equals(w.getOwnerUUID()) && !keepId.equals(w.getUUID()) && !w.isRemoved());
+            if (copies.isEmpty()) {
+                continue;
+            }
+            for (WorkerEntity copy : copies) {
+                copy.setOwnerUUID(null);
+                copy.setTame(false);
+                copy.setSitting(false);
+                copy.discard();
+            }
+            UnderWorldMod.LOGGER.info("released {} duplicate worker(s) of {}",
+                    copies.size(), ownerId);
+        }
+        UnderWorldSavedData.get(server).forgetWorkerPets(ownerId);
     }
 
     /** True for somebody's pet - a worker with an owner. */

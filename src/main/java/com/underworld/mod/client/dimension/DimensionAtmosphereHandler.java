@@ -124,7 +124,35 @@ public final class DimensionAtmosphereHandler {
             event.setRed(0.80F);
             event.setGreen(0.87F);
             event.setBlue(0.95F);
+        } else if (ModDimensions.isHouseInPlains(level)) {
+            event.setRed(0.78F);
+            event.setGreen(0.90F);
+            event.setBlue(1.00F);
+        } else if (ModDimensions.isSkyHouse(level)) {
+            event.setRed(0.83F);
+            event.setGreen(0.92F);
+            event.setBlue(1.00F);
+        } else if (ModDimensions.isEndlessMountains(level)) {
+            event.setRed(0.76F);
+            event.setGreen(0.83F);
+            event.setBlue(0.94F);
+        } else if (ModDimensions.isTeleporter(level)) {
+            event.setRed(0.72F);
+            event.setGreen(0.87F);
+            event.setBlue(1.00F);
         }
+    }
+
+    @SubscribeEvent
+    public static void onRenderLevelStage(final net.minecraftforge.client.event.RenderLevelStageEvent event) {
+        if (event.getStage() != net.minecraftforge.client.event.RenderLevelStageEvent.Stage.AFTER_SKY) {
+            return;
+        }
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) {
+            return;
+        }
+        MoonEyeRenderer.render(level, event.getPartialTick(), event.getProjectionMatrix(), event.getPoseStack());
     }
 
     @SubscribeEvent

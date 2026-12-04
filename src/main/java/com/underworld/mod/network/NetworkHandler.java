@@ -66,6 +66,18 @@ public final class NetworkHandler {
                 CoralReefTimeSyncPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT)
         );
+        CHANNEL.registerMessage(
+                packetId++,
+                MoonEyeSyncPacket.class,
+                MoonEyeSyncPacket::encode,
+                MoonEyeSyncPacket::decode,
+                MoonEyeSyncPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT)
+        );
+    }
+
+    public static void syncMoonEye(ServerPlayer player, boolean open) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new MoonEyeSyncPacket(open));
     }
 
     public static void sendBedrockMining(BlockPos pos, int action) {

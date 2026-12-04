@@ -935,5 +935,96 @@ public final class ModBlocks {
                     .lightLevel(s -> 13)
                     .sound(SoundType.GLASS)));
 
+    // v2.14.0: the star, the sky spring, and the portals of the three new dimensions
+    public static final RegistryObject<Block> STAR_LIGHT = BLOCKS.register("star_light",
+            () -> new com.underworld.mod.block.StarBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .noCollission()
+                    .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
+                    .instabreak()
+                    .lightLevel(s -> 14)
+                    .noLootTable()
+                    .sound(SoundType.AMETHYST)));
+
+    public static final RegistryObject<Block> SKY_SPRING = BLOCKS.register("sky_spring",
+            () -> new com.underworld.mod.block.SkySpringBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.WATER)
+                    .noCollission()
+                    .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .sound(SoundType.POINTED_DRIPSTONE)));
+
+    public static final RegistryObject<Block> HOUSE_IN_PLAINS_PORTAL = BLOCKS.register("house_in_plains_portal",
+            () -> new com.underworld.mod.block.HouseInPlainsPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .noCollission()
+                    .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 9)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> MOUNTAIN_SKY_GATE = BLOCKS.register("mountain_sky_gate",
+            () -> new com.underworld.mod.block.MountainSkyGateBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .noCollission()
+                    .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 12)
+                    .sound(SoundType.SNOW)));
+
+    public static final RegistryObject<Block> SKY_HOUSE_PORTAL = BLOCKS.register("sky_house_portal",
+            () -> new com.underworld.mod.block.SkyHousePortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .noCollission()
+                    .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 11)
+                    .sound(SoundType.GLASS)));
+
+    public static final RegistryObject<Block> ENDLESS_MOUNTAINS_PORTAL = BLOCKS.register("endless_mountains_portal",
+            () -> new com.underworld.mod.block.EndlessMountainsPortalBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.STONE)
+                    .noCollission()
+                    .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 8)
+                    .sound(SoundType.STONE)));
+
+    // Sky House surfaces: beige walls, blue carpet
+    public static final RegistryObject<Block> SKY_HOUSE_WALL = BLOCKS.register("sky_house_wall",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.TERRACOTTA_WHITE)
+                    .strength(2.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> SKY_HOUSE_CARPET = BLOCKS.register("sky_house_carpet",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLUE)
+                    .strength(1.2F)
+                    .sound(SoundType.WOOL)));
+
+    public static final RegistryObject<Block> MOUNTAIN_GRASS_BLOCK = BLOCKS.register("mountain_grass_block",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .strength(1.5F)
+                    .sound(SoundType.GRASS)));
+
     private ModBlocks() {}
 }

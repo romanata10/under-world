@@ -213,6 +213,23 @@ public final class ModEntities {
                     .updateInterval(1)
                     .build(UnderWorldMod.id("worker").toString()));
 
+    // v2.14.0: watchers of the sky and the Sky House
+    public static final RegistryObject<EntityType<com.underworld.mod.entity.TheEyesEntity>> THE_EYES =
+            ENTITIES.register("the_eyes",
+                    () -> EntityType.Builder.of(com.underworld.mod.entity.TheEyesEntity::new, MobCategory.AMBIENT)
+                            .sized(3.4F, 1.9F)
+                            .clientTrackingRange(64)
+                            .updateInterval(2)
+                            .build(UnderWorldMod.id("the_eyes").toString()));
+
+    public static final RegistryObject<EntityType<com.underworld.mod.entity.SkyEyeEntity>> SKY_EYE =
+            ENTITIES.register("sky_eye",
+                    () -> EntityType.Builder.of(com.underworld.mod.entity.SkyEyeEntity::new, MobCategory.AMBIENT)
+                            .sized(1.4F, 1.4F)
+                            .clientTrackingRange(24)
+                            .updateInterval(2)
+                            .build(UnderWorldMod.id("sky_eye").toString()));
+
     private ModEntities() {}
 
     public static void registerAttributes(final EntityAttributeCreationEvent event) {
@@ -242,5 +259,7 @@ public final class ModEntities {
         event.put(THE_JOY.get(), TheJoyEntity.createAttributes().build());
         event.put(THE_BUILDER_PRO2.get(), TheBuilderPro2Entity.createAttributes().build());
         event.put(WORKER.get(), WorkerEntity.createAttributes().build());
+        event.put(THE_EYES.get(), com.underworld.mod.entity.TheEyesEntity.watcherAttributes().build());
+        event.put(SKY_EYE.get(), com.underworld.mod.entity.SkyEyeEntity.createAttributes().build());
     }
 }

@@ -1,0 +1,10 @@
+{
+  "type": "under_world:endless_mountains",
+  "generator": {
+    "type": "under_world:endless_mountains",
+    "biome_source": {
+      "type": "minecraft:fixed",
+      "biome": "under_world:endless_mountains"
+    }
+  }
+}
