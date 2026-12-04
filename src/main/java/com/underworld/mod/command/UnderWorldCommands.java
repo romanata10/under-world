@@ -92,7 +92,10 @@ public final class UnderWorldCommands {
                 .then(buildSpawnNode("the_joy", ModEntities.THE_JOY, false))
                 .then(buildSpawnNode("the_builder_pro2", ModEntities.THE_BUILDER_PRO2, false))
                 .then(buildSpawnNode("builder", ModEntities.THE_BUILDER_PRO2, false))
-                .then(buildSpawnNode("worker", ModEntities.WORKER, false));
+                .then(buildSpawnNode("worker", ModEntities.WORKER, false))
+                .then(buildSpawnNode("the_eyes", ModEntities.THE_EYES, false))
+                .then(buildSpawnNode("eyes", ModEntities.THE_EYES, false))
+                .then(buildSpawnNode("sky_eye", ModEntities.SKY_EYE, false));
 
         // /underworld trigger <event> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> triggerCmd = Commands.literal("trigger")
@@ -201,7 +204,36 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("worker")
                         .executes(ctx -> executeTriggerWorker(ctx.getSource(), ctx.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeTriggerWorker(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
+                                .executes(ctx -> executeTriggerWorker(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                // v2.14.0 events
+                .then(Commands.literal("star")
+                        .executes(ctx -> executeTriggerStar(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerStar(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("the_eyes")
+                        .executes(ctx -> executeTriggerTheEyes(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerTheEyes(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("moon_eye")
+                        .executes(ctx -> executeTriggerMoonEye(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerMoonEye(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("sky_water")
+                        .executes(ctx -> executeTriggerSkyWater(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerSkyWater(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("flash")
+                        .executes(ctx -> executeTriggerFlash(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerFlash(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("door_slam")
+                        .executes(ctx -> executeTriggerDoorSlam(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerDoorSlam(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                .then(Commands.literal("chest_slam")
+                        .executes(ctx -> executeTriggerChestSlam(ctx.getSource(), ctx.getSource().getPlayerOrException()))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeTriggerChestSlam(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
 
         // /underworld tp <overworld|fun_world|maze|the_error|the_time|the_plains|the_wind_ocean|the_xp|the_browser> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> tpCmd = Commands.literal("tp")
@@ -300,7 +332,24 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("the_office")
                         .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "the_office"))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_office"))));
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "the_office"))))
+                // v2.14.0 dimensions
+                .then(Commands.literal("house_in_plains")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "house_in_plains"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "house_in_plains"))))
+                .then(Commands.literal("sky_house")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "sky_house"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "sky_house"))))
+                .then(Commands.literal("endless_mountains")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "endless_mountains"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "endless_mountains"))))
+                .then(Commands.literal("teleporter")
+                        .executes(ctx -> executeDimensionTp(ctx.getSource(), ctx.getSource().getPlayerOrException(), "teleporter"))
+                        .then(Commands.argument("player", EntityArgument.player())
+                                .executes(ctx -> executeDimensionTp(ctx.getSource(), EntityArgument.getPlayer(ctx, "player"), "teleporter"))));
 
         // /underworld structure <name> [<player>] (all classic + lore + v2.4.0 + v2.9.0 structures)
         LiteralArgumentBuilder<CommandSourceStack> structureCmd = Commands.literal("structure")
@@ -676,6 +725,70 @@ public final class UnderWorldCommands {
         return 1;
     }
 
+    // ------------------------------------------------------------------ v2.14.0 triggers
+
+    private static int executeTriggerStar(CommandSourceStack source, ServerPlayer target) {
+        com.underworld.mod.event.SkyPresenceEvents.spawnStar(target.serverLevel(), target);
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.star", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerTheEyes(CommandSourceStack source, ServerPlayer target) {
+        boolean ok = com.underworld.mod.event.SkyPresenceEvents.forceTheEyes(target.serverLevel(), target);
+        if (!ok) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.the_eyes", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerMoonEye(CommandSourceStack source, ServerPlayer target) {
+        com.underworld.mod.event.SkyPresenceEvents.forceMoonEye(target.serverLevel(), target);
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.moon_eye", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerSkyWater(CommandSourceStack source, ServerPlayer target) {
+        boolean ok = com.underworld.mod.event.SkyPresenceEvents.forceSkyWater(target.serverLevel(), target);
+        if (!ok) {
+            source.sendFailure(Component.translatable("command.under_world.spawn.failed", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.sky_water", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerFlash(CommandSourceStack source, ServerPlayer target) {
+        target.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                com.underworld.mod.registry.ModEffects.FLASH.get(), 100, 0, false, false, true));
+        target.serverLevel().playSound(null, target.blockPosition(),
+                com.underworld.mod.registry.ModSounds.FLASH_RING.get(),
+                net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 2.0F);
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.flash", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerDoorSlam(CommandSourceStack source, ServerPlayer target) {
+        boolean ok = com.underworld.mod.event.HouseEventDirector.forceDoorSlam(target.serverLevel(), target);
+        if (!ok) {
+            source.sendFailure(Component.translatable("command.under_world.trigger.no_target", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.door_slam", target.getName()), true);
+        return 1;
+    }
+
+    private static int executeTriggerChestSlam(CommandSourceStack source, ServerPlayer target) {
+        boolean ok = com.underworld.mod.event.HouseEventDirector.forceChestSlam(target.serverLevel(), target);
+        if (!ok) {
+            source.sendFailure(Component.translatable("command.under_world.trigger.no_target", target.getName()));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.trigger.chest_slam", target.getName()), true);
+        return 1;
+    }
+
     private static int executeTriggerWorker(CommandSourceStack source, ServerPlayer target) {
         WorkerEntity entity = UnderWorldEventDirector.triggerWorkerEncounter(target.serverLevel(), target);
         if (entity == null) {
@@ -728,6 +841,10 @@ public final class UnderWorldCommands {
             case "the_playground" -> ModDimensions.sendToPlayground(target);
             case "the_house" -> ModDimensions.sendToTheHouse(target);
             case "the_office" -> ModDimensions.sendToTheOffice(target);
+            case "house_in_plains" -> ModDimensions.sendToHouseInPlains(target);
+            case "sky_house" -> ModDimensions.sendToSkyHouse(target);
+            case "endless_mountains" -> ModDimensions.sendToEndlessMountains(target);
+            case "teleporter" -> ModDimensions.sendToTeleporter(target);
             default -> ModDimensions.returnToOverworld(target);
         };
         if (!ok) {

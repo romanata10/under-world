@@ -191,6 +191,48 @@ public final class SkyPresenceEvents {
                 40, 0.4D, 0.4D, 0.4D, 0.12D);
     }
 
+    /** Command entry: put a pair of eyes in the sky right now, ignoring all chance rolls. */
+    public static boolean forceTheEyes(ServerLevel level, ServerPlayer target) {
+        TheEyesEntity eyes = ModEntities.THE_EYES.get().create(level);
+        if (eyes == null) {
+            return false;
+        }
+        RandomSource random = level.getRandom();
+        double angle = random.nextDouble() * Math.PI * 2.0D;
+        double distance = 30.0D;
+        double x = target.getX() + Math.cos(angle) * distance;
+        double z = target.getZ() + Math.sin(angle) * distance;
+        double y = target.getY() + 22.0D;
+        eyes.moveTo(x, y, z, random.nextFloat() * 360.0F, 0.0F);
+        level.addFreshEntity(eyes);
+        ACTIVE_EYES.put(level.dimension(), eyes.getUUID());
+        level.playSound(null, eyes.blockPosition(), ModSounds.EYES_OF_FUN_SPOT.get(),
+                SoundSource.AMBIENT, 0.9F, 0.5F);
+        return true;
+    }
+
+    /** Command entry: force tonight's moon to open an eye. */
+    public static void forceMoonEye(ServerLevel level, ServerPlayer target) {
+        long day = level.getDayTime() / 24000L;
+        MOON_EYE_NIGHT.put(level.dimension(), day);
+        for (ServerPlayer player : level.players()) {
+            com.underworld.mod.network.NetworkHandler.syncMoonEye(player, true);
+        }
+        level.playSound(null, target.blockPosition(), ModSounds.MOON_EYE_OPEN.get(),
+                SoundSource.AMBIENT, 1.2F, 0.6F);
+    }
+
+    /** Command entry: a spring of water in the sky, right above the player. */
+    public static boolean forceSkyWater(ServerLevel level, ServerPlayer target) {
+        BlockPos pos = target.blockPosition().above(16 + level.getRandom().nextInt(10));
+        if (!level.getBlockState(pos).isAir()) {
+            return false;
+        }
+        level.setBlock(pos, ModBlocks.SKY_SPRING.get().defaultBlockState(), 3);
+        ACTIVE_SPRINGS.put(level.dimension(), pos);
+        return true;
+    }
+
     // ------------------------------------------------------------------ the eyes
 
     private static void tickEyes(ServerLevel level) {

@@ -281,6 +281,12 @@ public final class ModItems {
     public static final RegistryObject<Item> WORKER_SPAWN_EGG = ITEMS.register("worker_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.WORKER, 0x0C0C10, 0xD8DCE2, new Item.Properties()));
 
+    public static final RegistryObject<Item> THE_EYES_SPAWN_EGG = ITEMS.register("the_eyes_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.THE_EYES, 0x1A0E14, 0xE8C6D2, new Item.Properties()));
+
+    public static final RegistryObject<Item> SKY_EYE_SPAWN_EGG = ITEMS.register("sky_eye_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.SKY_EYE, 0xBFD9F2, 0x2A2530, new Item.Properties()));
+
     public static final RegistryObject<CreativeModeTab> UNDER_WORLD_TAB = CREATIVE_TABS.register("under_world",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.under_world"))
@@ -312,9 +318,21 @@ public final class ModItems {
                         output.accept(THE_JOY_SPAWN_EGG.get());
                         output.accept(THE_BUILDER_PRO2_SPAWN_EGG.get());
                         output.accept(WORKER_SPAWN_EGG.get());
+                        output.accept(THE_EYES_SPAWN_EGG.get());
+                        output.accept(SKY_EYE_SPAWN_EGG.get());
                         output.accept(DISTORTED_SPIDER_EYE.get());
                         output.accept(EYE.get());
                         output.accept(DISTORTED_ENDER_PEARL.get());
+                        // v2.14.0 blocks, right next to the items that belong to them
+                        output.accept(STAR_LIGHT.get());
+                        output.accept(SKY_SPRING.get());
+                        output.accept(HOUSE_IN_PLAINS_PORTAL.get());
+                        output.accept(SKY_HOUSE_PORTAL.get());
+                        output.accept(ENDLESS_MOUNTAINS_PORTAL.get());
+                        output.accept(MOUNTAIN_SKY_GATE.get());
+                        output.accept(SKY_HOUSE_WALL.get());
+                        output.accept(SKY_HOUSE_CARPET.get());
+                        output.accept(MOUNTAIN_GRASS_BLOCK.get());
                         output.accept(PLASTIC_BALLS_BUCKET.get());
 
                         output.accept(INFINITE_CAVES_PORTAL.get());
@@ -452,15 +470,6 @@ public final class ModItems {
                         output.accept(CLOCK_FACE_BLOCK.get());
                         output.accept(CLOCK_RIM_BLOCK.get());
                         output.accept(TIME_PORTAL.get());
-                        output.accept(STAR_LIGHT.get());
-                        output.accept(SKY_SPRING.get());
-                        output.accept(HOUSE_IN_PLAINS_PORTAL.get());
-                        output.accept(SKY_HOUSE_PORTAL.get());
-                        output.accept(ENDLESS_MOUNTAINS_PORTAL.get());
-                        output.accept(MOUNTAIN_SKY_GATE.get());
-                        output.accept(SKY_HOUSE_WALL.get());
-                        output.accept(SKY_HOUSE_CARPET.get());
-                        output.accept(MOUNTAIN_GRASS_BLOCK.get());
                     })
                     .build());
 
@@ -498,6 +507,8 @@ public final class ModItems {
             event.accept(THE_JOY_SPAWN_EGG.get());
             event.accept(THE_BUILDER_PRO2_SPAWN_EGG.get());
             event.accept(WORKER_SPAWN_EGG.get());
+            event.accept(THE_EYES_SPAWN_EGG.get());
+            event.accept(SKY_EYE_SPAWN_EGG.get());
         }
     }
 }
