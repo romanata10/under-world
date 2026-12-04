@@ -222,20 +222,22 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
                         setInChunk(chunk, minX, minZ, wx, baseY + dy, wz, wall);
                     }
                 }
-                // gable roof: full ring at +5, then stepping inward
-                int shade = (dx + dz) & 1;
-                setInChunk(chunk, minX, minZ, wx, baseY + 5, wz, shade == 0 ? roof : roofDark);
+                // the gable roof: it slopes down towards both long walls, so the triangle
+                // faces the track exactly as in the photograph
+                int rise = Math.min(2, halfX - Math.abs(dx));
+                for (int step = 0; step <= rise; step++) {
+                    setInChunk(chunk, minX, minZ, wx, baseY + 5 + step, wz,
+                            ((dx + dz) & 1) == 0 ? roof : roofDark);
+                }
             }
         }
-        // the gable itself: a triangular roof over the short axis
-        for (int step = 1; step <= 2; step++) {
-            int y = baseY + 4 + step;
-            for (int dx = -halfX + step; dx <= halfX - step; dx++) {
-                for (int dz = -halfZ + step; dz <= halfZ - step; dz++) {
-                    if (Math.abs(dx) == halfX - step || Math.abs(dz) == halfZ - step) {
-                        setInChunk(chunk, minX, minZ, HOUSE_X + dx, y, HOUSE_Z + dz,
-                                ((dx + dz) & 1) == 0 ? roof : roofDark);
-                    }
+        // close the two triangular gable ends so the roof is not hollow
+        for (int dz : new int[]{-halfZ, halfZ}) {
+            for (int dx = -halfX + 1; dx <= halfX - 1; dx++) {
+                int rise = Math.min(2, halfX - Math.abs(dx));
+                for (int step = 0; step <= rise; step++) {
+                    setInChunk(chunk, minX, minZ, HOUSE_X + dx, baseY + 5 + step, HOUSE_Z + dz,
+                            step == rise ? wall : (((dx + dz) & 1) == 0 ? roof : roofDark));
                 }
             }
         }

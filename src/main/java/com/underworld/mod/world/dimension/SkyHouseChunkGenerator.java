@@ -60,9 +60,10 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
     public static final int CEILING_Y = FLOOR_Y + 3;
     public static final int SPAWN_X = 8;
     public static final int SPAWN_Z = 8;
-    /** How often a side stub opens off the corridor. */
+    /** How often a side branch opens off the corridor, and how far it reaches. */
     public static final int STUB_PERIOD = 64;
-    public static final int STUB_LENGTH = 14;
+    public static final int STUB_LENGTH = 5;
+    public static final int STUB_REACH = 8;
 
     public SkyHouseChunkGenerator(BiomeSource biomeSource) {
         super(biomeSource);
@@ -88,13 +89,16 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
         return Math.abs(wx - SPAWN_X) <= CORRIDOR_HALF_WIDTH;
     }
 
-    /** Is this column inside one of the side stubs? */
+    /**
+     * A short branch that opens off the corridor to the east every {@link #STUB_PERIOD} blocks:
+     * the corridor "turns" and then simply stops at a wall with a picture of sky in it.
+     */
     public static boolean inStub(int wx, int wz) {
         int mod = Math.floorMod(wz, STUB_PERIOD);
         if (mod >= STUB_LENGTH) {
             return false;
         }
-        return Math.abs(wx - SPAWN_X) <= CORRIDOR_HALF_WIDTH + 8;
+        return wx > SPAWN_X + CORRIDOR_HALF_WIDTH && wx <= SPAWN_X + CORRIDOR_HALF_WIDTH + STUB_REACH;
     }
 
     public static boolean isFloor(int wx, int wz) {
@@ -146,7 +150,6 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
                 int wx = minX + lx;
                 int wz = minZ + lz;
                 boolean floor = isFloor(wx, wz);
-                boolean corridor = inCorridor(wx);
 
                 for (int y = FLOOR_Y - 1; y <= CEILING_Y; y++) {
                     pos.set(lx, y, lz);
@@ -157,10 +160,10 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
                     } else if (y == CEILING_Y) {
                         chunk.setBlockState(pos, floor ? ceiling : air, false);
                     } else if (floor) {
-                        // walls only where the corridor actually ends
-                        boolean edge = corridor
-                                ? !isFloor(wx - 1, wz) || !isFloor(wx + 1, wz)
-                                : !inStub(wx, wz - 1) || !inStub(wx, wz + 1);
+                        // a wall wherever the floor stops, so the corridor has sides and the
+                        // branch has a dead end - and nowhere else
+                        boolean edge = !isFloor(wx - 1, wz) || !isFloor(wx + 1, wz)
+                                || !isFloor(wx, wz - 1) || !isFloor(wx, wz + 1);
                         chunk.setBlockState(pos, edge ? wall : air, false);
                     } else {
                         chunk.setBlockState(pos, air, false);
@@ -185,54 +188,47 @@ public class SkyHouseChunkGenerator extends ChunkGenerator {
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
 
-        // Fluorescent panels bulging out of the ceiling every 8 blocks, exactly the rhythm of
-        // the reference corridor.
+        // Fluorescent ceiling panels every 8 blocks: the corridor's only source of light.
         for (int wz = minZ - Math.floorMod(minZ, 8); wz < minZ + 16; wz += 8) {
-            if (!isFloor(SPAWN_X, wz)) {
-                continue;
-            }
             for (int dx = -2; dx <= 2; dx++) {
                 for (int dz = 0; dz <= 1; dz++) {
-                    setInChunk(chunk, minX, minZ, SPAWN_X + dx, CEILING_Y - 1, wz + dz,
-                            Blocks.OCHRE_FROGLIGHT.defaultBlockState());
+                    if (isFloor(SPAWN_X + dx, wz + dz)) {
+                        setInChunk(chunk, minX, minZ, SPAWN_X + dx, CEILING_Y - 1, wz + dz,
+                                Blocks.OCHRE_FROGLIGHT.defaultBlockState());
+                    }
                 }
             }
         }
 
-        for (int wz = minZ - Math.floorMod(minZ, 16) + 4; wz < minZ + 16; wz += 16) {
-            if (!isFloor(SPAWN_X, wz)) {
-                continue;
-            }
-            // left wall: a wide framed patch of sky
+        for (int wz = minZ - Math.floorMod(minZ, 16) + 5; wz < minZ + 16; wz += 16) {
+            // west wall: the big framed photograph of a blue sky, two blocks high
             for (int dy = FLOOR_Y + 1; dy <= FLOOR_Y + 2; dy++) {
                 for (int dz = -2; dz <= 2; dz++) {
                     setInChunk(chunk, minX, minZ, SPAWN_X - CORRIDOR_HALF_WIDTH, dy, wz + dz,
                             ModBlocks.SKY_HOUSE_WINDOW.get().defaultBlockState());
                 }
             }
-            // right wall: a white door
-            for (int dy = FLOOR_Y + 1; dy <= FLOOR_Y + 2; dy++) {
-                setInChunk(chunk, minX, minZ, SPAWN_X + CORRIDOR_HALF_WIDTH, dy, wz,
-                        Blocks.BIRCH_DOOR.defaultBlockState());
-            }
-            setInChunk(chunk, minX, minZ, SPAWN_X + CORRIDOR_HALF_WIDTH, FLOOR_Y + 3, wz,
-                    Blocks.BIRCH_PLANKS.defaultBlockState());
+            // east wall: a plain white door, both halves, one block in front of the wall
+            BlockPos doorPos = new BlockPos(SPAWN_X + CORRIDOR_HALF_WIDTH, FLOOR_Y + 1, wz);
+            BlockState lower = Blocks.BIRCH_DOOR.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.DoorBlock.FACING, net.minecraft.core.Direction.WEST)
+                    .setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                            net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER);
+            BlockState upper = lower.setValue(net.minecraft.world.level.block.DoorBlock.HALF,
+                    net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER);
+            setInChunk(chunk, minX, minZ, doorPos.getX(), doorPos.getY(), doorPos.getZ(), lower);
+            setInChunk(chunk, minX, minZ, doorPos.getX(), doorPos.getY() + 1, doorPos.getZ(), upper);
         }
 
-        // The stub that opens every 64 blocks is a corridor that just stops: a flat wall, a
-        // sky panel in it, and nothing else.
+        // The dead end of every side branch: a wall with a picture of sky in it.
         int stubStart = minZ - Math.floorMod(minZ, STUB_PERIOD);
-        if (stubStart + STUB_LENGTH >= minZ && stubStart < minZ + 16) {
-            int endX = SPAWN_X + CORRIDOR_HALF_WIDTH + 8;
-            for (int dy = FLOOR_Y + 1; dy <= CEILING_Y - 1; dy++) {
-                for (int dx = -1; dx <= 1; dx++) {
-                    setInChunk(chunk, minX, minZ, endX, dy, stubStart + STUB_LENGTH - 1 + dx,
-                            ModBlocks.SKY_HOUSE_WALL.get().defaultBlockState());
-                }
-            }
+        if (stubStart + STUB_LENGTH + 1 >= minZ && stubStart <= minZ + 16) {
+            int endX = SPAWN_X + CORRIDOR_HALF_WIDTH + STUB_REACH + 1;
             for (int dy = FLOOR_Y + 1; dy <= FLOOR_Y + 2; dy++) {
-                setInChunk(chunk, minX, minZ, endX, dy, stubStart + STUB_LENGTH - 1,
-                        ModBlocks.SKY_HOUSE_WINDOW.get().defaultBlockState());
+                for (int dz = 0; dz < STUB_LENGTH; dz++) {
+                    setInChunk(chunk, minX, minZ, endX, dy, stubStart + dz,
+                            ModBlocks.SKY_HOUSE_WINDOW.get().defaultBlockState());
+                }
             }
         }
 
