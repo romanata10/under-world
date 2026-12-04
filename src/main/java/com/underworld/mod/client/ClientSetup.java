@@ -92,7 +92,6 @@ public final class ClientSetup {
         MinecraftForge.EVENT_BUS.register(BedrockMiningClientHandler.class);
         MinecraftForge.EVENT_BUS.register(TheCubeCensorOverlay.class);
         MinecraftForge.EVENT_BUS.register(DisguiseSenseClientHandler.class);
-        MinecraftForge.EVENT_BUS.register(ClientStructureHandler.class);
     }
 
     private static void onRegisterRenderers(final EntityRenderersEvent.RegisterRenderers event) {

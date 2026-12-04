@@ -971,6 +971,18 @@ public final class ModBlocks {
                     .lightLevel(s -> 9)
                     .sound(SoundType.WOOD)));
 
+    public static final RegistryObject<Block> MOUNTAIN_SKY_GATE = BLOCKS.register("mountain_sky_gate",
+            () -> new com.underworld.mod.block.MountainSkyGateBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .noCollission()
+                    .noOcclusion()
+                    .isViewBlocking((state, level, pos) -> false)
+                    .isSuffocating((state, level, pos) -> false)
+                    .strength(-1.0F, 3600000.0F)
+                    .noLootTable()
+                    .lightLevel(s -> 12)
+                    .sound(SoundType.SNOW)));
+
     public static final RegistryObject<Block> SKY_HOUSE_PORTAL = BLOCKS.register("sky_house_portal",
             () -> new com.underworld.mod.block.SkyHousePortalBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_LIGHT_BLUE)

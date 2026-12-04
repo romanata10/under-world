@@ -229,7 +229,7 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
         // the cloud gate at the top takes you back to Sky City
         for (int dy = 1; dy <= 3; dy++) {
             setInChunk(chunk, minX, minZ, STAIRS_X, baseY + 40 + dy, STAIRS_Z,
-                    ModBlocks.SKY_CLOUD_PORTAL.get().defaultBlockState());
+                    ModBlocks.MOUNTAIN_SKY_GATE.get().defaultBlockState());
         }
     }
 

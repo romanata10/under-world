@@ -16,7 +16,13 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.UUID;
 
-/** The barn door at the edge of the Fun World meadow, leading into the endless plain. */
+/**
+ * The barn door that leads into the endless plain - and, in the plain, the door of the one
+ * house that leads back out to Old City.
+ *
+ * <p>One block, two directions: outside the plain it takes you in, inside the plain it takes
+ * you out. That keeps the two ends symmetric no matter which side you touch first.
+ */
 public class HouseInPlainsPortalBlock extends Block {
     public HouseInPlainsPortalBlock(Properties properties) {
         super(properties);
@@ -31,11 +37,18 @@ public class HouseInPlainsPortalBlock extends Block {
             return;
         }
         player.setPortalCooldown(100);
-        level.playSound(null, pos, ModSounds.FUN_WORLD_WARP.get(), SoundSource.AMBIENT, 1.2F, 0.9F);
+        boolean leaving = ModDimensions.isHouseInPlains(level);
+        level.playSound(null, pos, ModSounds.FUN_WORLD_WARP.get(), SoundSource.AMBIENT, 1.2F,
+                leaving ? 0.8F : 0.9F);
         UUID id = player.getUUID();
         UnderWorldEventDirector.schedule(1, () -> {
             ServerPlayer p = serverLevel.getServer().getPlayerList().getPlayer(id);
-            if (p != null && p.isAlive() && p.level() == serverLevel) {
+            if (p == null || !p.isAlive() || p.level() != serverLevel) {
+                return;
+            }
+            if (leaving) {
+                ModDimensions.sendToOldCity(p);
+            } else {
                 ModDimensions.sendToHouseInPlains(p);
             }
         });

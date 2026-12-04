@@ -1590,6 +1590,13 @@ public final class UnderWorldEventDirector {
             SkyPresenceEvents.tick(server);
             HouseEventDirector.tick(server);
         }
+        // rare structures appear as players explore; they are written into the live world so
+        // worlds that already exist get them too
+        if (server.getTickCount() % 40 == 0) {
+            for (ServerLevel level : server.getAllLevels()) {
+                com.underworld.mod.world.RareStructures.tick(level);
+            }
+        }
         tickTeleporterFalls(server);
         tickSkyHouseFalls(server);
 

@@ -244,10 +244,11 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
         setInChunk(chunk, minX, minZ, HOUSE_X - 1, baseY + 1, HOUSE_Z + 3, Blocks.FURNACE.defaultBlockState());
         setInChunk(chunk, minX, minZ, HOUSE_X + 2, baseY + 3, HOUSE_Z - 4, trim);
 
-        // the way back: a doorframe of red light behind the house
+        // the way back: a doorframe of ordinary dark wood at the back of the house, which
+        // is really a door into Old City
         for (int dy = 1; dy <= 3; dy++) {
             setInChunk(chunk, minX, minZ, HOUSE_X, baseY + dy, HOUSE_Z + 6,
-                    ModBlocks.OLD_CITY_FUN_PORTAL.get().defaultBlockState());
+                    ModBlocks.HOUSE_IN_PLAINS_PORTAL.get().defaultBlockState());
         }
         setInChunk(chunk, minX, minZ, HOUSE_X, baseY, HOUSE_Z + 6, Blocks.STONE_BRICKS.defaultBlockState());
     }
