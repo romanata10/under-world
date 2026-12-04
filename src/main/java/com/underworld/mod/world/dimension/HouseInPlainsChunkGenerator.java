@@ -5,7 +5,6 @@ import com.mojang.serialization.codecs.RecordCodecBuilder;
 import com.underworld.mod.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.WorldGenRegion;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
@@ -27,20 +26,20 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
- * "house in plains" - rebuilt from the reference photo (a white farmhouse with a red roof
- * standing alone on an endless, dead-flat green field under a hard blue sky).
+ * "house in plains" - the field of the reference picture.
  *
  * <p>The reference has three things and nothing else:
  * <ul>
- *   <li>a field that is absolutely flat all the way to the horizon, and coloured green;</li>
- *   <li>plough furrows that all run in one direction, straight away from the viewer, so the
- *       ground reads as stripes; and</li>
- *   <li>one small house on the horizon line, white walls, red roof, black door.</li>
+ *   <li>a field of bright mown green that runs dead flat to a low crest on the horizon;</li>
+ *   <li>plough seams in that field, all of them running <b>away</b> from the viewer, so the
+ *       ground reads as converging stripes rather than as a chequered floor;</li>
+ *   <li>one small white house with a red roof standing on the crest, at the end of a narrow
+ *       pale track that comes straight toward you.</li>
  * </ul>
  *
- * <p>So the terrain here is a true flat plane - no rolling noise at all - with furrow stripes
- * every four blocks, a single narrow dirt track leading to the house, and one house. Nothing
- * else. No trees: the reference has none.
+ * <p>There are no trees, no hills and no water. Getting the direction of the furrows right is
+ * the whole point: they follow Z, the same axis the player looks along, so they vanish toward
+ * the house exactly as in the photograph.
  */
 public class HouseInPlainsChunkGenerator extends ChunkGenerator {
     public static final Codec<HouseInPlainsChunkGenerator> CODEC = RecordCodecBuilder.create(instance ->
@@ -51,15 +50,20 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
 
     public static final int SPAWN_X = 8;
     public static final int SPAWN_Z = 8;
-    /** The one house: far enough to sit on the horizon, straight down the track. */
+    /** The one house: on the crest, straight down the track. */
     public static final int HOUSE_X = 8;
-    public static final int HOUSE_Z = 220;
-    /** A perfectly flat field, exactly as in the reference. */
+    public static final int HOUSE_Z = 150;
+    public static final int HOUSE_HALF_X = 4;
+    public static final int HOUSE_HALF_Z = 3;
+    /** The flat field level at the spawn end. */
     public static final int FLOOR_Y = 64;
+    /** How high the field climbs toward the crest on the horizon. Stays flat for this long. */
+    public static final int CREST_START_Z = 60;
+    public static final int CREST_HEIGHT = 4;
     /** The track is this wide on each side. */
     public static final int PATH_HALF_WIDTH = 1;
-    /** Furrow spacing: every fourth row is a darker, ploughed seam. */
-    public static final int FURROW_PERIOD = 4;
+    /** Furrow spacing: every fifth column of the field is a ploughed seam. */
+    public static final int FURROW_PERIOD = 5;
 
     public HouseInPlainsChunkGenerator(BiomeSource biomeSource) {
         super(biomeSource);
@@ -70,19 +74,28 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
         return CODEC;
     }
 
-    /** Flat. Deliberately flat - the reference field has no hills whatsoever. */
+    /**
+     * The field is flat, then swells very gently into a crest a little before the house, which
+     * is exactly the horizon line of the picture: a soft green hill with one roof on top of it.
+     */
     public static int getSurfaceY(int wx, int wz) {
-        return FLOOR_Y;
+        if (wz <= CREST_START_Z) {
+            return FLOOR_Y;
+        }
+        double t = (wz - CREST_START_Z) / 70.0D;
+        // a single smooth hump, never more than CREST_HEIGHT, flat again past the house
+        double hump = Math.sin(Math.min(Math.PI, t * 0.86D));
+        return FLOOR_Y + (int) Math.round(CREST_HEIGHT * Math.max(0.0D, hump));
     }
 
-    /** Is this column one of the plough furrows? */
+    /** Is this column one of the plough seams? They run along Z, toward the horizon. */
     public static boolean isFurrow(int wx, int wz) {
-        return Math.floorMod(wz, FURROW_PERIOD) == 0;
+        return Math.floorMod(wx - SPAWN_X, FURROW_PERIOD) == 0;
     }
 
-    /** Is this column the single track running to the house? */
-    public static boolean isTrack(int wx) {
-        return Math.abs(wx - SPAWN_X) <= PATH_HALF_WIDTH;
+    /** The track runs from spawn straight to the house door, and stops there. */
+    public static boolean isTrack(int wx, int wz) {
+        return Math.abs(wx - SPAWN_X) <= PATH_HALF_WIDTH && wz < HOUSE_Z - HOUSE_HALF_Z;
     }
 
     @Override
@@ -125,21 +138,22 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
         BlockState grass = ModBlocks.FIELD_GRASS.get().defaultBlockState();
         BlockState furrow = ModBlocks.FIELD_FURROW.get().defaultBlockState();
         BlockState track = ModBlocks.FIELD_TRACK.get().defaultBlockState();
-        BlockState bedrock = Blocks.BEDROCK.defaultBlockState();
+        BlockState air = Blocks.AIR.defaultBlockState();
 
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
                 int wx = minX + lx;
                 int wz = minZ + lz;
-                boolean onTrack = isTrack(wx);
-                boolean onFurrow = isFurrow(wx, wz);
-                for (int y = -64; y <= FLOOR_Y; y++) {
+                int surface = getSurfaceY(wx, wz);
+                boolean onTrack = isTrack(wx, wz);
+                boolean onFurrow = isFurrow(wx, wz) && !onTrack;
+                for (int y = -64; y <= surface; y++) {
                     pos.set(lx, y, lz);
                     if (y == -64) {
-                        chunk.setBlockState(pos, bedrock, false);
-                    } else if (y < FLOOR_Y - 3) {
+                        chunk.setBlockState(pos, Blocks.BEDROCK.defaultBlockState(), false);
+                    } else if (y < surface - 3) {
                         chunk.setBlockState(pos, stone, false);
-                    } else if (y < FLOOR_Y) {
+                    } else if (y < surface) {
                         chunk.setBlockState(pos, dirt, false);
                     } else if (onTrack) {
                         chunk.setBlockState(pos, track, false);
@@ -149,10 +163,17 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
                         chunk.setBlockState(pos, grass, false);
                     }
                 }
-                // nothing hangs in the sky over the field
-                for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 8; y++) {
+                // nothing at all hangs over the field
+                for (int y = surface + 1; y <= surface + 8; y++) {
                     pos.set(lx, y, lz);
-                    chunk.setBlockState(pos, Blocks.AIR.defaultBlockState(), false);
+                    chunk.setBlockState(pos, air, false);
+                }
+                // and nothing is left behind inside a hill either
+                for (int y = surface + 9; y <= 200; y++) {
+                    pos.set(lx, y, lz);
+                    if (chunk.getBlockState(pos) != air) {
+                        chunk.setBlockState(pos, air, false);
+                    }
                 }
             }
         }
@@ -163,29 +184,34 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
     public void applyBiomeDecoration(WorldGenLevel level, ChunkAccess chunk, StructureManager structureManager) {
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
-        int cx = chunk.getPos().x;
-        int cz = chunk.getPos().z;
-        RandomSource rng = RandomSource.create(level.getSeed() ^ (cx * 0x9E3779B97F4A7C15L + cz * 0x2545F4914F6CDD1DL));
 
-        // Two lonely trees standing far off the track, as markers that the field is not a bug.
-        if (Math.floorMod(cx * 71 + cz * 37, 23) == 0) {
-            int wx = minX + 3 + rng.nextInt(10);
-            int wz = minZ + 3 + rng.nextInt(10);
-            if (Math.abs(wx - SPAWN_X) > 24) {
-                placeSimpleTree(chunk, minX, minZ, wx, wz);
-            }
+        // The house, exactly once. No trees: the reference horizon is completely empty.
+        if (HOUSE_X + HOUSE_HALF_X + 1 >= minX && HOUSE_X - HOUSE_HALF_X - 1 < minX + 16
+                && HOUSE_Z + HOUSE_HALF_Z + 3 >= minZ && HOUSE_Z - HOUSE_HALF_Z - 1 < minZ + 16) {
+            placeHouse(chunk, minX, minZ);
         }
 
-        // The house, exactly once, at the end of the track.
-        if (HOUSE_X + 8 >= minX && HOUSE_X - 8 < minX + 16
-                && HOUSE_Z + 8 >= minZ && HOUSE_Z - 8 < minZ + 16) {
-            placeHouse(chunk, minX, minZ);
+        // A handful of white daisies dotted through the grass, the way the reference field has
+        // pale specks all over it. Sparse, never in a clump.
+        RandomSource rng = RandomSource.create(level.getSeed()
+                ^ (chunk.getPos().x * 0x9E3779B97F4A7C15L + chunk.getPos().z * 0x2545F4914F6CDD1DL));
+        for (int i = 0; i < 26; i++) {
+            int wx = minX + rng.nextInt(16);
+            int wz = minZ + rng.nextInt(16);
+            if (isTrack(wx, wz) || isFurrow(wx, wz)) {
+                continue;
+            }
+            if (rng.nextInt(3) != 0) {
+                continue;
+            }
+            setInChunk(chunk, minX, minZ, wx, getSurfaceY(wx, wz) + 1, wz,
+                    Blocks.WHITE_TULIP.defaultBlockState());
         }
     }
 
     /**
-     * The reference house: white walls, a red gable roof, one dark door facing the track,
-     * two windows, a chimney. Inside it is empty except for the way back out.
+     * The reference house: a small white farmhouse on the crest, red gable roof, dark door
+     * facing the track, two small windows, a brick chimney. Empty inside but for a lamp.
      */
     private static void placeHouse(ChunkAccess chunk, int minX, int minZ) {
         BlockState wall = Blocks.WHITE_CONCRETE.defaultBlockState();
@@ -193,28 +219,43 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
         BlockState roofDark = Blocks.RED_TERRACOTTA.defaultBlockState();
         BlockState floor = Blocks.SPRUCE_PLANKS.defaultBlockState();
         BlockState chimney = Blocks.BRICKS.defaultBlockState();
-        int baseY = FLOOR_Y;
-        int halfX = 4;
-        int halfZ = 5;
+        BlockState air = Blocks.AIR.defaultBlockState();
+        int baseY = getSurfaceY(HOUSE_X, HOUSE_Z);
+        int halfX = HOUSE_HALF_X;
+        int halfZ = HOUSE_HALF_Z;
+        int wallTop = 4;
+
+        // footing: level the crest under the whole footprint
+        for (int dx = -halfX; dx <= halfX; dx++) {
+            for (int dz = -halfZ; dz <= halfZ; dz++) {
+                int wx = HOUSE_X + dx;
+                int wz = HOUSE_Z + dz;
+                int ground = getSurfaceY(wx, wz);
+                for (int y = ground + 1; y <= baseY; y++) {
+                    setInChunk(chunk, minX, minZ, wx, y, wz, wall);
+                }
+                setInChunk(chunk, minX, minZ, wx, baseY, wz, floor);
+            }
+        }
 
         for (int dx = -halfX; dx <= halfX; dx++) {
             for (int dz = -halfZ; dz <= halfZ; dz++) {
                 int wx = HOUSE_X + dx;
                 int wz = HOUSE_Z + dz;
-                setInChunk(chunk, minX, minZ, wx, baseY, wz, floor);
-                for (int dy = 1; dy <= 4; dy++) {
-                    boolean wallX = Math.abs(dx) == halfX;
-                    boolean wallZ = Math.abs(dz) == halfZ;
+                boolean wallX = Math.abs(dx) == halfX;
+                boolean wallZ = Math.abs(dz) == halfZ;
+                for (int dy = 1; dy <= wallTop; dy++) {
                     if (!wallX && !wallZ) {
-                        setInChunk(chunk, minX, minZ, wx, baseY + dy, wz, Blocks.AIR.defaultBlockState());
+                        setInChunk(chunk, minX, minZ, wx, baseY + dy, wz, air);
                         continue;
                     }
-                    // the door faces the track (negative Z side of the house)
+                    // the door faces the track (-Z), one block wide, two high
                     boolean door = dz == -halfZ && dx == 0 && dy <= 2;
-                    boolean window = wallZ && Math.abs(dx) == 2 && dy == 2
-                            || wallX && Math.abs(dz) == 2 && dy == 2;
+                    // two small windows either side of the door, and one on each gable end
+                    boolean window = (dz == -halfZ && Math.abs(dx) == 2 && dy == 2)
+                            || (wallX && dz == 0 && dy == 2);
                     if (door) {
-                        setInChunk(chunk, minX, minZ, wx, baseY + dy, wz, Blocks.AIR.defaultBlockState());
+                        setInChunk(chunk, minX, minZ, wx, baseY + dy, wz, air);
                     } else if (window) {
                         setInChunk(chunk, minX, minZ, wx, baseY + dy, wz,
                                 Blocks.GLASS_PANE.defaultBlockState());
@@ -222,61 +263,52 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
                         setInChunk(chunk, minX, minZ, wx, baseY + dy, wz, wall);
                     }
                 }
-                // the gable roof: it slopes down towards both long walls, so the triangle
-                // faces the track exactly as in the photograph
-                int rise = Math.min(2, halfX - Math.abs(dx));
-                for (int step = 0; step <= rise; step++) {
-                    setInChunk(chunk, minX, minZ, wx, baseY + 5 + step, wz,
-                            ((dx + dz) & 1) == 0 ? roof : roofDark);
+            }
+        }
+
+        // gable roof: the ridge runs along Z, so the triangle faces the track, as in the picture
+        for (int dx = -halfX; dx <= halfX; dx++) {
+            int rise = halfX - Math.abs(dx);
+            int height = Math.min(2, rise);
+            for (int dz = -halfZ - 1; dz <= halfZ + 1; dz++) {
+                for (int step = 0; step <= height; step++) {
+                    setInChunk(chunk, minX, minZ, HOUSE_X + dx, baseY + wallTop + 1 + step,
+                            HOUSE_Z + dz, ((dx + dz) & 1) == 0 ? roof : roofDark);
                 }
             }
         }
-        // close the two triangular gable ends so the roof is not hollow
+        // close the two triangular gable ends with white wall
         for (int dz : new int[]{-halfZ, halfZ}) {
             for (int dx = -halfX + 1; dx <= halfX - 1; dx++) {
                 int rise = Math.min(2, halfX - Math.abs(dx));
-                for (int step = 0; step <= rise; step++) {
-                    setInChunk(chunk, minX, minZ, HOUSE_X + dx, baseY + 5 + step, HOUSE_Z + dz,
-                            step == rise ? wall : (((dx + dz) & 1) == 0 ? roof : roofDark));
+                for (int step = 0; step < rise; step++) {
+                    setInChunk(chunk, minX, minZ, HOUSE_X + dx, baseY + wallTop + 1 + step,
+                            HOUSE_Z + dz, wall);
                 }
             }
         }
-        // chimney
-        for (int dy = 5; dy <= 9; dy++) {
-            setInChunk(chunk, minX, minZ, HOUSE_X + 2, baseY + dy, HOUSE_Z + 2, chimney);
-        }
-        // a lamp inside so the room is visible through the door
-        setInChunk(chunk, minX, minZ, HOUSE_X, baseY + 4, HOUSE_Z, Blocks.LANTERN.defaultBlockState());
-        setInChunk(chunk, minX, minZ, HOUSE_X - 2, baseY + 1, HOUSE_Z + 2, Blocks.OAK_PLANKS.defaultBlockState());
-        setInChunk(chunk, minX, minZ, HOUSE_X + 2, baseY + 1, HOUSE_Z + 2, Blocks.BOOKSHELF.defaultBlockState());
 
-        // the way back: the doorway behind the house leads out of the field entirely
+        // chimney on the back slope
+        for (int dy = wallTop + 1; dy <= wallTop + 5; dy++) {
+            setInChunk(chunk, minX, minZ, HOUSE_X + 2, baseY + dy, HOUSE_Z + 1, chimney);
+        }
+        setInChunk(chunk, minX, minZ, HOUSE_X + 2, baseY + wallTop + 6, HOUSE_Z + 1, chimney);
+
+        // inside: a lamp so the empty room is visible through the door, one shelf, one chair
+        setInChunk(chunk, minX, minZ, HOUSE_X, baseY + wallTop - 1, HOUSE_Z, Blocks.LANTERN.defaultBlockState());
+        setInChunk(chunk, minX, minZ, HOUSE_X - 2, baseY + 1, HOUSE_Z + 2, Blocks.BOOKSHELF.defaultBlockState());
+        setInChunk(chunk, minX, minZ, HOUSE_X + 2, baseY + 1, HOUSE_Z + 2, Blocks.OAK_STAIRS.defaultBlockState());
+
+        // the way back: the door behind the house leads out of the field entirely
         for (int dy = 1; dy <= 3; dy++) {
             setInChunk(chunk, minX, minZ, HOUSE_X, baseY + dy, HOUSE_Z + halfZ + 1,
                     ModBlocks.HOUSE_IN_PLAINS_PORTAL.get().defaultBlockState());
         }
         setInChunk(chunk, minX, minZ, HOUSE_X, baseY, HOUSE_Z + halfZ + 1,
                 Blocks.STONE_BRICKS.defaultBlockState());
-    }
-
-    private static void placeSimpleTree(ChunkAccess chunk, int minX, int minZ, int wx, int wz) {
-        for (int dy = 1; dy <= 6; dy++) {
-            setInChunk(chunk, minX, minZ, wx, FLOOR_Y + dy, wz, Blocks.OAK_LOG.defaultBlockState());
-        }
-        for (int dy = 4; dy <= 8; dy++) {
-            int radius = dy >= 7 ? 1 : 2;
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    if (dx == 0 && dz == 0 && dy <= 6) {
-                        continue;
-                    }
-                    if (Math.abs(dx) == radius && Math.abs(dz) == radius) {
-                        continue;
-                    }
-                    setInChunk(chunk, minX, minZ, wx + dx, FLOOR_Y + dy, wz + dz,
-                            Blocks.OAK_LEAVES.defaultBlockState());
-                }
-            }
+        for (int dy = 1; dy <= 3; dy++) {
+            setInChunk(chunk, minX, minZ, HOUSE_X, baseY + dy, HOUSE_Z + halfZ,
+                    Blocks.AIR.defaultBlockState());
         }
     }
 
@@ -290,24 +322,25 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
 
     @Override
     public int getBaseHeight(int x, int z, Heightmap.Types type, LevelHeightAccessor level, RandomState random) {
-        return FLOOR_Y + 1;
+        return getSurfaceY(x, z) + 1;
     }
 
     @Override
     public NoiseColumn getBaseColumn(int x, int z, LevelHeightAccessor level, RandomState random) {
         int height = level.getHeight();
         int minY = level.getMinBuildHeight();
+        int surface = getSurfaceY(x, z);
         BlockState[] states = new BlockState[height];
         for (int i = 0; i < height; i++) {
             int y = minY + i;
             if (y == -64) {
                 states[i] = Blocks.BEDROCK.defaultBlockState();
-            } else if (y < FLOOR_Y - 3) {
+            } else if (y < surface - 3) {
                 states[i] = Blocks.STONE.defaultBlockState();
-            } else if (y < FLOOR_Y) {
+            } else if (y < surface) {
                 states[i] = ModBlocks.FIELD_DIRT.get().defaultBlockState();
-            } else if (y == FLOOR_Y) {
-                states[i] = isTrack(x) ? ModBlocks.FIELD_TRACK.get().defaultBlockState()
+            } else if (y == surface) {
+                states[i] = isTrack(x, z) ? ModBlocks.FIELD_TRACK.get().defaultBlockState()
                         : (isFurrow(x, z) ? ModBlocks.FIELD_FURROW.get().defaultBlockState()
                         : ModBlocks.FIELD_GRASS.get().defaultBlockState());
             } else {
@@ -320,7 +353,8 @@ public class HouseInPlainsChunkGenerator extends ChunkGenerator {
     @Override
     public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
         info.add("Under World: House in Plains");
-        info.add("field: flat, furrow " + (isFurrow(pos.getX(), pos.getZ()) ? "yes" : "no")
-                + ", house " + Math.round(Math.hypot(pos.getX() - HOUSE_X, pos.getZ() - HOUSE_Z)) + "m");
+        info.add("field: furrow " + (isFurrow(pos.getX(), pos.getZ()) ? "yes" : "no")
+                + ", house " + Math.round(Math.hypot(pos.getX() - HOUSE_X, pos.getZ() - HOUSE_Z)) + "m"
+                + ", crest " + getSurfaceY(pos.getX(), pos.getZ()));
     }
 }

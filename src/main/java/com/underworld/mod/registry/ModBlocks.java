@@ -1073,6 +1073,19 @@ public final class ModBlocks {
                     .strength(1.2F)
                     .sound(SoundType.STONE)));
 
+    public static final RegistryObject<Block> SKY_HOUSE_FRAME = BLOCKS.register("sky_house_frame",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(1.0F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> SKY_HOUSE_LIGHT = BLOCKS.register("sky_house_light",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(0.8F)
+                    .lightLevel(s -> 15)
+                    .sound(SoundType.GLASS)));
+
     public static final RegistryObject<Block> MOUNTAIN_GRASS_BLOCK = BLOCKS.register("mountain_grass_block",
             () -> new Block(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_GRAY)

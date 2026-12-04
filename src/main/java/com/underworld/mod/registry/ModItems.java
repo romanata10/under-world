@@ -165,6 +165,10 @@ public final class ModItems {
             blockItem("sky_house_carpet", ModBlocks.SKY_HOUSE_CARPET);
     public static final RegistryObject<Item> MOUNTAIN_GRASS_BLOCK =
             blockItem("mountain_grass_block", ModBlocks.MOUNTAIN_GRASS_BLOCK);
+    public static final RegistryObject<Item> SKY_HOUSE_FRAME =
+            blockItem("sky_house_frame", ModBlocks.SKY_HOUSE_FRAME);
+    public static final RegistryObject<Item> SKY_HOUSE_LIGHT =
+            blockItem("sky_house_light", ModBlocks.SKY_HOUSE_LIGHT);
 
     // v2.4.0 block items & Computer reward
     public static final RegistryObject<Item> PLAINS_GRASS_BLOCK = blockItem("plains_grass_block", ModBlocks.PLAINS_GRASS_BLOCK);
@@ -355,6 +359,8 @@ public final class ModItems {
                         output.accept(FIELD_TRACK.get());
                         output.accept(SKY_HOUSE_CEILING.get());
                         output.accept(SKY_HOUSE_WINDOW.get());
+                        output.accept(SKY_HOUSE_FRAME.get());
+                        output.accept(SKY_HOUSE_LIGHT.get());
                         output.accept(TELEPORTER_STEP.get());
                         output.accept(TELEPORTER_STEP_SIDE.get());
                         output.accept(TELEPORTER_CHECKER_WHITE.get());

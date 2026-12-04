@@ -17,12 +17,21 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * The star, drawn as two crossed glowing quads: a wide soft halo and a small bright core, both
- * always facing the camera, both full-bright so they cut through a dark night.
+ * The star: three stacked sprites, the way a light is drawn rather than a model.
+ *
+ * <ol>
+ *   <li>a wide soft halo, breathing slowly;</li>
+ *   <li>eight thin rays, spinning the other way, which is what makes it twinkle;</li>
+ *   <li>a small hard four-point core, never quite steady.</li>
+ * </ol>
+ *
+ * <p>All of it is full-bright, so a star cuts through the darkest night, and none of it casts a
+ * shadow, because light does not.
  */
 public class StarRenderer extends EntityRenderer<StarEntity> {
     private static final ResourceLocation HALO = UnderWorldMod.id("textures/entity/star/star_halo.png");
     private static final ResourceLocation CORE = UnderWorldMod.id("textures/entity/star/star_core.png");
+    private static final ResourceLocation SPARKLE = UnderWorldMod.id("textures/entity/star/star_sparkle.png");
 
     public StarRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -48,16 +57,34 @@ public class StarRenderer extends EntityRenderer<StarEntity> {
             poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-yaw));
         }
 
-        float pulse = 0.86F + 0.14F * Mth.sin((entity.tickCount + partialTick) * 0.18F);
-        drawQuad(poseStack, buffers, HALO, 1.9F * pulse, 255, 255, 255, 190);
-        drawQuad(poseStack, buffers, CORE, 0.42F * pulse, 255, 255, 255, 255);
+        float t = entity.tickCount + partialTick;
+        float pulse = 0.86F + 0.14F * Mth.sin(t * 0.18F);
+
+        // halo: soft, wide, barely turning
+        poseStack.pushPose();
+        poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(Mth.sin(t * 0.05F) * 12.0F));
+        drawQuad(poseStack, buffers, HALO, 1.75F * pulse, 255, 255, 255, 170);
+        poseStack.popPose();
+
+        // rays: thin, spinning the other way
+        poseStack.pushPose();
+        poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(-t * 1.1F));
+        drawQuad(poseStack, buffers, SPARKLE, 2.05F * pulse, 255, 250, 214, 190);
+        poseStack.popPose();
+
+        // core: small and hard
+        poseStack.pushPose();
+        poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(t * 0.4F));
+        drawQuad(poseStack, buffers, CORE, 0.55F * pulse, 255, 255, 255, 255);
+        poseStack.popPose();
+
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, buffers, packedLight);
     }
 
     private static void drawQuad(PoseStack poseStack, MultiBufferSource buffers, ResourceLocation texture,
                                  float half, int r, int g, int b, int alpha) {
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(texture));
+        VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(texture));
         PoseStack.Pose last = poseStack.last();
         Matrix4f pose = last.pose();
         Matrix3f norm = last.normal();

@@ -27,16 +27,17 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
 /**
- * Endless Mountains, rebuilt from the reference photograph.
+ * Endless Mountains - the grassland of image-15.
  *
- * <p>The reference is not a jagged alpine ridge: it is an enormous, quiet, rolling grassland
- * with soft rounded hills, a single dirt track winding up the middle of a valley, one huge
- * lattice power pylon on the horizon, and a deep blue sky with low cloud. Muted olive green,
- * hazy distance, no trees to speak of.
+ * <p>The photograph is not an alpine ridge. It is an enormous, quiet plain of olive grass,
+ * folded into long soft ridges that run away from the camera, with a pale chalky track winding
+ * up the middle of a shallow valley and one gigantic lattice transmission pylon standing on the
+ * crest, its wires strung away over the horizon. Low silvery cloud, violet haze at the edge of
+ * sight, white flowers scattered through the grass.
  *
- * <p>So: long low-frequency hills only (nothing sharp), olive grass, one straight dirt track
- * running north from spawn, and transmission pylons placed along it at wide intervals - the
- * line that gives the dimension its whole point of view.
+ * <p>Everything here follows from that: two very low frequencies of noise (no cliffs, no
+ * peaks), a track that <em>winds</em>, pylons every {@link #PYLON_SPACING} blocks with sagging
+ * wires strung between them, and flowers in the grass.
  */
 public class EndlessMountainsChunkGenerator extends ChunkGenerator {
     public static final Codec<EndlessMountainsChunkGenerator> CODEC = RecordCodecBuilder.create(instance ->
@@ -47,13 +48,17 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
 
     public static final int SPAWN_X = 8;
     public static final int SPAWN_Z = 8;
-    public static final int STAIRS_X = 46;
-    public static final int STAIRS_Z = 30;
-    /** The track runs along this X. */
+    /** The stone stairway back up to Sky City, on the first ridge. */
+    public static final int STAIRS_X = 44;
+    public static final int STAIRS_Z = 34;
+    /** The track's mean X, and how far it wanders either side of it. */
     public static final int TRACK_X = 8;
+    public static final int TRACK_SWING = 11;
+    public static final int TRACK_WIND_LENGTH = 120;
     public static final int TRACK_HALF_WIDTH = 1;
-    /** A pylon every this many blocks along the track. */
+    /** A pylon every this many blocks, standing just off the track. */
     public static final int PYLON_SPACING = 96;
+    public static final int PYLON_HEIGHT = 38;
 
     public EndlessMountainsChunkGenerator(BiomeSource biomeSource) {
         super(biomeSource);
@@ -64,20 +69,32 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
         return CODEC;
     }
 
-    /**
-     * Soft rolling hills: only two very low frequencies, both sine-based, so there is never a
-     * cliff or a peak - exactly the rounded horizon of the reference.
-     */
-    public static int getSurfaceY(int wx, int wz) {
-        double broad = Math.sin(wx * 0.0032D) * Math.cos(wz * 0.0024D) * 11.0D
-                + Math.sin((wx * 0.0016D) + (wz * 0.0021D)) * 7.0D;
-        double ripple = Math.sin(wx * 0.011D + 1.7D) * Math.cos(wz * 0.0095D) * 2.2D;
-        double valley = -Math.exp(-Math.pow((wx - TRACK_X) / 26.0D, 2.0D)) * 3.0D;
-        return Mth.clamp((int) Math.round(72.0D + broad + ripple + valley), 56, 108);
+    /** The X of the track at a given Z: it swings gently, like the trodden path in the photo. */
+    public static int trackX(int wz) {
+        double swing = Math.sin(wz / (double) TRACK_WIND_LENGTH * Math.PI * 2.0D) * TRACK_SWING
+                + Math.sin(wz / 47.0D) * 2.5D;
+        return TRACK_X + (int) Math.round(swing);
     }
 
-    public static boolean isTrack(int wx) {
-        return Math.abs(wx - TRACK_X) <= TRACK_HALF_WIDTH;
+    public static boolean isTrack(int wx, int wz) {
+        return Math.abs(wx - trackX(wz)) <= TRACK_HALF_WIDTH;
+    }
+
+    /**
+     * Long soft ridges: three sine terms, all of them wide, none of them steep. The valley
+     * follows the track, so the path always runs along the bottom of the fold, as in the photo.
+     */
+    public static int getSurfaceY(int wx, int wz) {
+        double ridge = Math.sin(wz * 0.0062D) * 13.0D
+                + Math.sin(wz * 0.0021D + 1.9D) * 9.0D
+                + Math.cos(wx * 0.0044D) * 6.0D
+                + Math.sin((wx + wz) * 0.0017D) * 5.0D;
+        // the shallow valley the track runs down
+        double dx = wx - trackX(wz);
+        double valley = -Math.exp(-(dx / 30.0D) * (dx / 30.0D)) * 5.0D;
+        // and a very slow ripple of texture, never a bump you could trip on
+        double ripple = Math.sin(wx * 0.021D + 0.6D) * Math.cos(wz * 0.018D) * 1.4D;
+        return Mth.clamp((int) Math.round(74.0D + ridge + valley + ripple), 58, 112);
     }
 
     @Override
@@ -120,25 +137,31 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
         BlockState deepslate = Blocks.DEEPSLATE.defaultBlockState();
         BlockState grass = ModBlocks.MOUNTAIN_GRASS_BLOCK.get().defaultBlockState();
         BlockState dirt = Blocks.DIRT.defaultBlockState();
-        BlockState track = Blocks.DIRT_PATH.defaultBlockState();
+        BlockState track = ModBlocks.FIELD_TRACK.get().defaultBlockState();
 
         for (int lx = 0; lx < 16; lx++) {
             for (int lz = 0; lz < 16; lz++) {
                 int wx = minX + lx;
                 int wz = minZ + lz;
                 int surface = getSurfaceY(wx, wz);
-                boolean onTrack = isTrack(wx);
+                boolean onTrack = isTrack(wx, wz);
                 for (int y = -64; y <= surface; y++) {
                     pos.set(lx, y, lz);
                     if (y <= -60) {
                         chunk.setBlockState(pos, Blocks.BEDROCK.defaultBlockState(), false);
-                    } else if (y < surface - 3) {
-                        chunk.setBlockState(pos, y < -16 ? deepslate : stone, false);
+                    } else if (y < surface - 4) {
+                        chunk.setBlockState(pos, y < -20 ? deepslate : stone, false);
                     } else if (y < surface) {
                         chunk.setBlockState(pos, dirt, false);
+                    } else if (onTrack) {
+                        chunk.setBlockState(pos, track, false);
                     } else {
-                        chunk.setBlockState(pos, onTrack ? track : grass, false);
+                        chunk.setBlockState(pos, grass, false);
                     }
+                }
+                for (int y = surface + 1; y <= surface + 3; y++) {
+                    pos.set(lx, y, lz);
+                    chunk.setBlockState(pos, Blocks.AIR.defaultBlockState(), false);
                 }
             }
         }
@@ -151,32 +174,39 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
         int cz = chunk.getPos().z;
         int minX = chunk.getPos().getMinBlockX();
         int minZ = chunk.getPos().getMinBlockZ();
-        RandomSource rng = RandomSource.create(level.getSeed() ^ (cx * 0x2545F4914F6CDD1DL + cz * 0x9E3779B97F4A7C15L));
+        RandomSource rng = RandomSource.create(level.getSeed()
+                ^ (cx * 0x2545F4914F6CDD1DL + cz * 0x9E3779B97F4A7C15L));
 
-        // The transmission line: a lattice pylon every PYLON_SPACING blocks along the track.
-        int pylonZ = Math.floorDiv(minZ, PYLON_SPACING) * PYLON_SPACING;
-        if (pylonZ >= minZ - 8 && pylonZ <= minZ + 16) {
-            int baseY = getSurfaceY(TRACK_X + 6, pylonZ);
-            placePylon(chunk, minX, minZ, TRACK_X + 6, baseY, pylonZ);
+        // The transmission line: a pylon every PYLON_SPACING blocks, each with the wires
+        // running from it to the next one, sagging as they go.
+        int firstPylonZ = Math.floorDiv(minZ - PYLON_SPACING, PYLON_SPACING) * PYLON_SPACING;
+        for (int pz = firstPylonZ; pz < minZ + 16 + PYLON_SPACING; pz += PYLON_SPACING) {
+            if (pz >= minZ - 4 && pz < minZ + 16) {
+                placePylon(chunk, minX, minZ, trackX(pz) + 7, pz);
+            }
+            drawWires(chunk, minX, minZ, pz);
         }
 
-        // Very sparse shrubs, never trees: the reference horizon is clean.
-        for (int i = 0; i < 4; i++) {
+        // flowers: the reference grass is dusted with small white heads
+        for (int i = 0; i < 14; i++) {
             int wx = minX + rng.nextInt(16);
             int wz = minZ + rng.nextInt(16);
-            if (isTrack(wx)) {
+            if (isTrack(wx, wz)) {
                 continue;
             }
-            int y = getSurfaceY(wx, wz);
-            if (rng.nextInt(5) == 0) {
-                setInChunk(chunk, minX, minZ, wx, y + 1, wz, Blocks.GRASS.defaultBlockState());
-            } else if (rng.nextInt(9) == 0) {
-                setInChunk(chunk, minX, minZ, wx, y + 1, wz, Blocks.DANDELION.defaultBlockState());
+            int surface = getSurfaceY(wx, wz);
+            int roll = rng.nextInt(11);
+            if (roll < 4) {
+                setInChunk(chunk, minX, minZ, wx, surface + 1, wz, Blocks.OXEYE_DAISY.defaultBlockState());
+            } else if (roll < 6) {
+                setInChunk(chunk, minX, minZ, wx, surface + 1, wz, Blocks.GRASS.defaultBlockState());
+            } else if (roll == 6) {
+                setInChunk(chunk, minX, minZ, wx, surface + 1, wz, Blocks.FERN.defaultBlockState());
             }
         }
 
-        // The stone stairway back up to Sky City.
-        if (STAIRS_X >= minX && STAIRS_X < minX + 16 && STAIRS_Z >= minZ && STAIRS_Z < minZ + 16) {
+        // The stone stairway back up to Sky City, and the cloud gate at its top.
+        if (STAIRS_X >= minX - 1 && STAIRS_X < minX + 17 && STAIRS_Z >= minZ - 1 && STAIRS_Z < minZ + 17) {
             placeSkyStairs(chunk, minX, minZ);
         }
 
@@ -184,39 +214,55 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
         if (44 >= minX && 44 < minX + 16 && -6 >= minZ && -6 < minZ + 16) {
             int y = getSurfaceY(44, -6);
             for (int dy = 0; dy < 3; dy++) {
-                setInChunk(chunk, minX, minZ, 44, y + 1 + dy, -6, ModBlocks.INFINITE_CAVES_PORTAL.get().defaultBlockState());
+                setInChunk(chunk, minX, minZ, 44, y + 1 + dy, -6,
+                        ModBlocks.INFINITE_CAVES_PORTAL.get().defaultBlockState());
             }
             setInChunk(chunk, minX, minZ, 44, y, -6, Blocks.STONE_BRICKS.defaultBlockState());
         }
     }
 
     /**
-     * A lattice transmission pylon: four splayed legs, three cross-arms, and the catenary wires
-     * running away along the line. The reference has exactly one of these, huge, dead ahead.
+     * One lattice pylon: four splayed legs that taper inward, four horizontal belts, three
+     * cross-arms with insulators hanging off them. Built at the top of whatever hill it stands
+     * on, so it always reads as a pylon on a ridge.
      */
-    private static void placePylon(ChunkAccess chunk, int minX, int minZ, int cx, int baseY, int cz) {
+    private static void placePylon(ChunkAccess chunk, int minX, int minZ, int cx, int cz) {
         BlockState steel = ModBlocks.PYLON_STEEL.get().defaultBlockState();
-        int height = 34;
-        for (int y = 0; y <= height; y++) {
-            double taper = 1.0D - (double) y / height * 0.72D;
-            int half = Math.max(1, (int) Math.round(3.0D * taper));
-            setInChunk(chunk, minX, minZ, cx - half, baseY + y, cz - half, steel);
-            setInChunk(chunk, minX, minZ, cx + half, baseY + y, cz - half, steel);
-            setInChunk(chunk, minX, minZ, cx - half, baseY + y, cz + half, steel);
-            setInChunk(chunk, minX, minZ, cx + half, baseY + y, cz + half, steel);
-            if (y % 6 == 0) {
-                for (int dx = -half; dx <= half; dx++) {
-                    setInChunk(chunk, minX, minZ, cx + dx, baseY + y, cz - half, steel);
-                    setInChunk(chunk, minX, minZ, cx + dx, baseY + y, cz + half, steel);
+        int baseY = 0;
+        for (int dx = -4; dx <= 4; dx++) {
+            for (int dz = -4; dz <= 4; dz++) {
+                baseY = Math.max(baseY, getSurfaceY(cx + dx, cz + dz));
+            }
+        }
+        // legs and belts
+        for (int y = 0; y <= PYLON_HEIGHT; y++) {
+            double t = y / (double) PYLON_HEIGHT;
+            int half = Math.max(1, (int) Math.round(4.0D - 3.0D * t));
+            for (int sx = -1; sx <= 1; sx += 2) {
+                for (int sz = -1; sz <= 1; sz += 2) {
+                    setInChunk(chunk, minX, minZ, cx + sx * half, baseY + y, cz + sz * half, steel);
                 }
-                for (int dz = -half; dz <= half; dz++) {
-                    setInChunk(chunk, minX, minZ, cx - half, baseY + y, cz + dz, steel);
-                    setInChunk(chunk, minX, minZ, cx + half, baseY + y, cz + dz, steel);
+            }
+            if (y % 5 == 0) {
+                for (int d = -half; d <= half; d++) {
+                    setInChunk(chunk, minX, minZ, cx + d, baseY + y, cz - half, steel);
+                    setInChunk(chunk, minX, minZ, cx + d, baseY + y, cz + half, steel);
+                    setInChunk(chunk, minX, minZ, cx - half, baseY + y, cz + d, steel);
+                    setInChunk(chunk, minX, minZ, cx + half, baseY + y, cz + d, steel);
+                }
+            }
+            // the diagonal lattice: a cross brace every few blocks
+            if (y % 4 == 2) {
+                int brace = Math.max(1, (int) Math.round(4.0D - 3.0D * ((y + 2) / (double) PYLON_HEIGHT)));
+                for (int d = 1; d < brace; d++) {
+                    setInChunk(chunk, minX, minZ, cx - brace + d, baseY + y, cz - brace, steel);
+                    setInChunk(chunk, minX, minZ, cx + brace - d, baseY + y, cz + brace, steel);
                 }
             }
         }
         // three cross-arms with insulators
-        for (int armY : new int[]{baseY + 18, baseY + 24, baseY + 30}) {
+        for (int armY : new int[]{baseY + PYLON_HEIGHT - 14, baseY + PYLON_HEIGHT - 8,
+                baseY + PYLON_HEIGHT - 2}) {
             for (int dx = -9; dx <= 9; dx++) {
                 setInChunk(chunk, minX, minZ, cx + dx, armY, cz, steel);
             }
@@ -226,20 +272,43 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
         }
     }
 
+    /**
+     * The wires between the pylon at {@code pz} and the one at {@code pz + PYLON_SPACING}: a
+     * catenary of steel, dropping and rising again over the hill.
+     */
+    private static void drawWires(ChunkAccess chunk, int minX, int minZ, int pz) {
+        BlockState wire = ModBlocks.PYLON_STEEL.get().defaultBlockState();
+        int nextZ = pz + PYLON_SPACING;
+        int y0 = getSurfaceY(trackX(pz) + 7, pz);
+        int y1 = getSurfaceY(trackX(nextZ) + 7, nextZ);
+        int startY = Math.max(y0, y1) + PYLON_HEIGHT - 14;
+        int from = Math.max(pz, minZ - 1);
+        int to = Math.min(nextZ, minZ + 16);
+        for (int z = from; z <= to; z++) {
+            double t = (z - pz) / (double) PYLON_SPACING;
+            double sag = -Math.sin(t * Math.PI) * 9.0D;
+            int y = (int) Math.round(startY + sag);
+            for (int dx : new int[]{-9, -5, 5, 9}) {
+                setInChunk(chunk, minX, minZ, trackX(z) + 7 + dx, y, z, wire);
+            }
+        }
+    }
+
     private static void placeSkyStairs(ChunkAccess chunk, int minX, int minZ) {
         int baseY = getSurfaceY(STAIRS_X, STAIRS_Z);
+        BlockState stair = Blocks.STONE_BRICKS.defaultBlockState();
         for (int step = 0; step < 40; step++) {
-            int y = baseY + step;
-            setInChunk(chunk, minX, minZ, STAIRS_X, y, STAIRS_Z, Blocks.STONE_BRICKS.defaultBlockState());
-            setInChunk(chunk, minX, minZ, STAIRS_X + 1, y, STAIRS_Z, Blocks.STONE_BRICKS.defaultBlockState());
-            if (step % 8 == 0) {
-                setInChunk(chunk, minX, minZ, STAIRS_X, y + 1, STAIRS_Z, Blocks.AIR.defaultBlockState());
-                setInChunk(chunk, minX, minZ, STAIRS_X + 1, y + 1, STAIRS_Z, Blocks.AIR.defaultBlockState());
+            for (int dx = 0; dx <= 1; dx++) {
+                for (int dz = 0; dz <= 1; dz++) {
+                    setInChunk(chunk, minX, minZ, STAIRS_X + dx, baseY + step, STAIRS_Z + dz, stair);
+                    setInChunk(chunk, minX, minZ, STAIRS_X + dx, baseY + step + 1, STAIRS_Z + dz,
+                            Blocks.AIR.defaultBlockState());
+                }
             }
         }
         // the cloud gate at the top takes you back to Sky City
         for (int dy = 1; dy <= 3; dy++) {
-            setInChunk(chunk, minX, minZ, STAIRS_X, baseY + 40 + dy, STAIRS_Z,
+            setInChunk(chunk, minX, minZ, STAIRS_X, baseY + 41 + dy, STAIRS_Z,
                     ModBlocks.MOUNTAIN_SKY_GATE.get().defaultBlockState());
         }
     }
@@ -267,12 +336,12 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
             int y = minY + i;
             if (y <= -60) {
                 states[i] = Blocks.BEDROCK.defaultBlockState();
-            } else if (y < surface - 3) {
+            } else if (y < surface - 4) {
                 states[i] = Blocks.STONE.defaultBlockState();
             } else if (y < surface) {
                 states[i] = Blocks.DIRT.defaultBlockState();
             } else if (y == surface) {
-                states[i] = isTrack(x) ? Blocks.DIRT_PATH.defaultBlockState()
+                states[i] = isTrack(x, z) ? ModBlocks.FIELD_TRACK.get().defaultBlockState()
                         : ModBlocks.MOUNTAIN_GRASS_BLOCK.get().defaultBlockState();
             } else {
                 states[i] = Blocks.AIR.defaultBlockState();
@@ -284,6 +353,7 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
     @Override
     public void addDebugScreenInfo(List<String> info, RandomState random, BlockPos pos) {
         info.add("Under World: Endless Mountains");
-        info.add("surface: " + getSurfaceY(pos.getX(), pos.getZ()));
+        info.add("surface: " + getSurfaceY(pos.getX(), pos.getZ())
+                + ", track " + Math.abs(pos.getX() - trackX(pos.getZ())) + "m");
     }
 }
