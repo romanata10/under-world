@@ -50,7 +50,9 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("entity.void_player", 0xFF1A1C24),
                     new WikiEntry("entity.the_joy", 0xFFFF55AA),
                     new WikiEntry("entity.the_builder_pro2", 0xFFE63946),
-                    new WikiEntry("entity.worker", 0xFF2A2E38)
+                    new WikiEntry("entity.worker", 0xFF2A2E38),
+                    new WikiEntry("entity.the_eyes", 0xFFE8C6D2),
+                    new WikiEntry("entity.sky_eye", 0xFFBFD9F2)
             },
             // 1: All 21 Dimensions
             {
@@ -76,7 +78,11 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("dim.voidcraft", 0xFF14141A),
                     new WikiEntry("dim.the_playground", 0xFFFF66AA),
                     new WikiEntry("dim.the_house", 0xFF3A2E24),
-                    new WikiEntry("dim.the_office", 0xFF9EC6E6)
+                    new WikiEntry("dim.the_office", 0xFF9EC6E6),
+                    new WikiEntry("dim.house_in_plains", 0xFF7FBF5F),
+                    new WikiEntry("dim.sky_house", 0xFF8FD4F0),
+                    new WikiEntry("dim.endless_mountains", 0xFF9AA8B4),
+                    new WikiEntry("dim.teleporter", 0xFFE0574E)
             },
             // 2: Blocks, Items & Effects
             {
@@ -89,7 +95,9 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("blocks.coral_disguise", 0xFFC832FF),
                     new WikiEntry("blocks.v29_items", 0xFFFF70A8),
                     new WikiEntry("blocks.v210_items", 0xFF6A7FA8),
-                    new WikiEntry("blocks.effects", 0xFFC070FF)
+                    new WikiEntry("blocks.effects", 0xFFC070FF),
+                    new WikiEntry("blocks.v214_blocks", 0xFFD8C070),
+                    new WikiEntry("items.v214_items", 0xFF9FE8D8)
             },
             // 3: Structures & Lore Builds
             {
@@ -105,7 +113,9 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("events.hell", 0xFFFF2244),
                     new WikiEntry("events.vui", 0xFF38D4EE),
                     new WikiEntry("events.rules", 0xFF98B0CC),
-                    new WikiEntry("events.audio", 0xFFE699FF)
+                    new WikiEntry("events.audio", 0xFFE699FF),
+                    new WikiEntry("events.v214_sky", 0xFFAEE6FF),
+                    new WikiEntry("events.v214_house", 0xFFD8A26A)
             },
             // 5: Commands & Config
             {
@@ -113,7 +123,8 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("cmd.dim_struct", 0xFFFFAA44),
                     new WikiEntry("cmd.events_reset", 0xFF70EE88),
                     new WikiEntry("cmd.config", 0xFFC4CCE0),
-                    new WikiEntry("cmd.v210_dims", 0xFF8AA8C8)
+                    new WikiEntry("cmd.v210_dims", 0xFF8AA8C8),
+                    new WikiEntry("cmd.v214", 0xFFFF8844)
             }
     };
 

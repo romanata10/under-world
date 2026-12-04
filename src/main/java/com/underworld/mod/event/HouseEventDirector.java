@@ -42,6 +42,16 @@ public final class HouseEventDirector {
         }
     }
 
+    /** Command entry: slam a door next to this player. */
+    public static boolean forceDoorSlam(ServerLevel level, ServerPlayer player) {
+        return slamOpenDoor(level, player);
+    }
+
+    /** Command entry: burst a chest next to this player. */
+    public static boolean forceChestSlam(ServerLevel level, ServerPlayer player) {
+        return burstChest(level, player);
+    }
+
     /** Throws a door open somewhere within sight of a player. */
     private static void slamOpenDoor(ServerLevel level) {
         List<ServerPlayer> players = level.players();
@@ -49,8 +59,13 @@ public final class HouseEventDirector {
             return;
         }
         ServerPlayer player = players.get(level.getRandom().nextInt(players.size()));
+        slamOpenDoor(level, player);
+    }
+
+    /** The actual slam, for one specific player. */
+    private static boolean slamOpenDoor(ServerLevel level, ServerPlayer player) {
         BlockPos origin = player.blockPosition();
-        for (int attempt = 0; attempt < 48; attempt++) {
+        for (int attempt = 0; attempt < 96; attempt++) {
             BlockPos pos = origin.offset(level.getRandom().nextInt(24) - 12,
                     level.getRandom().nextInt(6) - 2,
                     level.getRandom().nextInt(24) - 12);
@@ -73,8 +88,9 @@ public final class HouseEventDirector {
                 level.playSound(null, pos, net.minecraft.sounds.SoundEvents.AMBIENT_CAVE.get(),
                         SoundSource.AMBIENT, 0.35F, 0.6F);
             }
-            return;
+            return true;
         }
+        return false;
     }
 
     /** A chest lid flies open. Nothing disappears from it. */
@@ -84,8 +100,13 @@ public final class HouseEventDirector {
             return;
         }
         ServerPlayer player = players.get(level.getRandom().nextInt(players.size()));
+        burstChest(level, player);
+    }
+
+    /** The actual burst, for one specific player. */
+    private static boolean burstChest(ServerLevel level, ServerPlayer player) {
         BlockPos origin = player.blockPosition();
-        for (int attempt = 0; attempt < 48; attempt++) {
+        for (int attempt = 0; attempt < 96; attempt++) {
             BlockPos pos = origin.offset(level.getRandom().nextInt(20) - 10,
                     level.getRandom().nextInt(5) - 2,
                     level.getRandom().nextInt(20) - 10);
@@ -98,7 +119,8 @@ public final class HouseEventDirector {
             level.sendBlockUpdated(pos, level.getBlockState(pos), level.getBlockState(pos), 3);
             // the client shows the lid via the block event a chest normally sends
             level.blockEvent(pos, level.getBlockState(pos).getBlock(), 1, 1);
-            return;
+            return true;
         }
+        return false;
     }
 }
