@@ -198,12 +198,22 @@ public class TeleporterStairsChunkGenerator extends ChunkGenerator {
             }
         }
 
-        // The two framed panels of the reference: a brick doorway beside the first landing and
-        // a room of the Sky House beside the third, each reachable by walking off the chequers.
-        placeFrame(chunk, minX, minZ, landingX(0) - LANDING_RADIUS - 4, landingY(0), landingZ(0),
-                ModBlocks.BRICK_WORLD_EXIT_PORTAL.get().defaultBlockState());
-        placeFrame(chunk, minX, minZ, landingX(2) + LANDING_RADIUS + 4, landingY(2), landingZ(2),
-                ModBlocks.SKY_HOUSE_PORTAL.get().defaultBlockState());
+        // A framed panel beside EVERY landing, one dimension each, exactly like the two panels
+        // of the reference: you climb a floor and a door to somewhere else is hanging in the
+        // sky next to it. Stepping through one is the only way off the staircase besides
+        // falling, and falling puts you back in your own bed.
+        BlockState[] panels = new BlockState[]{
+                ModBlocks.BRICK_WORLD_EXIT_PORTAL.get().defaultBlockState(),
+                ModBlocks.SKY_HOUSE_PORTAL.get().defaultBlockState(),
+                ModBlocks.HOUSE_IN_PLAINS_PORTAL.get().defaultBlockState(),
+                ModBlocks.ENDLESS_MOUNTAINS_PORTAL.get().defaultBlockState()
+        };
+        for (int flight = 0; flight < FLIGHTS; flight++) {
+            int side = (flight % 2 == 0) ? -1 : 1;
+            int px = landingX(flight) + side * (LANDING_RADIUS + 4);
+            placeFrame(chunk, minX, minZ, px, landingY(flight), landingZ(flight),
+                    panels[flight % panels.length]);
+        }
 
         return CompletableFuture.completedFuture(chunk);
     }
@@ -212,6 +222,17 @@ public class TeleporterStairsChunkGenerator extends ChunkGenerator {
     private static void placeFrame(ChunkAccess chunk, int minX, int minZ, int cx, int y, int cz, BlockState inside) {
         BlockState frame = ModBlocks.SKY_HOUSE_FRAME.get().defaultBlockState();
         BlockState slab = ModBlocks.TELEPORTER_STEP.get().defaultBlockState();
+        // a one-block walkway back toward the landing, so the panel can be reached calmly
+        // instead of only by jumping at it from the top of the flight
+        if (cx < BASE_X) {
+            for (int x = cx + 3; x <= cx + LANDING_RADIUS + 4; x++) {
+                setInChunk(chunk, minX, minZ, x, y - 1, cz, slab);
+            }
+        } else {
+            for (int x = cx - LANDING_RADIUS - 4; x <= cx - 3; x++) {
+                setInChunk(chunk, minX, minZ, x, y - 1, cz, slab);
+            }
+        }
         for (int dx = -3; dx <= 3; dx++) {
             for (int dz = -1; dz <= 1; dz++) {
                 setInChunk(chunk, minX, minZ, cx + dx, y - 1, cz + dz, slab);

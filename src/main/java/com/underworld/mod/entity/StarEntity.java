@@ -57,6 +57,9 @@ public class StarEntity extends Mob {
     }
 
     /** A star that never fades, used when one is placed on purpose. */
+    /** How close a player has to be for the star to fire. */
+    public static final double TRIGGER_RADIUS = 2.6D;
+
     public StarEntity makePersistentStar() {
         this.lifeTicks = -1000000;
         return this;
@@ -93,7 +96,9 @@ public class StarEntity extends Mob {
                 if (player.isSpectator() || !player.isAlive() || player.isCreative()) {
                     continue;
                 }
-                if (player.getBoundingBox().inflate(0.35D).intersects(this.getBoundingBox())) {
+                // "walk up to it": the star sits a couple of blocks above the ground, so the
+                // check is reach, not a hitbox intersection - it used to need a jump.
+                if (this.distanceTo(player) <= TRIGGER_RADIUS) {
                     this.touchedBy(player);
                     break;
                 }

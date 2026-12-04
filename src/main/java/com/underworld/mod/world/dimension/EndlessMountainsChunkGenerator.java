@@ -59,6 +59,10 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
     /** A pylon every this many blocks, standing just off the track. */
     public static final int PYLON_SPACING = 96;
     public static final int PYLON_HEIGHT = 38;
+    /** Forest groves sit on this grid: one cell may hold one small copse. */
+    public static final int GROVE_CELL = 56;
+    /** Only one cell in this many gets a copse, so the mountains stay open. */
+    public static final int GROVE_RARITY = 2;
 
     public EndlessMountainsChunkGenerator(BiomeSource biomeSource) {
         super(biomeSource);
@@ -95,6 +99,27 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
         // and a very slow ripple of texture, never a bump you could trip on
         double ripple = Math.sin(wx * 0.021D + 0.6D) * Math.cos(wz * 0.018D) * 1.4D;
         return Mth.clamp((int) Math.round(74.0D + ridge + valley + ripple), 58, 112);
+    }
+
+    /**
+     * Is this column inside a copse? Forests are what the reference has on the far hills: small
+     * dark clumps of trees, never a continuous wood, so they read as islands of green in the
+     * olive grass rather than a forest that swallows the whole dimension.
+     */
+    public static boolean inGrove(int wx, int wz) {
+        int gx = Math.floorDiv(wx, GROVE_CELL);
+        int gz = Math.floorDiv(wz, GROVE_CELL);
+        if (Math.floorMod(gx * 31 + gz * 17, GROVE_RARITY) != 0) {
+            return false;
+        }
+        int cx = gx * GROVE_CELL + GROVE_CELL / 2 + Math.floorMod(gx * 53 + gz * 29, 24) - 12;
+        int cz = gz * GROVE_CELL + GROVE_CELL / 2 + Math.floorMod(gx * 71 + gz * 41, 24) - 12;
+        int radius = 10 + Math.floorMod(gx * 13 + gz * 7, 5);
+        int dx = wx - cx;
+        int dz = wz - cz;
+        // a lumpy edge, so the copse is not a perfect circle
+        int wobble = (int) (Math.sin(wx * 0.31D + gz) * 2.2D) + (int) (Math.cos(wz * 0.27D - gx) * 2.2D);
+        return dx * dx + dz * dz < (radius + wobble) * (radius + wobble);
     }
 
     @Override
@@ -205,6 +230,39 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
             }
         }
 
+        // The copses: a sparse scatter of spruce and oak inside every grove cell, with a
+        // fern or two underneath. Nothing on the track, and never on a cliffless steep slope.
+        for (int gz = minZ - 1; gz < minZ + 17; gz++) {
+            for (int gx = minX - 1; gx < minX + 17; gx++) {
+                if (!inGrove(gx, gz) || isTrack(gx, gz)) {
+                    continue;
+                }
+                int surface = getSurfaceY(gx, gz);
+                // one trunk per column at most, and only where the roll says so
+                if (Math.floorMod(gx * 7349 + gz * 9151, 100) >= 9) {
+                    continue;
+                }
+                // not right next to another trunk
+                boolean crowded = false;
+                for (int ox = -2; ox <= 2 && !crowded; ox++) {
+                    for (int oz = -2; oz <= 2; oz++) {
+                        if ((ox == 0 && oz == 0) || !inGrove(gx + ox, gz + oz)) {
+                            continue;
+                        }
+                        if (Math.floorMod((gx + ox) * 7349 + (gz + oz) * 9151, 100) < 9) {
+                            crowded = true;
+                            break;
+                        }
+                    }
+                }
+                if (crowded) {
+                    continue;
+                }
+                boolean spruce = Math.floorMod(gx * 31 + gz * 17, 3) != 0;
+                plantTree(chunk, minX, minZ, gx, surface + 1, gz, spruce);
+            }
+        }
+
         // The stone stairway back up to Sky City, and the cloud gate at its top.
         if (STAIRS_X >= minX - 1 && STAIRS_X < minX + 17 && STAIRS_Z >= minZ - 1 && STAIRS_Z < minZ + 17) {
             placeSkyStairs(chunk, minX, minZ);
@@ -311,6 +369,55 @@ public class EndlessMountainsChunkGenerator extends ChunkGenerator {
             setInChunk(chunk, minX, minZ, STAIRS_X, baseY + 41 + dy, STAIRS_Z,
                     ModBlocks.MOUNTAIN_SKY_GATE.get().defaultBlockState());
         }
+    }
+
+    /**
+     * A small conifer or a small broadleaf. Kept to six or seven blocks tall on purpose: the
+     * reference forests are bushes on a hillside, not a canopy over the player's head.
+     */
+    private static void plantTree(ChunkAccess chunk, int minX, int minZ, int wx, int baseY, int wz,
+                                  boolean spruce) {
+        RandomSource rng = RandomSource.create(wx * 0x9E3779B97F4A7C15L ^ wz * 0x2545F4914F6CDD1DL);
+        int trunk = spruce ? 6 : 5;
+        BlockState log = spruce ? Blocks.SPRUCE_LOG.defaultBlockState() : Blocks.OAK_LOG.defaultBlockState();
+        BlockState leaves = spruce ? Blocks.SPRUCE_LEAVES.defaultBlockState()
+                : Blocks.OAK_LEAVES.defaultBlockState();
+
+        for (int dy = 0; dy < trunk; dy++) {
+            setInChunk(chunk, minX, minZ, wx, baseY + dy, wz, log);
+        }
+        if (spruce) {
+            // a cone: widest at the bottom, narrowing to one block at the top
+            for (int layer = 0; layer < 4; layer++) {
+                int y = baseY + trunk - 3 + layer;
+                int r = 2 - layer / 2;
+                for (int dx = -r; dx <= r; dx++) {
+                    for (int dz = -r; dz <= r; dz++) {
+                        if (Math.abs(dx) + Math.abs(dz) > r + 1) {
+                            continue;
+                        }
+                        setInChunk(chunk, minX, minZ, wx + dx, y, wz + dz, leaves);
+                    }
+                }
+            }
+            setInChunk(chunk, minX, minZ, wx, baseY + trunk, wz, leaves);
+            setInChunk(chunk, minX, minZ, wx, baseY + trunk + 1, wz, leaves);
+        } else {
+            // a round-ish crown
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    for (int dy = trunk - 2; dy <= trunk + 1; dy++) {
+                        int d = Math.abs(dx) + Math.abs(dz) + Math.abs(dy - trunk);
+                        if (d > 4 || rng.nextInt(7) == 0) {
+                            continue;
+                        }
+                        setInChunk(chunk, minX, minZ, wx + dx, baseY + dy, wz + dz, leaves);
+                    }
+                }
+            }
+        }
+        // and a flower or a fern at the foot of the trunk
+        setInChunk(chunk, minX, minZ, wx + 1, baseY, wz, Blocks.FERN.defaultBlockState());
     }
 
     private static void setInChunk(ChunkAccess chunk, int minX, int minZ, int wx, int wy, int wz, BlockState state) {

@@ -1079,6 +1079,19 @@ public final class ModBlocks {
                     .strength(1.0F)
                     .sound(SoundType.WOOD)));
 
+    // v2.17.0: the brick wing of the Sky House, from reference image-4
+    public static final RegistryObject<Block> SKY_HOUSE_BRICK = BLOCKS.register("sky_house_brick",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.NETHER)
+                    .strength(2.0F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> SKY_HOUSE_CARPET_GOLD = BLOCKS.register("sky_house_carpet_gold",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.TERRACOTTA_ORANGE)
+                    .strength(1.2F)
+                    .sound(SoundType.WOOL)));
+
     public static final RegistryObject<Block> SKY_HOUSE_LIGHT = BLOCKS.register("sky_house_light",
             () -> new Block(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.SNOW)
