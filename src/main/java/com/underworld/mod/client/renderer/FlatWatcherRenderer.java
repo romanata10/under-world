@@ -17,13 +17,22 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 /**
- * One flat textured quad, always turned toward the player - but not a paper cut-out: the quad
- * is drawn twice, a darker copy behind and a brighter copy in front, so a big eye reads as a
- * curved shape with depth rather than a sticker. Drawn full-bright, because an eye hanging in
- * the sky is the light source, not a lit object.
+ * A watcher's eye, drawn as four stacked quads so that it reads as a wet, round eyeball rather
+ * than a sticker stuck to the sky:
+ * <ol>
+ *   <li>a soft dark socket, wider than the eye, so it sits <em>in</em> something;</li>
+ *   <li>a shaded rim, a slightly squashed copy of the eye in a duller tone, which fakes the
+ *       curvature of the sclera;</li>
+ *   <li>the eye itself, drawn from the reference photograph's shapes and colours;</li>
+ *   <li>an emissive copy of the sclera on top, so the white of the eye glows in the dark.</li>
+ * </ol>
+ *
+ * <p>The quad turns to face whoever is looking, which is what makes the single huge pupil
+ * follow you around - the same trick the reference picture plays.
  */
 public abstract class FlatWatcherRenderer<T extends AbstractWatcherEntity> extends EntityRenderer<T> {
     private final ResourceLocation texture;
+    private final ResourceLocation glow;
 
     /** Ticks between blinks. */
     protected int blinkPeriodTicks() {
@@ -32,13 +41,25 @@ public abstract class FlatWatcherRenderer<T extends AbstractWatcherEntity> exten
 
     protected FlatWatcherRenderer(EntityRendererProvider.Context context, ResourceLocation texture,
                                   float shadowRadius) {
+        this(context, texture, null, shadowRadius);
+    }
+
+    protected FlatWatcherRenderer(EntityRendererProvider.Context context, ResourceLocation texture,
+                                  ResourceLocation glow, float shadowRadius) {
         super(context);
         this.texture = texture;
+        this.glow = glow;
         this.shadowRadius = shadowRadius;
     }
 
     /** Quad size in blocks, (width, height). */
     protected abstract float[] quadSize(T entity);
+
+    /** Slow sideways drift, so the eye floats instead of being pinned to a point. */
+    protected float[] drift(T entity, float partialTick) {
+        float t = entity.tickCount + partialTick;
+        return new float[]{Mth.sin(t * 0.012F) * 0.35F, Mth.sin(t * 0.021F + 1.1F) * 0.16F};
+    }
 
     @Override
     public ResourceLocation getTextureLocation(T entity) {
@@ -48,9 +69,12 @@ public abstract class FlatWatcherRenderer<T extends AbstractWatcherEntity> exten
     @Override
     public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack,
                        MultiBufferSource buffers, int packedLight) {
+        float[] drift = drift(entity, partialTick);
         poseStack.pushPose();
-        poseStack.translate(0.0D, entity.getBbHeight() * 0.5D + Math.sin((entity.tickCount + partialTick) * 0.06D) * 0.18D, 0.0D);
-        // billboard toward the camera
+        poseStack.translate(drift[0],
+                entity.getBbHeight() * 0.5D + Math.sin((entity.tickCount + partialTick) * 0.06D) * 0.18D,
+                drift[1]);
+
         Entity camera = this.entityRenderDispatcher.camera.getEntity();
         if (camera != null) {
             double dx = camera.getX() - entity.getX();
@@ -58,34 +82,44 @@ public abstract class FlatWatcherRenderer<T extends AbstractWatcherEntity> exten
             float yaw = (float) (Mth.atan2(dz, dx) * (180.0D / Math.PI)) - 90.0F;
             poseStack.mulPose(com.mojang.math.Axis.YP.rotationDegrees(-yaw));
         }
+        // a slow roll, so it is never perfectly level
         poseStack.mulPose(com.mojang.math.Axis.ZP.rotationDegrees(
-                (float) Math.sin((entity.tickCount + partialTick) * 0.03D) * 1.5F));
+                (float) Math.sin((entity.tickCount + partialTick) * 0.021D) * 2.2F));
 
         float[] size = this.quadSize(entity);
         float halfW = size[0] * 0.5F;
         float halfH = size[1] * 0.5F;
-        // A slow blink, so he is clearly alive
+
+        // A slow blink: the lids come down, the eye narrows to a slit, then opens again.
         float period = this.blinkPeriodTicks();
         float cycle = (entity.tickCount + partialTick) % period;
-        float blinkStart = period - 12.0F;
+        float blinkStart = period - 14.0F;
         float blink = 1.0F;
         if (cycle > blinkStart) {
-            float t = (cycle - blinkStart) / 12.0F;
-            blink = Math.max(0.04F, Math.abs(t * 2.0F - 1.0F));
+            float t = (cycle - blinkStart) / 14.0F;
+            blink = Math.max(0.03F, Math.abs(t * 2.0F - 1.0F));
         }
-        halfH *= blink;
 
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(this.texture));
-        PoseStack.Pose last = poseStack.last();
-        Matrix4f pose = last.pose();
-        Matrix3f norm = last.normal();
-        // eyes are drawn at full brightness: they are the light source, not a lit object
+        Matrix4f pose = poseStack.last().pose();
+        Matrix3f norm = poseStack.last().normal();
         int light = LightTexture.FULL_BRIGHT;
 
-        // back copy: slightly larger, darker, further away - the curve of the eyeball
-        quad(vc, pose, norm, light, halfW * 1.04F, halfH * 1.06F, -0.03F, 90, 70, 82, 190);
-        // front copy: the photo itself
-        quad(vc, pose, norm, light, halfW, halfH, 0.0F, 255, 255, 255, 240);
+        // 1. socket: a soft dark halo, barely there, which stops the eye floating in nothing
+        VertexConsumer socket = buffers.getBuffer(RenderType.entityTranslucent(this.texture));
+        quad(socket, pose, norm, light, halfW * 1.10F, halfH * 1.24F, -0.05F, 12, 8, 14, 90);
+
+        // 2. rim: the same picture, squashed and dulled, reads as the back of the eyeball
+        quad(socket, pose, norm, light, halfW * 0.985F, halfH * blink * 0.90F, -0.025F,
+                104, 66, 78, 210);
+
+        // 3. the eye
+        quad(socket, pose, norm, light, halfW, halfH * blink, 0.0F, 255, 255, 255, 255);
+
+        // 4. the glow: only the sclera is opaque in this texture, the pupil stays a hole
+        if (this.glow != null) {
+            VertexConsumer shine = buffers.getBuffer(RenderType.entityTranslucentEmissive(this.glow));
+            quad(shine, pose, norm, light, halfW, halfH * blink, 0.008F, 255, 255, 255, 190);
+        }
 
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, buffers, packedLight);

@@ -5,16 +5,19 @@ import com.underworld.mod.entity.TheEyesEntity;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 
 /**
- * "the eyes": one enormous human eye hanging in the air, drawn from the uploaded photograph of
- * an eye - pale pink sclera with red veins, one huge black pupil, a single white highlight.
+ * "the eyes" - the enormous eye from the reference photograph, redrawn as pixel art.
  *
- * <p>It is not symmetric and it is not a cartoon sprite: the quad is three times as wide as it
- * is tall, exactly the proportions of the reference, and the blink is a slow squash of that
- * same quad rather than a different picture.
+ * <p>The reference is one wide almond: pale, bloodshot pink sclera, a thin dark lid line, one
+ * enormous black pupil with a single hard white highlight. The quad keeps those proportions
+ * exactly (roughly two to one), and the blink is a squash of the same picture rather than a
+ * second texture, so it never pops.
  */
 public class TheEyesRenderer extends FlatWatcherRenderer<TheEyesEntity> {
     public TheEyesRenderer(EntityRendererProvider.Context context) {
-        super(context, UnderWorldMod.id("textures/entity/the_eyes/the_eyes.png"), 0.0F);
+        super(context,
+                UnderWorldMod.id("textures/entity/the_eyes/the_eyes.png"),
+                UnderWorldMod.id("textures/entity/the_eyes/the_eyes_glow.png"),
+                0.0F);
     }
 
     @Override

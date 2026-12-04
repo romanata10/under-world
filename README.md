@@ -1,6 +1,21 @@
-# Under World (`under_world`) — v2.4.0
+# Under World (`under_world`) — v2.16.0
 
 A Minecraft **1.20.1 Forge** psychological & analog Dreamcore horror mod inspired by *The Broken Script*, built with **GeckoLib 4**, **Fzzy Config**, **Configured**, and full multiplayer server/client synchronization.
+
+## What's New in v2.16.0
+
+Everything added in 2.15.0 was drawn from the uploaded reference pictures as **real pixel art** this time - nothing is a cropped or rescaled photograph.
+
+- **Textures redrawn by hand**: every texture of the four reference dimensions, the eye, the sky eye, the Eye item and the star is now drawn pixel by pixel with flat Minecraft-style clumps - mown field green with its plough seams, blue blotchy carpet, cream plaster, suspended ceiling tiles, lit diffuser panels, white-framed sky pictures, dark red slab treads and checkerboard landings, olive hillside grass. Run `.work/gen_art_tex.py` to regenerate all of them.
+- **`the eyes` re-rendered**: four stacked layers (dark socket, dulled rim for curvature, the eye, an emissive sclera pass) with a real blink squash and a slow drift - the pupil follows you because the whole eye tracks the camera.
+- **`sky eye` re-rendered**: the same drawing cut to a circle, with its own glow pass and a small wandering circle through the Sky House rooms.
+- **`star` re-rendered**: a soft halo, eight spinning rays and a hard four-point core instead of a white disc.
+- **House in Plains rebuilt**: flat field with furrows running **away** from you (they used to run across), a single low crest, one chalk track, one white house with a stepped red gable roof, closed gable ends and a proper level footing.
+- **Sky House rebuilt as an apartment**: seven-wide main corridor, cross corridors every 56 blocks, ceiling light panels, framed sky windows, birch doors that open onto nothing, and every 96 blocks a stretch where the ceiling is missing and you look up into real cloud.
+- **Teleporter rebuilt as a switchback**: four narrow flights of dark red treads that double back, four 7x7 checkerboard landings, two framed portals floating beside the climb.
+- **Endless Mountains rebuilt**: long soft ridges (no peaks, no cliffs), a track that winds up the valley floor, a 38-block lattice pylon every 96 blocks with sagging catenary wires between them, daisies and ferns in the grass.
+- **Per-dimension sky domes**: each of the four now has its own hand-painted gradient taken from its reference photograph, instead of the vanilla sun-and-moon sky.
+- **New blocks**: `sky_house_frame` (white painted frame of the sky pictures) and `sky_house_light` (lit ceiling diffuser panel), both in the creative tab and named in the wiki.
 
 ## What's New in v2.4.0
 
