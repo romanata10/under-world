@@ -935,19 +935,8 @@ public final class ModBlocks {
                     .lightLevel(s -> 13)
                     .sound(SoundType.GLASS)));
 
-    // v2.14.0: the star, the sky spring, and the portals of the three new dimensions
-    public static final RegistryObject<Block> STAR_LIGHT = BLOCKS.register("star_light",
-            () -> new com.underworld.mod.block.StarBlock(BlockBehaviour.Properties.of()
-                    .mapColor(MapColor.SNOW)
-                    .noCollission()
-                    .noOcclusion()
-                    .isViewBlocking((state, level, pos) -> false)
-                    .isSuffocating((state, level, pos) -> false)
-                    .instabreak()
-                    .lightLevel(s -> 14)
-                    .noLootTable()
-                    .sound(SoundType.AMETHYST)));
-
+    // v2.14.0: the sky spring and the portals of the three new dimensions
+    // (the star is an entity now - see ModEntities.STAR - not a block)
     public static final RegistryObject<Block> SKY_SPRING = BLOCKS.register("sky_spring",
             () -> new com.underworld.mod.block.SkySpringBlock(BlockBehaviour.Properties.of()
                     .mapColor(MapColor.WATER)
@@ -1019,6 +1008,70 @@ public final class ModBlocks {
                     .mapColor(MapColor.COLOR_BLUE)
                     .strength(1.2F)
                     .sound(SoundType.WOOL)));
+
+    // v2.15.0: the field of "house in plains", rebuilt from the reference photo
+    public static final RegistryObject<Block> FIELD_GRASS = BLOCKS.register("field_grass",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.GRASS)
+                    .strength(0.6F)
+                    .sound(SoundType.GRASS)));
+
+    public static final RegistryObject<Block> FIELD_FURROW = BLOCKS.register("field_furrow",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.GRASS)
+                    .strength(0.6F)
+                    .sound(SoundType.GRASS)));
+
+    public static final RegistryObject<Block> FIELD_DIRT = BLOCKS.register("field_dirt",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.DIRT)
+                    .strength(0.6F)
+                    .sound(SoundType.GRAVEL)));
+
+    public static final RegistryObject<Block> FIELD_TRACK = BLOCKS.register("field_track",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.DIRT)
+                    .strength(0.7F)
+                    .sound(SoundType.GRAVEL)));
+
+    // Sky House, rebuilt from the reference corridor: cream walls, blue carpet, tiled ceiling
+    public static final RegistryObject<Block> SKY_HOUSE_CEILING = BLOCKS.register("sky_house_ceiling",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(1.4F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> SKY_HOUSE_WINDOW = BLOCKS.register("sky_house_window",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .strength(0.4F)
+                    .lightLevel(s -> 10)
+                    .sound(SoundType.GLASS)));
+
+    // Teleporter: the red slab staircase floating in the clouds, with its checkerboard landings
+    public static final RegistryObject<Block> TELEPORTER_STEP = BLOCKS.register("teleporter_step",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.NETHER)
+                    .strength(1.6F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> TELEPORTER_STEP_SIDE = BLOCKS.register("teleporter_step_side",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.NETHER)
+                    .strength(1.6F)
+                    .sound(SoundType.WOOD)));
+
+    public static final RegistryObject<Block> TELEPORTER_CHECKER_WHITE = BLOCKS.register("teleporter_checker_white",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.SNOW)
+                    .strength(1.2F)
+                    .sound(SoundType.STONE)));
+
+    public static final RegistryObject<Block> TELEPORTER_CHECKER_BLACK = BLOCKS.register("teleporter_checker_black",
+            () -> new Block(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(1.2F)
+                    .sound(SoundType.STONE)));
 
     public static final RegistryObject<Block> MOUNTAIN_GRASS_BLOCK = BLOCKS.register("mountain_grass_block",
             () -> new Block(BlockBehaviour.Properties.of()

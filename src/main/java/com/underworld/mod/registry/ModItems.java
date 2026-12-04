@@ -138,7 +138,19 @@ public final class ModItems {
     public static final RegistryObject<Item> TIME_PORTAL = blockItem("time_portal", ModBlocks.TIME_PORTAL);
 
     // v2.14.0 block items
-    public static final RegistryObject<Item> STAR_LIGHT = blockItem("star_light", ModBlocks.STAR_LIGHT);
+    public static final RegistryObject<Item> FIELD_GRASS = blockItem("field_grass", ModBlocks.FIELD_GRASS);
+    public static final RegistryObject<Item> FIELD_FURROW = blockItem("field_furrow", ModBlocks.FIELD_FURROW);
+    public static final RegistryObject<Item> FIELD_DIRT = blockItem("field_dirt", ModBlocks.FIELD_DIRT);
+    public static final RegistryObject<Item> FIELD_TRACK = blockItem("field_track", ModBlocks.FIELD_TRACK);
+    public static final RegistryObject<Item> SKY_HOUSE_CEILING = blockItem("sky_house_ceiling", ModBlocks.SKY_HOUSE_CEILING);
+    public static final RegistryObject<Item> SKY_HOUSE_WINDOW = blockItem("sky_house_window", ModBlocks.SKY_HOUSE_WINDOW);
+    public static final RegistryObject<Item> TELEPORTER_STEP = blockItem("teleporter_step", ModBlocks.TELEPORTER_STEP);
+    public static final RegistryObject<Item> TELEPORTER_STEP_SIDE =
+            blockItem("teleporter_step_side", ModBlocks.TELEPORTER_STEP_SIDE);
+    public static final RegistryObject<Item> TELEPORTER_CHECKER_WHITE =
+            blockItem("teleporter_checker_white", ModBlocks.TELEPORTER_CHECKER_WHITE);
+    public static final RegistryObject<Item> TELEPORTER_CHECKER_BLACK =
+            blockItem("teleporter_checker_black", ModBlocks.TELEPORTER_CHECKER_BLACK);
     public static final RegistryObject<Item> SKY_SPRING = blockItem("sky_spring", ModBlocks.SKY_SPRING);
     public static final RegistryObject<Item> HOUSE_IN_PLAINS_PORTAL =
             blockItem("house_in_plains_portal", ModBlocks.HOUSE_IN_PLAINS_PORTAL);
@@ -287,6 +299,10 @@ public final class ModItems {
     public static final RegistryObject<Item> SKY_EYE_SPAWN_EGG = ITEMS.register("sky_eye_spawn_egg",
             () -> new ForgeSpawnEggItem(ModEntities.SKY_EYE, 0xBFD9F2, 0x2A2530, new Item.Properties()));
 
+    /** v2.15.0: the star is an entity, so it gets a spawn egg like any other. */
+    public static final RegistryObject<Item> STAR_SPAWN_EGG = ITEMS.register("star_spawn_egg",
+            () -> new ForgeSpawnEggItem(ModEntities.STAR, 0xFFFDF0, 0xFFD84A, new Item.Properties()));
+
     public static final RegistryObject<CreativeModeTab> UNDER_WORLD_TAB = CREATIVE_TABS.register("under_world",
             () -> CreativeModeTab.builder()
                     .title(Component.translatable("itemGroup.under_world"))
@@ -320,11 +336,11 @@ public final class ModItems {
                         output.accept(WORKER_SPAWN_EGG.get());
                         output.accept(THE_EYES_SPAWN_EGG.get());
                         output.accept(SKY_EYE_SPAWN_EGG.get());
+                        output.accept(STAR_SPAWN_EGG.get());
                         output.accept(DISTORTED_SPIDER_EYE.get());
                         output.accept(EYE.get());
                         output.accept(DISTORTED_ENDER_PEARL.get());
                         // v2.14.0 blocks, right next to the items that belong to them
-                        output.accept(STAR_LIGHT.get());
                         output.accept(SKY_SPRING.get());
                         output.accept(HOUSE_IN_PLAINS_PORTAL.get());
                         output.accept(SKY_HOUSE_PORTAL.get());
@@ -333,6 +349,16 @@ public final class ModItems {
                         output.accept(SKY_HOUSE_WALL.get());
                         output.accept(SKY_HOUSE_CARPET.get());
                         output.accept(MOUNTAIN_GRASS_BLOCK.get());
+                        output.accept(FIELD_GRASS.get());
+                        output.accept(FIELD_FURROW.get());
+                        output.accept(FIELD_DIRT.get());
+                        output.accept(FIELD_TRACK.get());
+                        output.accept(SKY_HOUSE_CEILING.get());
+                        output.accept(SKY_HOUSE_WINDOW.get());
+                        output.accept(TELEPORTER_STEP.get());
+                        output.accept(TELEPORTER_STEP_SIDE.get());
+                        output.accept(TELEPORTER_CHECKER_WHITE.get());
+                        output.accept(TELEPORTER_CHECKER_BLACK.get());
                         output.accept(PLASTIC_BALLS_BUCKET.get());
 
                         output.accept(INFINITE_CAVES_PORTAL.get());
@@ -509,6 +535,7 @@ public final class ModItems {
             event.accept(WORKER_SPAWN_EGG.get());
             event.accept(THE_EYES_SPAWN_EGG.get());
             event.accept(SKY_EYE_SPAWN_EGG.get());
+            event.accept(STAR_SPAWN_EGG.get());
         }
     }
 }

@@ -8,7 +8,10 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** Endless Mountains — cold high-altitude haze. */
+/**
+ * Endless Mountains: the reference photograph's distance haze - a deep blue zenith, a violet
+ * band low down, and a washed olive-grey murk where the hills meet the sky.
+ */
 public class EndlessMountainsDimensionEffects extends DimensionSpecialEffects {
     public EndlessMountainsDimensionEffects() {
         super(192.0F, false, SkyType.NORMAL, false, false);
@@ -16,7 +19,7 @@ public class EndlessMountainsDimensionEffects extends DimensionSpecialEffects {
 
     @Override
     public Vec3 getBrightnessDependentFogColor(Vec3 color, float sunHeight) {
-        return new Vec3(0.72D, 0.80D, 0.92D);
+        return new Vec3(0.74D, 0.76D, 0.86D);
     }
 
     @Override

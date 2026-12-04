@@ -123,6 +123,7 @@ public final class ClientSetup {
         event.registerEntityRenderer(ModEntities.WORKER.get(), WorkerRenderer::new);
         event.registerEntityRenderer(ModEntities.THE_EYES.get(), TheEyesRenderer::new);
         event.registerEntityRenderer(ModEntities.SKY_EYE.get(), SkyEyeRenderer::new);
+        event.registerEntityRenderer(ModEntities.STAR.get(), com.underworld.mod.client.renderer.StarRenderer::new);
 
         event.registerBlockEntityRenderer(ModBlockEntities.FUN_FLOWER.get(), context -> new FunFlowerBlockRenderer());
         event.registerBlockEntityRenderer(ModBlockEntities.GLITCH_BLOCK.get(), GlitchBlockRenderer::new);

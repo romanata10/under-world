@@ -8,7 +8,10 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** Teleporter — the staircase floats in open, weightless sky. */
+/**
+ * Teleporter: the reference picture is bright, over-exposed cloud - a hard blue zenith, a
+ * blown-out white cumulus band around the horizon, and a warm glow where the sun is hiding.
+ */
 public class TeleporterDimensionEffects extends DimensionSpecialEffects {
     public TeleporterDimensionEffects() {
         super(192.0F, false, SkyType.NORMAL, false, false);
@@ -16,7 +19,7 @@ public class TeleporterDimensionEffects extends DimensionSpecialEffects {
 
     @Override
     public Vec3 getBrightnessDependentFogColor(Vec3 color, float sunHeight) {
-        return new Vec3(0.66D, 0.84D, 0.99D);
+        return new Vec3(0.93D, 0.94D, 0.96D);
     }
 
     @Override

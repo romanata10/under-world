@@ -217,15 +217,24 @@ public final class ModEntities {
     public static final RegistryObject<EntityType<com.underworld.mod.entity.TheEyesEntity>> THE_EYES =
             ENTITIES.register("the_eyes",
                     () -> EntityType.Builder.of(com.underworld.mod.entity.TheEyesEntity::new, MobCategory.AMBIENT)
-                            .sized(3.4F, 1.9F)
+                            .sized(7.0F, 3.6F)
                             .clientTrackingRange(64)
                             .updateInterval(2)
                             .build(UnderWorldMod.id("the_eyes").toString()));
 
+    /** v2.15.0: the star is an entity now, not a block. */
+    public static final RegistryObject<EntityType<com.underworld.mod.entity.StarEntity>> STAR =
+            ENTITIES.register("star",
+                    () -> EntityType.Builder.of(com.underworld.mod.entity.StarEntity::new, MobCategory.AMBIENT)
+                            .sized(0.75F, 0.75F)
+                            .clientTrackingRange(64)
+                            .updateInterval(2)
+                            .build(UnderWorldMod.id("star").toString()));
+
     public static final RegistryObject<EntityType<com.underworld.mod.entity.SkyEyeEntity>> SKY_EYE =
             ENTITIES.register("sky_eye",
                     () -> EntityType.Builder.of(com.underworld.mod.entity.SkyEyeEntity::new, MobCategory.AMBIENT)
-                            .sized(1.4F, 1.4F)
+                            .sized(1.7F, 1.7F)
                             .clientTrackingRange(24)
                             .updateInterval(2)
                             .build(UnderWorldMod.id("sky_eye").toString()));
@@ -261,5 +270,6 @@ public final class ModEntities {
         event.put(WORKER.get(), WorkerEntity.createAttributes().build());
         event.put(THE_EYES.get(), com.underworld.mod.entity.TheEyesEntity.watcherAttributes().build());
         event.put(SKY_EYE.get(), com.underworld.mod.entity.SkyEyeEntity.createAttributes().build());
+        event.put(STAR.get(), com.underworld.mod.entity.StarEntity.createAttributes().build());
     }
 }

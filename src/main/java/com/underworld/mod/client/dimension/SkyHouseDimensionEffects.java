@@ -8,7 +8,11 @@ import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
-/** Sky House — flat daylight, nothing to see but blue. */
+/**
+ * Sky House: the reference corridor is lit only by its ceiling panels and by the framed
+ * patches of blue sky on the walls, so the light is flat, white and shadowless, and the fog is
+ * the same pale blue as those framed photographs.
+ */
 public class SkyHouseDimensionEffects extends DimensionSpecialEffects {
     public SkyHouseDimensionEffects() {
         super(192.0F, false, SkyType.NORMAL, false, false);
@@ -16,7 +20,7 @@ public class SkyHouseDimensionEffects extends DimensionSpecialEffects {
 
     @Override
     public Vec3 getBrightnessDependentFogColor(Vec3 color, float sunHeight) {
-        return new Vec3(0.74D, 0.87D, 1.0D);
+        return new Vec3(0.55D, 0.75D, 0.95D);
     }
 
     @Override
@@ -27,7 +31,8 @@ public class SkyHouseDimensionEffects extends DimensionSpecialEffects {
     @Override
     public boolean renderClouds(ClientLevel level, int ticks, float partialTick, PoseStack poseStack,
                                 double camX, double camY, double camZ, Matrix4f projectionMatrix) {
-        return true;
+        // no vanilla clouds: the only sky in here is the framed picture on the wall
+        return false;
     }
 
     @Override
