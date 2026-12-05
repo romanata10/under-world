@@ -160,6 +160,12 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> WIN7_DING = register("win7_ding");
     public static final RegistryObject<SoundEvent> WIN7_TADA = register("win7_tada");
 
+    // v2.18.3: one event per scare, so nothing can be missing at play time
+    public static final RegistryObject<SoundEvent> SCARE_NOTEPAD = register("scare_notepad");
+    public static final RegistryObject<SoundEvent> SCARE_ERRORS = register("scare_errors");
+    public static final RegistryObject<SoundEvent> SCARE_GO_AWAY = register("scare_go_away");
+    public static final RegistryObject<SoundEvent> SCARE_HELLO = register("scare_hello");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> register(String name) {

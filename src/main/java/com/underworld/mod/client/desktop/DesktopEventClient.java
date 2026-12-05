@@ -83,7 +83,7 @@ public final class DesktopEventClient {
     /**
      * Fires a scare from this client only - no packet, no permission, no server.
      *
-     * <p>This is what the panel and the {@code /scares} command use. It exists because the server
+     * <p>This is what the wiki play button uses. It exists because the server
      * path needs a server that has the mod and a player with permission level 2: in a fresh single
      * player world with cheats off, {@code /underworld trigger} does not even exist. The panel is
      * for the person who wants to see what the mod does.
@@ -99,26 +99,22 @@ public final class DesktopEventClient {
         begin(event, durationTicks, payload);
     }
 
-    /** Called on the client thread from the packet handler and from the panel. */
+    /** Called on the client thread from the packet handler and from the wiki. */
     public static void begin(int event, int durationTicks, String payload) {
         stop();
-        // The panel is the only way to see these events in a single player world, so the config
-        // gate must never silently eat a request that came from the player directly.
         if (!com.underworld.mod.config.UnderWorldConfigHolder.isDesktopScaresEnabled()) {
             com.underworld.mod.UnderWorldMod.LOGGER.info(
                     "[under_world] desktop scares are switched off in under_world-client.toml; "
                             + "ignoring scare {}", event);
-            lastFailure = "desktop scares are off in the client config";
+            lastFailure = "desktop scares are off in under_world-client.toml";
             return;
         }
         Active next = new Active(event, durationTicks, payload == null ? "" : payload);
         if (!openWindow(next)) {
-            // No monitor. Loud in the log, silent in the game: better than a window inside the
-            // game pretending to be the desktop.
             com.underworld.mod.UnderWorldMod.LOGGER.warn(
-                    "[under_world] desktop scare {} dropped: no usable display", event);
+                    "[under_world] desktop scare {} dropped: {}", event, lastFailure);
             if (lastFailure.isEmpty()) {
-                lastFailure = "no usable display (see the log for the reason)";
+                lastFailure = "no usable display";
             }
             return;
         }
@@ -131,6 +127,7 @@ public final class DesktopEventClient {
         // the headless bypass has to happen before AWT classes are touched
         DesktopSurface.bypassHeadless();
         if (!DesktopSurface.available()) {
+            lastFailure = DesktopSurface.describe();
             return false;
         }
         try {
@@ -156,6 +153,7 @@ public final class DesktopEventClient {
         } catch (Throwable t) {
             com.underworld.mod.UnderWorldMod.LOGGER.warn(
                     "[under_world] desktop scare window failed: {}", t.toString());
+            lastFailure = t.getClass().getSimpleName() + ": " + t.getMessage();
             a.window = null;
             a.windowUp = false;
             return false;
@@ -178,14 +176,11 @@ public final class DesktopEventClient {
 
     private static void playStartSound(Active a) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null) {
-            return;
-        }
         var sound = switch (a.event) {
-            case DesktopEventPacket.NOTEPAD -> ModSounds.WIN7_NOTIFICATION.get();
-            case DesktopEventPacket.ERROR_STORM -> ModSounds.WIN7_ERROR.get();
-            case DesktopEventPacket.GO_AWAY -> ModSounds.WIN7_DING.get();
-            case DesktopEventPacket.HELLO -> ModSounds.WIN7_TADA.get();
+            case DesktopEventPacket.NOTEPAD -> ModSounds.SCARE_NOTEPAD.get();
+            case DesktopEventPacket.ERROR_STORM -> ModSounds.SCARE_ERRORS.get();
+            case DesktopEventPacket.GO_AWAY -> ModSounds.SCARE_GO_AWAY.get();
+            case DesktopEventPacket.HELLO -> ModSounds.SCARE_HELLO.get();
             default -> null;
         };
         if (sound != null) {
@@ -194,11 +189,23 @@ public final class DesktopEventClient {
     }
 
     private static void play(Minecraft mc, net.minecraft.sounds.SoundEvent sound, float volume) {
-        if (mc.level == null || mc.player == null) {
+        if (sound == null) {
             return;
         }
-        mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(), sound,
-                SoundSource.MASTER, volume, 1.0F, false);
+        try {
+            if (mc.level != null && mc.player != null) {
+                mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
+                        sound, SoundSource.MASTER, volume, 1.0F, false);
+            } else if (mc.getSoundManager() != null) {
+                // no world (the wiki can be open from the main menu): play it straight at the
+                // listener, with no position at all
+                mc.getSoundManager().play(
+                        net.minecraft.client.resources.sounds.SimpleSoundInstance
+                                .forUI(sound, 1.0F));
+            }
+        } catch (Throwable ignored) {
+            // a sound must never take the event down
+        }
     }
 
     /** Called once a client tick. */
@@ -210,7 +217,7 @@ public final class DesktopEventClient {
         a.ticksAlive++;
         if (a.event == DesktopEventPacket.GO_AWAY && a.ticksAlive % 7 == 0) {
             // the ding keeps repeating over itself for the whole four seconds
-            play(Minecraft.getInstance(), ModSounds.WIN7_DING.get(), 1.1F);
+            play(Minecraft.getInstance(), ModSounds.SCARE_GO_AWAY.get(), 1.1F);
         }
         if (a.ticksAlive > a.durationTicks) {
             stop();
