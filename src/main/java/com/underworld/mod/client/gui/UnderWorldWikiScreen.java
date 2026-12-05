@@ -330,6 +330,8 @@ public class UnderWorldWikiScreen extends Screen {
             if (!state.isEmpty()) {
                 g.drawString(this.font, state, 12, 30, 0xFFFFB86B);
             }
+            g.drawString(this.font, com.underworld.mod.client.desktop.DesktopEventClient
+                    .machineLine(), 12, 42, 0xFF7F8CA0);
         }
 
         int margin = 12;

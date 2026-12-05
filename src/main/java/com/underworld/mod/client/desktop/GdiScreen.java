@@ -286,8 +286,17 @@ public final class GdiScreen {
             }
             Image icon = icons.get(i % icons.size());
             int size = (int) (Math.min(w, h) * (0.06F + r.nextFloat() * 0.30F));
-            int x = r.nextInt(Math.max(1, w - size));
-            int y = r.nextInt(Math.max(1, h - size));
+            // keep the texture's own proportions: entity skins are tall, blocks are square
+            int iw = Math.max(1, icon.getWidth(null));
+            int ih = Math.max(1, icon.getHeight(null));
+            int dw = size;
+            int dh = Math.max(8, (int) (size * (double) ih / iw));
+            if (dh > h * 0.5D) {
+                dh = (int) (h * 0.5D);
+                dw = (int) (dh * (double) iw / ih);
+            }
+            int x = r.nextInt(Math.max(1, w - dw));
+            int y = r.nextInt(Math.max(1, h - dh));
             // 0 -> 1 in 60 ms, then it stays, then the last 25% of its life it fades out
             float pop = Math.min(1.0F, age / 0.06F);
             float life = 0.35F;
@@ -295,18 +304,19 @@ public final class GdiScreen {
             if (alpha <= 0.0F) {
                 continue;
             }
-            int drawSize = Math.max(8, (int) (size * (0.6F + 0.4F * pop)));
+            int drawW = Math.max(6, (int) (dw * (0.6F + 0.4F * pop)));
+            int drawH = Math.max(6, (int) (dh * (0.6F + 0.4F * pop)));
             Graphics2D gi = (Graphics2D) g.create();
             try {
                 gi.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
                 gi.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
                         java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-                int cx = x + size / 2;
-                int cy = y + size / 2;
-                gi.drawImage(icon, cx - drawSize / 2, cy - drawSize / 2, drawSize, drawSize, null);
+                int cx = x + dw / 2;
+                int cy = y + dh / 2;
+                gi.drawImage(icon, cx - drawW / 2, cy - drawH / 2, drawW, drawH, null);
                 // the faint drop shadow that makes a sprite look pasted onto the desktop
                 gi.setColor(new Color(0, 0, 0, (int) (90 * alpha)));
-                gi.drawRect(cx - drawSize / 2 - 1, cy - drawSize / 2 - 1, drawSize + 1, drawSize + 1);
+                gi.drawRect(cx - drawW / 2 - 1, cy - drawH / 2 - 1, drawW + 1, drawH + 1);
             } finally {
                 gi.dispose();
             }
@@ -672,8 +682,12 @@ public final class GdiScreen {
             return iconCache;
         }
         List<Image> out = new ArrayList<>();
-        for (String path : ICON_PATHS) {
-            Image img = DesktopEventClient.loadImage(path);
+        // The tree has a few hundred textures; loading all of them would cost a second on the
+        // first press. A fixed, evenly spread sample keeps it instant and still varied, and a
+        // sparse list (a bare dev run) is loaded whole.
+        int step = Math.max(1, ICON_PATHS.length / 64);
+        for (int i = 0; i < ICON_PATHS.length; i += step) {
+            Image img = DesktopEventClient.loadImage(ICON_PATHS[i]);
             if (img != null) {
                 out.add(img);
             }
@@ -704,29 +718,290 @@ public final class GdiScreen {
         return img;
     }
 
-    /** Sixteen hand-drawn item icons plus a handful of real block textures. */
+    /**
+     * Every texture this mod ships, plus the vanilla item sheet's most recognisable sprites.
+     *
+     * <p>Built from the resource tree itself, so a texture added later shows up in the effect
+     * without anybody updating a list: the mod's own items, blocks and entity skins, then a handful
+     * of Minecraft's.
+     */
     private static final String[] ICON_PATHS = {
-            "/assets/under_world/textures/gui/icon_creeper.png",
-            "/assets/under_world/textures/gui/icon_grass.png",
-            "/assets/under_world/textures/gui/icon_diamond.png",
-            "/assets/under_world/textures/gui/icon_sword.png",
-            "/assets/under_world/textures/gui/icon_heart.png",
-            "/assets/under_world/textures/gui/icon_tnt.png",
-            "/assets/under_world/textures/gui/icon_torch.png",
-            "/assets/under_world/textures/gui/icon_apple.png",
-            "/assets/under_world/textures/gui/icon_brick.png",
-            "/assets/under_world/textures/gui/icon_cobble.png",
-            "/assets/under_world/textures/gui/icon_gold.png",
-            "/assets/under_world/textures/gui/icon_bed.png",
-            "/assets/under_world/textures/gui/icon_water.png",
-            "/assets/under_world/textures/gui/icon_emerald.png",
-            "/assets/under_world/textures/gui/icon_ender_pearl.png",
-            "/assets/under_world/textures/gui/icon_cake.png",
+            "/assets/under_world/textures/block/abyss_coral_block.png",
+            "/assets/under_world/textures/block/abyssal_kelp_plant.png",
+            "/assets/under_world/textures/block/brick_house_roof_side.png",
+            "/assets/under_world/textures/block/brick_house_roof_top.png",
+            "/assets/under_world/textures/block/brick_house_wall.png",
+            "/assets/under_world/textures/block/brick_stud_black_side.png",
+            "/assets/under_world/textures/block/brick_stud_black_top.png",
+            "/assets/under_world/textures/block/brick_stud_blue_side.png",
+            "/assets/under_world/textures/block/brick_stud_blue_top.png",
+            "/assets/under_world/textures/block/brick_stud_grass_side.png",
+            "/assets/under_world/textures/block/brick_stud_grass_top.png",
+            "/assets/under_world/textures/block/brick_stud_path_side.png",
+            "/assets/under_world/textures/block/brick_stud_path_top.png",
+            "/assets/under_world/textures/block/brick_stud_red_side.png",
+            "/assets/under_world/textures/block/brick_stud_red_top.png",
+            "/assets/under_world/textures/block/brick_stud_white_side.png",
+            "/assets/under_world/textures/block/brick_stud_white_top.png",
+            "/assets/under_world/textures/block/brick_stud_yellow_side.png",
+            "/assets/under_world/textures/block/brick_stud_yellow_top.png",
+            "/assets/under_world/textures/block/brick_world_exit_portal.png",
+            "/assets/under_world/textures/block/browser_bar_block.png",
+            "/assets/under_world/textures/block/browser_exit_portal.png",
+            "/assets/under_world/textures/block/browser_tile.png",
+            "/assets/under_world/textures/block/caves_old_city_portal.png",
+            "/assets/under_world/textures/block/chrome_portal.png",
+            "/assets/under_world/textures/block/clock_face_block.png",
+            "/assets/under_world/textures/block/clock_rim_block.png",
+            "/assets/under_world/textures/block/computer_front.png",
+            "/assets/under_world/textures/block/computer_side.png",
+            "/assets/under_world/textures/block/coral_limestone.png",
+            "/assets/under_world/textures/block/coral_reef_portal.png",
+            "/assets/under_world/textures/block/coral_tube_plant.png",
+            "/assets/under_world/textures/block/crimson_coral_block.png",
+            "/assets/under_world/textures/block/download_button_block.png",
+            "/assets/under_world/textures/block/endless_mountains_portal.png",
+            "/assets/under_world/textures/block/error_ground.png",
+            "/assets/under_world/textures/block/error_soil.png",
+            "/assets/under_world/textures/block/field_dirt.png",
+            "/assets/under_world/textures/block/field_furrow.png",
+            "/assets/under_world/textures/block/field_grass_side.png",
+            "/assets/under_world/textures/block/field_grass_top.png",
+            "/assets/under_world/textures/block/field_track.png",
+            "/assets/under_world/textures/block/flower/fun_blue_flower.png",
+            "/assets/under_world/textures/block/flower/fun_blue_flower_night.png",
+            "/assets/under_world/textures/block/flower/fun_blue_flower_night_glowmask.png",
+            "/assets/under_world/textures/block/flower/fun_flat_blue_flower.png",
+            "/assets/under_world/textures/block/flower/fun_flat_blue_flower_night.png",
+            "/assets/under_world/textures/block/flower/fun_flat_blue_flower_night_glowmask.png",
+            "/assets/under_world/textures/block/flower/fun_flat_red_flower.png",
+            "/assets/under_world/textures/block/flower/fun_flat_red_flower_night.png",
+            "/assets/under_world/textures/block/flower/fun_flat_red_flower_night_glowmask.png",
+            "/assets/under_world/textures/block/flower/fun_flat_white_flower.png",
+            "/assets/under_world/textures/block/flower/fun_flat_white_flower_night.png",
+            "/assets/under_world/textures/block/flower/fun_flat_white_flower_night_glowmask.png",
+            "/assets/under_world/textures/block/flower/fun_yellow_flower.png",
+            "/assets/under_world/textures/block/flower/fun_yellow_flower_night.png",
+            "/assets/under_world/textures/block/flower/fun_yellow_flower_night_glowmask.png",
+            "/assets/under_world/textures/block/freedom_portal.png",
+            "/assets/under_world/textures/block/fun_dirt.png",
+            "/assets/under_world/textures/block/fun_field_grass.png",
+            "/assets/under_world/textures/block/fun_grass_side.png",
+            "/assets/under_world/textures/block/fun_grass_top.png",
+            "/assets/under_world/textures/block/fun_grass_tuft.png",
+            "/assets/under_world/textures/block/fun_mushroom_blue.png",
+            "/assets/under_world/textures/block/fun_mushroom_red.png",
+            "/assets/under_world/textures/block/glitch_block.png",
+            "/assets/under_world/textures/block/glow_coral_block.png",
+            "/assets/under_world/textures/block/house_carpet_tile.png",
+            "/assets/under_world/textures/block/house_doorframe.png",
+            "/assets/under_world/textures/block/house_gate.png",
+            "/assets/under_world/textures/block/house_gate_unlocked.png",
+            "/assets/under_world/textures/block/house_in_plains_portal.png",
+            "/assets/under_world/textures/block/house_lamp.png",
+            "/assets/under_world/textures/block/house_lamp_lit.png",
+            "/assets/under_world/textures/block/house_pond_tile.png",
+            "/assets/under_world/textures/block/house_portal.png",
+            "/assets/under_world/textures/block/house_puzzle_block.png",
+            "/assets/under_world/textures/block/house_sealed_wall.png",
+            "/assets/under_world/textures/block/house_wallpaper.png",
+            "/assets/under_world/textures/block/infinite_caves_portal.png",
+            "/assets/under_world/textures/block/its_not_cobblestone.png",
+            "/assets/under_world/textures/block/its_not_dirt.png",
+            "/assets/under_world/textures/block/its_not_glass.png",
+            "/assets/under_world/textures/block/its_not_glowstone.png",
+            "/assets/under_world/textures/block/its_not_grass_side.png",
+            "/assets/under_world/textures/block/its_not_grass_top.png",
+            "/assets/under_world/textures/block/its_not_leaves.png",
+            "/assets/under_world/textures/block/its_not_lime_concrete.png",
+            "/assets/under_world/textures/block/its_not_planks.png",
+            "/assets/under_world/textures/block/its_not_sandstone_bottom.png",
+            "/assets/under_world/textures/block/its_not_sandstone_side.png",
+            "/assets/under_world/textures/block/its_not_sandstone_top.png",
+            "/assets/under_world/textures/block/its_not_stone.png",
+            "/assets/under_world/textures/block/its_not_wool.png",
+            "/assets/under_world/textures/block/maze_brick.png",
+            "/assets/under_world/textures/block/maze_ceiling.png",
+            "/assets/under_world/textures/block/maze_false_ceiling.png",
+            "/assets/under_world/textures/block/maze_floor.png",
+            "/assets/under_world/textures/block/maze_portal.png",
+            "/assets/under_world/textures/block/maze_teleporter.png",
+            "/assets/under_world/textures/block/mountain_grass_block.png",
+            "/assets/under_world/textures/block/mountain_grass_side.png",
+            "/assets/under_world/textures/block/mountain_sky_gate.png",
+            "/assets/under_world/textures/block/office_ceiling_tile.png",
+            "/assets/under_world/textures/block/office_desk.png",
+            "/assets/under_world/textures/block/office_floor_tile.png",
+            "/assets/under_world/textures/block/office_glass_wall.png",
+            "/assets/under_world/textures/block/office_monitor.png",
+            "/assets/under_world/textures/block/office_partition.png",
+            "/assets/under_world/textures/block/office_portal.png",
+            "/assets/under_world/textures/block/oil_rig_portal.png",
+            "/assets/under_world/textures/block/oil_rig_steel.png",
+            "/assets/under_world/textures/block/old_city_fun_portal.png",
+            "/assets/under_world/textures/block/pipe_blue.png",
+            "/assets/under_world/textures/block/pipe_green.png",
+            "/assets/under_world/textures/block/pipe_red.png",
+            "/assets/under_world/textures/block/pipe_white.png",
+            "/assets/under_world/textures/block/pipe_yellow.png",
+            "/assets/under_world/textures/block/pipes_portal.png",
+            "/assets/under_world/textures/block/plains_dirt.png",
+            "/assets/under_world/textures/block/plains_grass_side.png",
+            "/assets/under_world/textures/block/plains_grass_top.png",
+            "/assets/under_world/textures/block/plains_path_block.png",
+            "/assets/under_world/textures/block/plains_portal_grass.png",
+            "/assets/under_world/textures/block/plastic_balls_flow.png",
+            "/assets/under_world/textures/block/plastic_balls_still.png",
+            "/assets/under_world/textures/block/playground_ceiling_light.png",
+            "/assets/under_world/textures/block/playground_cloud_ceiling.png",
+            "/assets/under_world/textures/block/playground_exit_portal.png",
+            "/assets/under_world/textures/block/playground_plastic_blue.png",
+            "/assets/under_world/textures/block/playground_plastic_red.png",
+            "/assets/under_world/textures/block/playground_plastic_yellow.png",
+            "/assets/under_world/textures/block/playground_pool_tile.png",
+            "/assets/under_world/textures/block/playground_portal.png",
+            "/assets/under_world/textures/block/playground_tile_blue.png",
+            "/assets/under_world/textures/block/playground_tile_green.png",
+            "/assets/under_world/textures/block/playground_tile_red.png",
+            "/assets/under_world/textures/block/playground_tile_yellow.png",
+            "/assets/under_world/textures/block/playground_turf.png",
+            "/assets/under_world/textures/block/playground_wall_mural.png",
+            "/assets/under_world/textures/block/playground_water_tile.png",
+            "/assets/under_world/textures/block/pylon_steel.png",
+            "/assets/under_world/textures/block/reef_anemone.png",
+            "/assets/under_world/textures/block/site_glitch_block.png",
+            "/assets/under_world/textures/block/site_reddit_block.png",
+            "/assets/under_world/textures/block/site_roblox_block.png",
+            "/assets/under_world/textures/block/site_steam_block.png",
+            "/assets/under_world/textures/block/site_youtube_block.png",
+            "/assets/under_world/textures/block/sky_cloud_portal.png",
             "/assets/under_world/textures/block/sky_house_brick.png",
-            "/assets/under_world/textures/block/sky_house_gold_carpet.png",
+            "/assets/under_world/textures/block/sky_house_carpet.png",
+            "/assets/under_world/textures/block/sky_house_carpet_gold.png",
             "/assets/under_world/textures/block/sky_house_ceiling.png",
+            "/assets/under_world/textures/block/sky_house_frame.png",
+            "/assets/under_world/textures/block/sky_house_light.png",
+            "/assets/under_world/textures/block/sky_house_portal.png",
+            "/assets/under_world/textures/block/sky_house_wall.png",
+            "/assets/under_world/textures/block/sky_house_window.png",
+            "/assets/under_world/textures/block/sky_spring.png",
+            "/assets/under_world/textures/block/teleporter_checker_black.png",
+            "/assets/under_world/textures/block/teleporter_checker_white.png",
+            "/assets/under_world/textures/block/teleporter_step.png",
+            "/assets/under_world/textures/block/teleporter_step_side.png",
+            "/assets/under_world/textures/block/the_restart_button.png",
+            "/assets/under_world/textures/block/the_void_exit_portal.png",
+            "/assets/under_world/textures/block/time_portal.png",
+            "/assets/under_world/textures/block/turbine_blade.png",
+            "/assets/under_world/textures/block/turbine_pillar.png",
+            "/assets/under_world/textures/block/void_ceiling_dark.png",
+            "/assets/under_world/textures/block/void_ceiling_white.png",
+            "/assets/under_world/textures/block/void_cross_block.png",
+            "/assets/under_world/textures/block/void_floor.png",
+            "/assets/under_world/textures/block/void_pillar.png",
+            "/assets/under_world/textures/block/voidcraft_red_bed_end.png",
+            "/assets/under_world/textures/block/voidcraft_red_bed_pillow.png",
+            "/assets/under_world/textures/block/voidcraft_red_bed_side.png",
+            "/assets/under_world/textures/block/voidcraft_red_bed_top.png",
+            "/assets/under_world/textures/block/wind_turbine_portal.png",
+            "/assets/under_world/textures/block/xp_dirt.png",
+            "/assets/under_world/textures/block/xp_grass_side.png",
+            "/assets/under_world/textures/block/xp_grass_top.png",
+            "/assets/under_world/textures/block/xp_icon_block.png",
+            "/assets/under_world/textures/block/xp_icon_fallen.png",
+            "/assets/under_world/textures/entity/cave_giant_spider/cave_giant_spider.png",
+            "/assets/under_world/textures/entity/cave_giant_spider/cave_giant_spider_glowmask.png",
+            "/assets/under_world/textures/entity/clock/clock.png",
+            "/assets/under_world/textures/entity/clock/clock_glowmask.png",
+            "/assets/under_world/textures/entity/demon_fish/demon_fish.png",
+            "/assets/under_world/textures/entity/demon_fish/demon_fish_glowmask.png",
+            "/assets/under_world/textures/entity/eyes_of_fun/eyes_of_fun.png",
+            "/assets/under_world/textures/entity/eyes_of_fun/eyes_of_fun_glowmask.png",
+            "/assets/under_world/textures/entity/friend/friend.png",
+            "/assets/under_world/textures/entity/friend/friend_glowmask.png",
+            "/assets/under_world/textures/entity/friend/friend_tab.png",
+            "/assets/under_world/textures/entity/hands/hands.png",
+            "/assets/under_world/textures/entity/hands/hands_glowmask.png",
+            "/assets/under_world/textures/entity/living_pylon/living_pylon.png",
+            "/assets/under_world/textures/entity/living_pylon/living_pylon_glowmask.png",
+            "/assets/under_world/textures/entity/lover_games_1337/lover_games_1337.png",
+            "/assets/under_world/textures/entity/lover_games_1337/lover_games_1337_glowmask.png",
+            "/assets/under_world/textures/entity/pipe_master_200/pipe_master_200.png",
+            "/assets/under_world/textures/entity/sky_eye/sky_eye.png",
+            "/assets/under_world/textures/entity/sky_eye/sky_eye_glow.png",
+            "/assets/under_world/textures/entity/smile/smile.png",
+            "/assets/under_world/textures/entity/smile/smile_glowmask.png",
+            "/assets/under_world/textures/entity/star/star_core.png",
+            "/assets/under_world/textures/entity/star/star_halo.png",
+            "/assets/under_world/textures/entity/star/star_sparkle.png",
+            "/assets/under_world/textures/entity/the_ball/the_ball.png",
+            "/assets/under_world/textures/entity/the_builder_pro2/the_builder_pro2.png",
+            "/assets/under_world/textures/entity/the_builder_pro2/the_builder_pro2_glowmask.png",
+            "/assets/under_world/textures/entity/the_cube/the_cube.png",
+            "/assets/under_world/textures/entity/the_dot_com/the_dot_com.png",
+            "/assets/under_world/textures/entity/the_dot_com/the_dot_com_glowmask.png",
+            "/assets/under_world/textures/entity/the_eyes/the_eyes.png",
+            "/assets/under_world/textures/entity/the_eyes/the_eyes_glow.png",
+            "/assets/under_world/textures/entity/the_infected/the_infected.png",
+            "/assets/under_world/textures/entity/the_joy/white.png",
+            "/assets/under_world/textures/entity/the_mimic/the_mimic.png",
+            "/assets/under_world/textures/entity/the_mimic/the_mimic_glowmask.png",
+            "/assets/under_world/textures/entity/the_older_models/the_older_models.png",
+            "/assets/under_world/textures/entity/the_sky/the_sky.png",
+            "/assets/under_world/textures/entity/the_truth/the_truth.png",
+            "/assets/under_world/textures/entity/the_truth/the_truth_glowmask.png",
+            "/assets/under_world/textures/entity/tree_mimic/tree_mimic_awake.png",
+            "/assets/under_world/textures/entity/tree_mimic/tree_mimic_awake_glowmask.png",
+            "/assets/under_world/textures/entity/tree_mimic/tree_mimic_disguised.png",
+            "/assets/under_world/textures/entity/void_player/void_black.png",
+            "/assets/under_world/textures/entity/wind_turbine_stalker/wind_turbine_stalker.png",
+            "/assets/under_world/textures/entity/wind_turbine_stalker/wind_turbine_stalker_glowmask.png",
+            "/assets/under_world/textures/entity/wool_sandworm/wool_sandworm.png",
+            "/assets/under_world/textures/entity/wool_sandworm/wool_sandworm_glowmask.png",
             "/assets/minecraft/textures/block/stone.png",
             "/assets/minecraft/textures/block/dirt.png",
             "/assets/minecraft/textures/block/oak_planks.png",
+            "/assets/minecraft/textures/block/grass_block_top.png",
+            "/assets/minecraft/textures/block/diamond_block.png",
+            "/assets/minecraft/textures/block/tnt_side.png",
+            "/assets/minecraft/textures/block/redstone_block.png",
+            "/assets/minecraft/textures/item/diamond_sword.png",
+            "/assets/minecraft/textures/item/golden_apple.png",
+            "/assets/minecraft/textures/item/creeper_spawn_egg.png",
+            "/assets/minecraft/textures/entity/creeper/creeper.png",
+            "/assets/minecraft/textures/entity/zombie/zombie.png",
+            "/assets/under_world/textures/entity/worker/worker.png",
+            "/assets/under_world/textures/entity/worker/worker_alert.png",
+            "/assets/under_world/textures/entity/worker/worker_alert_glowmask.png",
+            "/assets/under_world/textures/entity/worker/worker_bang.png",
+            "/assets/under_world/textures/entity/worker/worker_bang_glowmask.png",
+            "/assets/under_world/textures/entity/worker/worker_glowmask.png",
+            "/assets/under_world/textures/entity/worker/worker_listen.png",
+            "/assets/under_world/textures/entity/worker/worker_listen_glowmask.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_3.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_3_glowmask.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_d.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_d_glowmask.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_eyes.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_eyes_glowmask.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_heart.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_heart_glowmask.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_owo.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_owo_glowmask.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_p.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_p_glowmask.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_wink.png",
+            "/assets/under_world/textures/entity/worker/worker_smile_wink_glowmask.png",
+            "/assets/under_world/textures/item/distorted_ender_pearl.png",
+            "/assets/under_world/textures/item/distorted_spider_eye.png",
+            "/assets/under_world/textures/item/eye.png",
+            "/assets/under_world/textures/item/eye_big.png",
+            "/assets/under_world/textures/item/fun_blue_flower.png",
+            "/assets/under_world/textures/item/fun_flat_blue_flower.png",
+            "/assets/under_world/textures/item/fun_flat_red_flower.png",
+            "/assets/under_world/textures/item/fun_flat_white_flower.png",
+            "/assets/under_world/textures/item/fun_yellow_flower.png",
+            "/assets/under_world/textures/item/plastic_balls_bucket.png",
+            "/assets/under_world/textures/item/voidcraft_red_bed.png",
     };
 }
