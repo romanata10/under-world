@@ -170,10 +170,5 @@ public final class ClientSetup {
         event.registerAboveAll("the_cube_censor", TheCubeCensorOverlay::render);
         event.registerAboveAll("disguise_sense_overlay", DisguiseSenseClientHandler::renderHud);
         event.registerAboveAll("flash_overlay", FlashOverlay::render);
-        // the desktop scares paint over literally everything when they cannot use the monitor
-        event.registerAboveAll("desktop_scare_overlay",
-                com.underworld.mod.client.desktop.GdiEffects::renderOverlay);
-        event.registerAboveAll("desktop_window_overlay",
-                com.underworld.mod.client.desktop.DesktopWindowsOverlay::render);
     }
 }

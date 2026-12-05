@@ -1,37 +1,41 @@
-# Under World (`under_world`) — v2.18.0
+# Under World (`under_world`) — v2.18.1
 
 A Minecraft **1.20.1 Forge** psychological & analog Dreamcore horror mod inspired by *The Broken Script*, built with **GeckoLib 4**, **Fzzy Config**, **Configured**, and full multiplayer server/client synchronization.
 
-## What's New in v2.18.0
+## What's New in v2.18.1
 
-This one is about scares that leave the game.
+The 2.18.0 desktop scares redone the way they were asked for: **everything on the whole monitor, nothing inside the Minecraft window**, and the two window pictures **inserted as they are** instead of being redrawn.
 
-### Desktop scares
-Every effect below fires on the client and, when the desktop allows it, paints **outside Minecraft on the whole monitor** through a layered, non-focusable, click-through window: the game keeps focus, the mouse is never captured, and there is no taskbar entry. If no window can be made (headless JVM, locked-down display, no compositor) the very same effect is drawn over the game screen instead, so an event can never silently do nothing.
+### The desktop, not a rectangle in the game
+A layered `JWindow` is stretched over **every monitor at once** (the union of all screen devices), undecorated, absent from the taskbar, and created with `setFocusableWindowState(false)` + `setAutoRequestFocus(false)`, so Minecraft keeps the keyboard and the mouse for the entire event.
 
-`under_world-client.toml` has a new switch, `client.desktopScares`, to keep everything inside the game window.
+`java.awt.headless` is **bypassed before AWT is ever touched**: if the flag is set the mod clears it while `GraphicsEnvironment` is still unloaded, then proves the display is real with a `Robot` capture. There is no in-game twin any more — if there is no usable display the scare is dropped (and logged) instead of being painted inside the game window.
 
-### GDI effects — seven full-screen paintings
+### The seven GDI effects are applied to a photograph of your screen
+`Robot.createScreenCapture` grabs the monitor at the moment the effect starts — the game, the taskbar, every other window — and the effect is applied to **that image**. The tunnel really is your screen folding, the shatter really is your screen breaking.
+
 ```
-/underworld trigger gdi tunnel    the picture folds into a spiral tunnel
-/underworld trigger gdi melt      it melts into horizontal strips that slide and stretch
-/underworld trigger gdi invert    colours invert, with magenta/green scan bands
-/underworld trigger gdi icons     Minecraft items and blocks rain over everything
-/underworld trigger gdi rainbow   a full-screen wash cycling through the spectrum
-/underworld trigger gdi rotate    the whole screen spins
-/underworld trigger gdi shatter   it breaks into shards that fly outward
+/underworld trigger gdi tunnel    the whole screen folds back into itself and spirals in
+/underworld trigger gdi melt      it is cut into 90 strips that slide and stretch down
+/underworld trigger gdi invert    every pixel replaced by its negative, then burned + scanlined
+/underworld trigger gdi icons     Minecraft items and block textures rain over the desktop
+/underworld trigger gdi rainbow   hue-cycled bands and three enormous discs of pure colour
+/underworld trigger gdi rotate    the picture spins two full turns, corners filled
+/underworld trigger gdi shatter   it breaks into 54 shards that fly outwards over black
 ```
-Each lasts five seconds, each has an in-game twin built from plain rectangles and blits.
+Five seconds each.
 
-### Window scares — four Windows 7 windows
-All four come with the sounds you uploaded, converted to OGG for the game: `win7_notification`, `win7_error`, `win7_ding`, `win7_tada`.
+### Four events that leave the game
+The Windows 7 screenshots are **used as the pictures** — no redrawing, no pixel art, the exact images:
 
-- **`/underworld trigger notepad`** — a Notepad window (image-61 redrawn as a texture, no photo pixels) types `hello <player> this server is not for you please leave from this server` letter by letter, with the notification sound.
-- **`/underworld trigger error_storm`** — the `explorer.exe` / "System call failed." box of image-62, stamped over and over for nine seconds with the error sound, then all of them vanish at once.
-- **`/underworld trigger go_away`** — the screen goes dark red and drops, GO AWAY starts duplicating over itself, and the ding repeats for four seconds.
-- **`/underworld trigger hello`** — a small "hello" in the corner with the ta-da sound, and for four seconds the chat fills with fake players joining (`abcde123 joined the game`), ending with `im see you`. Nothing is added to the tab list — the joins are chat lines only.
+- **`/underworld trigger notepad`** — the Notepad screenshot up on the monitor, typing `hello <player> this server is not for you please leave from this server` into its page one letter every 70 ms, with `windows-7-notification-sound.mp3`.
+- **`/underworld trigger error_storm`** — the `explorer.exe` / "System call failed." screenshot stamped over the desktop, a new one every 300 ms up to 34, with `erro-win-7_3OFHeWK.mp3`; after nine seconds every box disappears in one frame.
+- **`/underworld trigger go_away`** — the desktop drained to dark red with the saturation pulled out, GO AWAY multiplying over itself, `windows-7-ding.mp3` repeating for four seconds, then everything clears until the next event.
+- **`/underworld trigger hello`** — a small "hello" in the corner with `tada-windows-7.mp3`, then four seconds of fake joins in chat (`qwrtb12 joined the game`) and finally `im see you`. Chat lines only: the tab list is never touched and no player object is created.
 
-All of it is in the wiki under **Desktop scares**, and the director fires them at most once per player every six minutes, three GDI effects to one window scare.
+Each takes an optional player argument: `/underworld trigger gdi tunnel <player>`.
+
+The director fires at most one scare per player every six minutes, three GDI effects to one window scare. Everything is in the wiki under **Desktop scares** (`cmd.v218`).
 
 ## What's New in v2.17.0
 

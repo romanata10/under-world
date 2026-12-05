@@ -36,7 +36,7 @@ public final class DesktopScareDirector {
     /** Duration of each GDI effect, in ticks. */
     public static final int GDI_TICKS = 20 * 5;
     /** Duration of the four window scares, in ticks. */
-    public static final int NOTEPAD_TICKS = 20 * 11;
+    public static final int NOTEPAD_TICKS = 20 * 13;
     public static final int ERROR_TICKS = 20 * 9;
     public static final int GO_AWAY_TICKS = 20 * 4;
     public static final int HELLO_TICKS = 20 * 4;
