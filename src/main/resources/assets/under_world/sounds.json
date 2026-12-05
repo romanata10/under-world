@@ -1321,5 +1321,41 @@
         "stream": false
       }
     ]
+  },
+  "scare_notepad": {
+    "subtitle": "subtitles.under_world.scare_notepad",
+    "sounds": [
+      {
+        "name": "under_world:win7_notification",
+        "stream": false
+      }
+    ]
+  },
+  "scare_errors": {
+    "subtitle": "subtitles.under_world.scare_errors",
+    "sounds": [
+      {
+        "name": "under_world:win7_error",
+        "stream": false
+      }
+    ]
+  },
+  "scare_go_away": {
+    "subtitle": "subtitles.under_world.scare_go_away",
+    "sounds": [
+      {
+        "name": "under_world:win7_ding",
+        "stream": false
+      }
+    ]
+  },
+  "scare_hello": {
+    "subtitle": "subtitles.under_world.scare_hello",
+    "sounds": [
+      {
+        "name": "under_world:win7_tada",
+        "stream": false
+      }
+    ]
   }
 }

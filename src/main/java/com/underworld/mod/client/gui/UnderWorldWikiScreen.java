@@ -1,5 +1,7 @@
 package com.underworld.mod.client.gui;
 
+import com.underworld.mod.client.desktop.DesktopEventClient;
+import com.underworld.mod.client.desktop.ScareEntry;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -19,6 +21,9 @@ public class UnderWorldWikiScreen extends Screen {
     private static final int TAB_STRUCTURES = 3;
     private static final int TAB_EVENTS = 4;
     private static final int TAB_COMMANDS = 5;
+    /** The two scare tabs: the seven GDI effects, then the four window events. */
+    private static final int TAB_GDI = 6;
+    private static final int TAB_SCARE_WINDOWS = 7;
 
     private record WikiEntry(String id, int accentColor) {}
 
@@ -101,7 +106,6 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("blocks.v216", 0xFFB8E070),
                     new WikiEntry("blocks.v217", 0xFFC0392B),
                     new WikiEntry("desktop", 0xFF3A3A4A),
-                    new WikiEntry("panel", 0xFF7AD1FF),
                     new WikiEntry("items.v214_items", 0xFF9FE8D8)
             },
             // 3: Structures & Lore Builds
@@ -133,8 +137,35 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("cmd.v216", 0xFFFFA860),
                     new WikiEntry("cmd.v217", 0xFF8E44AD),
                     new WikiEntry("cmd.v218", 0xFFD05050)
+            },
+            // 6: GDI screen effects - every entry can be fired from here
+            {
+                    new WikiEntry("scare.tunnel", 0xFFB8C6FF),
+                    new WikiEntry("scare.melt", 0xFFFF9E5A),
+                    new WikiEntry("scare.invert", 0xFFFF5AF0),
+                    new WikiEntry("scare.icons", 0xFF7CE850),
+                    new WikiEntry("scare.rainbow", 0xFFFFD34E),
+                    new WikiEntry("scare.rotate", 0xFF5AD1FF),
+                    new WikiEntry("scare.shatter", 0xFFE8E8F0)
+            },
+            // 7: the four window events - every entry can be fired from here
+            {
+                    new WikiEntry("scare.notepad", 0xFF9EC8FF),
+                    new WikiEntry("scare.errors", 0xFFFF5555),
+                    new WikiEntry("scare.go_away", 0xFFB30000),
+                    new WikiEntry("scare.hello", 0xFFB6F0C0)
             }
     };
+
+    /** Ids of the scare tabs, so the play button knows what it is looking at. */
+    private static boolean isScareTab(int tab) {
+        return tab == TAB_GDI || tab == TAB_SCARE_WINDOWS;
+    }
+
+    /** The network/event id of a scare entry: literally the index in {@link ScareEntry#ALL}. */
+    private static int scareEntryIndex(int tab, int indexInTab) {
+        return tab == TAB_GDI ? indexInTab : 7 + indexInTab;
+    }
 
     private static final String[] TAB_KEYS = {
             "wiki.under_world.tab.entities",
@@ -142,7 +173,9 @@ public class UnderWorldWikiScreen extends Screen {
             "wiki.under_world.tab.blocks",
             "wiki.under_world.tab.structures",
             "wiki.under_world.tab.events",
-            "wiki.under_world.tab.commands"
+            "wiki.under_world.tab.commands",
+            "wiki.under_world.tab.gdi",
+            "wiki.under_world.tab.scare_windows"
     };
 
     private final Screen parent;
@@ -150,6 +183,9 @@ public class UnderWorldWikiScreen extends Screen {
     private int selectedIndex = 0;
     private int listScroll = 0;
     private int detailScroll = 0;
+
+    private Button playButton;
+    private long playFlashUntil;
 
     private final List<Button> tabButtons = new ArrayList<>();
     private final List<Button> entryButtons = new ArrayList<>();
@@ -186,6 +222,15 @@ public class UnderWorldWikiScreen extends Screen {
 
         this.addRenderableWidget(Button.builder(Component.translatable("gui.back"), b -> onClose())
                 .bounds(this.width - margin - 58, topY, 58, 20).build());
+
+        // The scare tabs are not just documentation: the button fires whatever entry is selected.
+        this.playButton = null;
+        if (isScareTab(this.currentTab)) {
+            this.playButton = Button.builder(Component.translatable("wiki.under_world.scare.play"),
+                    b -> fireSelectedScare())
+                    .bounds(this.width - margin - 58 - 64, topY, 60, 20).build();
+            this.addRenderableWidget(this.playButton);
+        }
 
         this.rebuildEntryButtons();
     }
@@ -277,6 +322,13 @@ public class UnderWorldWikiScreen extends Screen {
         g.drawString(this.font, I18n.get("wiki.under_world.header"), 12, 7, 0xFFFF5566);
         String hint = I18n.get("wiki.under_world.scroll_hint");
         g.drawString(this.font, hint, this.width - this.font.width(hint) - 12, 7, 0xFF8C9BB0);
+        if (isScareTab(this.currentTab)) {
+            // says out loud what the last press did, including a refusal to paint
+            String state = scareStateLine();
+            if (!state.isEmpty()) {
+                g.drawString(this.font, state, 12, 30, 0xFFFFB86B);
+            }
+        }
 
         int margin = 12;
         int leftW = Math.min(185, Math.max(125, this.width / 3 - 10));
@@ -362,6 +414,34 @@ public class UnderWorldWikiScreen extends Screen {
             g.fill(rightX + rightW - 6, panelTop + 6, rightX + rightW - 3, panelTop + panelH - 6, 0x44222B38);
             g.fill(rightX + rightW - 6, barY, rightX + rightW - 3, barY + barH, current.accentColor());
         }
+    }
+
+    /** Fires the scan entry the list is pointing at, on this client. */
+    private void fireSelectedScare() {
+        WikiEntry[] entries = CATEGORY_ENTRIES[this.currentTab];
+        if (this.selectedIndex < 0 || this.selectedIndex >= entries.length) {
+            return;
+        }
+        int idx = scareEntryIndex(this.currentTab, this.selectedIndex);
+        if (idx < 0 || idx >= ScareEntry.ALL.length) {
+            return;
+        }
+        // The window has to be the only thing on screen, and the mouse has to go back to the
+        // game, so the screen closes before the event starts - exactly like pressing Escape.
+        ScareEntry.ALL[idx].fire();
+        this.playFlashUntil = Util.getMillis() + 6000L;
+        this.minecraft.setScreen(null);
+    }
+
+    private String scareStateLine() {
+        if (Util.getMillis() > this.playFlashUntil && DesktopEventClient.lastFailure().isEmpty()) {
+            return "";
+        }
+        String failure = DesktopEventClient.lastFailure();
+        if (!failure.isEmpty()) {
+            return I18n.get("wiki.under_world.scare.failed") + ": " + failure;
+        }
+        return I18n.get("wiki.under_world.scare.fired");
     }
 
     private static void drawBoxOutline(GuiGraphics g, int x, int y, int w, int h, int color) {

@@ -1,6 +1,23 @@
-# Under World (`under_world`) — v2.18.2
+# Under World (`under_world`) — v2.18.3
 
 A Minecraft **1.20.1 Forge** psychological & analog Dreamcore horror mod inspired by *The Broken Script*, built with **GeckoLib 4**, **Fzzy Config**, **Configured**, and full multiplayer server/client synchronization.
+
+## What's New in v2.18.3
+
+### The scares are wiki tabs now
+The separate panel screen is gone. In the wiki there are two new tabs:
+
+- **GDI effects** — tunnel, melt, invert colours, Minecraft icons, multicoloured, rotate, shatter;
+- **Window scares** — Notepad, error storm, GO AWAY, hello.
+
+Every entry is a full page explaining exactly what the effect does, and on these two tabs there is a **PLAY** button next to the entry list: select an entry, press PLAY, and the event fires on the whole monitor right there. No command, no permission, no server — the wiki is already reachable from the pause menu and the title screen.
+
+If a press paints nothing, the line under the tabs says why (no display, capture refused, scares switched off in the config).
+
+### Fixed in the events themselves
+- The four scare sounds are now their own sound events (`scare_notepad`, `scare_errors`, `scare_go_away`, `scare_hello`), each pointing at exactly one OGG, so nothing can go missing at play time. Inversion and the melt no longer depend on the capture being a particular size, the icon rain falls back to drawn icons if the classpath has none, and sounds also play when the wiki is open from the main menu.
+- A refused screen capture no longer disables the events: the effects fall back to a drawn backdrop, and `capture=` shows which one you are getting.
+- Every AWT object is created, shown and disposed on the AWT event thread.
 
 ## What's New in v2.18.2
 

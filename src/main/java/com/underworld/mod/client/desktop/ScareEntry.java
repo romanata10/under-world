@@ -1,15 +1,15 @@
 package com.underworld.mod.client.desktop;
 
 /**
- * What every scare is, in one table, so the panel, the command and the director cannot disagree.
+ * What every scare is, in one table, so the wiki, the command and the director cannot disagree.
  *
- * <p>The ids match {@link com.underworld.mod.network.DesktopEventPacket}: 0-3 are the four window
- * events, 10-16 the seven GDI screen effects.
+ * <p>The ids match {@link com.underworld.mod.network.DesktopEventPacket}: 10-16 are the seven GDI
+ * screen effects, 0-3 the four window events, in the order the wiki lists them.
  */
 public final class ScareEntry {
     /** Id sent over the network and used by the command. */
     public final int id;
-    /** Lang key suffix for the panel label. */
+    /** Lang key suffix for the wiki entry. */
     public final String key;
     /** Ticks the event lasts on the client. */
     public final int ticks;
@@ -31,7 +31,7 @@ public final class ScareEntry {
         this.action.run();
     }
 
-    /** The seven screen effects first, then the four windows - the order of the panel. */
+    /** The seven screen effects first, then the four windows - the order of the wiki tabs. */
     public static final ScareEntry[] ALL = {
             new ScareEntry(10, "gdi_tunnel", 100, true,
                     () -> DesktopEventClient.playLocally(10, 100, "")),

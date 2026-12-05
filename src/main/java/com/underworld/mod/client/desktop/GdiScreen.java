@@ -65,8 +65,11 @@ public final class GdiScreen {
         }
     }
 
-    /** Fills a plain dark canvas when the capture could not be taken. */
-    private static BufferedImage fakeDesktop(int w, int h) {
+    /**
+     * A drawn stand-in for the screenshot, so an effect never has to check whether there was one.
+     * It exists so the effects look the same whether or not the framebuffer could be read.
+     */
+    public static BufferedImage backdrop(int w, int h) {
         BufferedImage img = new BufferedImage(Math.max(1, w), Math.max(1, h),
                 BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
@@ -184,15 +187,21 @@ public final class GdiScreen {
      * negative, with the brightness pushed so it burns rather than looks grey.
      */
     private static void invert(Graphics2D g, int w, int h, BufferedImage captured, float t) {
-        BufferedImage shot = base(captured, w, h);
-        BufferedImage out = new BufferedImage(w, h, BufferedImage.TYPE_INT_RGB);
-        int[] row = new int[w];
+        // The capture can be any size (a 4K monitor, or the 2x downscale), so it is first drawn
+        // into a buffer the size of the monitor. Sampling that can never go out of bounds.
+        BufferedImage shot = new BufferedImage(Math.max(1, w), Math.max(1, h),
+                BufferedImage.TYPE_INT_RGB);
+        Graphics2D sg = shot.createGraphics();
+        try {
+            sg.drawImage(base(captured, w, h), 0, 0, w, h, null);
+        } finally {
+            sg.dispose();
+        }
+        BufferedImage out = new BufferedImage(Math.max(1, w), Math.max(1, h),
+                BufferedImage.TYPE_INT_RGB);
+        int[] row = new int[Math.max(1, w)];
         for (int y = 0; y < h; y++) {
-            try {
-                shot.getRGB(0, y, w, 1, row, 0, w);
-            } catch (RuntimeException bad) {
-                break;
-            }
+            shot.getRGB(0, y, w, 1, row, 0, w);
             for (int x = 0; x < w; x++) {
                 int argb = row[x];
                 int r = 255 - ((argb >> 16) & 0xFF);
@@ -421,6 +430,9 @@ public final class GdiScreen {
 
     /** Every Minecraft icon and block texture we ship, as AWT images, loaded once. */
     public static List<Image> icons() {
+        if (iconCache != null) {
+            return iconCache;
+        }
         List<Image> out = new ArrayList<>();
         for (String path : ICON_PATHS) {
             Image img = DesktopEventClient.loadImage(path);
@@ -428,7 +440,30 @@ public final class GdiScreen {
                 out.add(img);
             }
         }
+        if (out.isEmpty()) {
+            // nothing on the classpath (a bare dev run): draw a few so the effect still happens
+            for (int i = 0; i < 8; i++) {
+                out.add(fallbackIcon(i));
+            }
+        }
+        iconCache = out;
         return out;
+    }
+
+    private static List<Image> iconCache;
+
+    private static Image fallbackIcon(int index) {
+        BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        try {
+            g.setColor(new Color(0, 0, 0, 130));
+            g.fillRect(1, 1, 14, 14);
+            g.setColor(Color.getHSBColor(index / 8.0F, 0.75F, 0.95F));
+            g.fillRect(2, 2, 12, 12);
+        } finally {
+            g.dispose();
+        }
+        return img;
     }
 
     /** Sixteen hand-drawn item icons plus a handful of real block textures. */
