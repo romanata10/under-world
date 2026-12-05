@@ -26,6 +26,11 @@ public final class ClientMenuHandler {
                 Minecraft mc = Minecraft.getInstance();
                 mc.setScreen(new UnderWorldWikiScreen(pause));
             }).bounds(pause.width - w - 8, 8, w, 20).build());
+            // the panel is one click from the pause menu, so nobody has to know a command
+            event.addListener(Button.builder(Component.translatable("under_world.scares.button"),
+                    btn -> Minecraft.getInstance()
+                            .setScreen(new ScarePanelScreen(pause)))
+                    .bounds(pause.width - w - 8, 32, w, 20).build());
         }
     }
 }

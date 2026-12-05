@@ -21,6 +21,8 @@ import java.util.Random;
 public final class DesktopEventClient {
     /** A desktop scare that is currently running. */
     private static volatile Active active;
+    /** Why the last attempt did nothing, shown in the panel. */
+    private static volatile String lastFailure = "";
 
     private static Image notepadImage;
     private static Image errorImage;
@@ -78,10 +80,35 @@ public final class DesktopEventClient {
         }
     }
 
-    /** Called on the client thread from the packet handler. */
+    /**
+     * Fires a scare from this client only - no packet, no permission, no server.
+     *
+     * <p>This is what the panel and the {@code /scares} command use. It exists because the server
+     * path needs a server that has the mod and a player with permission level 2: in a fresh single
+     * player world with cheats off, {@code /underworld trigger} does not even exist. The panel is
+     * for the person who wants to see what the mod does.
+     */
+    public static void playLocally(int event, int durationTicks, String payload) {
+        Minecraft mc = Minecraft.getInstance();
+        String name = mc.player == null ? "player" : mc.player.getGameProfile().getName();
+        beginLocal(event, durationTicks, payload == null || payload.isEmpty() ? name : payload);
+    }
+
+    /** Fires a scare from this client, with an explicit player name for the Notepad. */
+    public static void beginLocal(int event, int durationTicks, String payload) {
+        begin(event, durationTicks, payload);
+    }
+
+    /** Called on the client thread from the packet handler and from the panel. */
     public static void begin(int event, int durationTicks, String payload) {
         stop();
+        // The panel is the only way to see these events in a single player world, so the config
+        // gate must never silently eat a request that came from the player directly.
         if (!com.underworld.mod.config.UnderWorldConfigHolder.isDesktopScaresEnabled()) {
+            com.underworld.mod.UnderWorldMod.LOGGER.info(
+                    "[under_world] desktop scares are switched off in under_world-client.toml; "
+                            + "ignoring scare {}", event);
+            lastFailure = "desktop scares are off in the client config";
             return;
         }
         Active next = new Active(event, durationTicks, payload == null ? "" : payload);
@@ -90,8 +117,12 @@ public final class DesktopEventClient {
             // game pretending to be the desktop.
             com.underworld.mod.UnderWorldMod.LOGGER.warn(
                     "[under_world] desktop scare {} dropped: no usable display", event);
+            if (lastFailure.isEmpty()) {
+                lastFailure = "no usable display (see the log for the reason)";
+            }
             return;
         }
+        lastFailure = "";
         active = next;
         playStartSound(next);
     }
@@ -216,6 +247,42 @@ public final class DesktopEventClient {
     public static int runningEvent() {
         Active a = active;
         return a == null ? -1 : a.event;
+    }
+
+    /**
+     * Warms the desktop probe up on a background thread.
+     *
+     * <p>Called when a world finishes loading: the first AWT call in a JVM takes a few hundred
+     * milliseconds (toolkit init, X connection, font loading) and doing it here means the first
+     * scare does not stutter the game.
+     */
+    public static void warmUp() {
+        Thread t = new Thread(() -> {
+            try {
+                DesktopSurface.bypassHeadless();
+                DesktopSurface.available();
+                com.underworld.mod.UnderWorldMod.LOGGER.info(
+                        "[under_world] desktop scares: {}", DesktopSurface.describe());
+            } catch (Throwable ignored) {
+            }
+        }, "under-world-desktop-probe");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** Why the last attempt did nothing, or an empty string. Shown in the panel. */
+    public static String lastFailure() {
+        return lastFailure;
+    }
+
+    /** One-line state of this machine, for the panel: headless flag, monitors, capture. */
+    public static String diagnostics() {
+        return DesktopSurface.describe();
+    }
+
+    /** Drops the cached "can we use the desktop" answer, so the panel can re-probe. */
+    public static void invalidateProbe() {
+        DesktopSurface.invalidate();
     }
 
     /** Randomised join names for the hello chat spam: 4-8 letters, then 1-5 digits. */

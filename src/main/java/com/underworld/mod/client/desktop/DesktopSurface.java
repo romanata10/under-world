@@ -59,6 +59,38 @@ public final class DesktopSurface {
         }
     }
 
+    /** Forgets the cached probe answer, so the panel can test again after a display change. */
+    public static synchronized void invalidate() {
+        available = null;
+        bounds = null;
+        bypassDone = false;
+    }
+
+    /** One line for the panel: what this machine can actually do. */
+    public static String describe() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            sb.append("headless=").append(GraphicsEnvironment.isHeadless());
+        } catch (Throwable t) {
+            sb.append("headless=?");
+        }
+        sb.append("  awt=");
+        try {
+            sb.append(GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices().length)
+                    .append(" screen(s)");
+            Rectangle b = monitorBounds();
+            sb.append(' ').append(b.width).append('x').append(b.height);
+        } catch (Throwable t) {
+            sb.append("none (").append(t.getClass().getSimpleName()).append(')');
+        }
+        sb.append("  usable=").append(available());
+        String failure = com.underworld.mod.client.desktop.DesktopEventClient.lastFailure();
+        if (!failure.isEmpty()) {
+            sb.append("  last: ").append(failure);
+        }
+        return sb.toString();
+    }
+
     /** Can this JVM paint on the monitor at all? Cached after the first answer. */
     public static synchronized boolean available() {
         if (available == null) {

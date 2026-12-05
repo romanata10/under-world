@@ -294,11 +294,15 @@ public final class UnderWorldConfigHolder {
     /** May the scares paint outside the game window? Client-side preference. */
     public static boolean isDesktopScaresEnabled() {
         try {
-            return UnderWorldForgeConfig.CLIENT_SPEC.isLoaded()
-                    && UnderWorldForgeConfig.CLIENT.desktopScares.get();
+            // Before the client spec is loaded (the first seconds of a session, or right after a
+            // config reload) the default is "on": the player asked for these scares, so a missing
+            // config must not be the reason nothing happens.
+            if (!UnderWorldForgeConfig.CLIENT_SPEC.isLoaded()) {
+                return true;
+            }
+            return UnderWorldForgeConfig.CLIENT.desktopScares.get();
         } catch (Throwable t) {
-            // before the config is loaded - or if it could not load - stay inside the game
-            return false;
+            return true;
         }
     }
 

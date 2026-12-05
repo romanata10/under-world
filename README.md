@@ -1,6 +1,24 @@
-# Under World (`under_world`) — v2.18.1
+# Under World (`under_world`) — v2.18.2
 
 A Minecraft **1.20.1 Forge** psychological & analog Dreamcore horror mod inspired by *The Broken Script*, built with **GeckoLib 4**, **Fzzy Config**, **Configured**, and full multiplayer server/client synchronization.
+
+## What's New in v2.18.2
+
+### The scare panel — everything on one screen, one click each
+The events were only reachable through `/underworld trigger ...`, and that command needs permission level 2: in a fresh single player world with cheats off it does not exist, so it looked like nothing had been implemented at all. Now there is a panel.
+
+- **F9** opens it from anywhere in the game (rebindable in Controls, category *Under World*);
+- **`/scares`** opens it too — an ordinary *client* command, so it works with no cheats, on a server that does not have the mod, and in the main menu;
+- a **Scares** button sits on the pause menu and on the title screen.
+
+The panel lists the **seven GDI effects** on the left and the **four window events** on the right, plus **Random one**, **Stop** and **Test the desktop**. Every button fires the event on this client only: no packet, no server, no permission.
+
+Under the buttons is one line of diagnostics — `headless=`, how many screens and how big, `usable=`, and the reason the last attempt failed. **Test the desktop** re-probes the machine and prints the same line. If a scare does nothing, that line is the answer.
+
+### Also fixed
+- The client config gate returned `false` before the config was loaded, so an early event was silently swallowed; the default is now *on*.
+- The desktop probe now runs once in the background when a world loads, so the first scare does not stutter while AWT initialises.
+- A scare that cannot paint says so in the chat instead of doing nothing.
 
 ## What's New in v2.18.1
 
