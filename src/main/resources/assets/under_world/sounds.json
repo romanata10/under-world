@@ -1357,5 +1357,32 @@
         "stream": false
       }
     ]
+  },
+  "scare_usb": {
+    "subtitle": "subtitles.under_world.scare_usb",
+    "sounds": [
+      {
+        "name": "under_world:win7_usb",
+        "stream": false
+      }
+    ]
+  },
+  "scare_ding": {
+    "subtitle": "subtitles.under_world.scare_ding",
+    "sounds": [
+      {
+        "name": "under_world:win7_ding",
+        "stream": false
+      }
+    ]
+  },
+  "scare_tada": {
+    "subtitle": "subtitles.under_world.scare_tada",
+    "sounds": [
+      {
+        "name": "under_world:win7_tada",
+        "stream": false
+      }
+    ]
   }
 }

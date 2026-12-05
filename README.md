@@ -1,6 +1,26 @@
-# Under World (`under_world`) — v2.18.5
+# Under World (`under_world`) — v2.19.0
 
 A Minecraft **1.20.1 Forge** psychological & analog Dreamcore horror mod inspired by *The Broken Script*, built with **GeckoLib 4**, **Fzzy Config**, **Configured**, and full multiplayer server/client synchronization.
+
+## What's New in v2.19.0
+
+Ten GDI effects and thirteen desktop events, all of them reachable from `/scares`, from `/underworld scares`, and from the two wiki tabs with PLAY.
+
+- **Icons is now what it says.** Textures from the game and from this mod simply appear on the monitor: one at a time, random places, random sizes, each keeping its own proportions, each staying long enough to be read. Not a rain, not a wall.
+- **Notepad** uses a version of the photograph with the white border cropped away and is sized like a window (60% of the screen, never taller than 70%) instead of being blown up to the frame.
+- **Three new screen effects:** `checker` (the magenta-and-black missing texture), `shake` (the picture rattles in its bezel) and `explode` (the screen is thrown outwards in burning chunks).
+- **Nine new desktop events:**
+  - `task_manager` - a Windows 7 Task Manager eaten by black growth and vines, with Minecraft glowing red and "DO NOT CLOSE - IT IS RUNNING YOU" in the list;
+  - `minimize` - your window collapses onto the taskbar like a real window;
+  - `header` - words type themselves into a title bar: `beta_test_ai_0458`, `hello`, `come with me`;
+  - `shutdown` - a fake shutdown drawn in your own Windows' style (Windows 10 or 11, detected from the OS);
+  - `error7` - the Windows 7 error sound and an error box that says `are you scared? <your Windows account name>`;
+  - `usb` - only the device-unplugged chime, nothing drawn;
+  - `mouse` - the cursor is taken for three seconds and walked around;
+  - `control` - your own player walks without you for six seconds;
+  - `browser` - your browser opens https://youtu.be/VPPLEI9EzKs.
+- **Rates:** a GDI effect every 30-45 minutes of play, a desktop event every 45 minutes to 1.5 hours. Two separate clocks per player.
+- **Commands:** `/scares` (all of them, one after another), `/scares list`, `/scares <name>`, and the same tree as `/underworld scares`. Nothing needs permissions or cheats.
 
 ## What's New in v2.18.5
 

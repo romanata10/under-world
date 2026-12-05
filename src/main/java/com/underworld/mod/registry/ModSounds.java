@@ -165,6 +165,12 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> SCARE_ERRORS = register("scare_errors");
     public static final RegistryObject<SoundEvent> SCARE_GO_AWAY = register("scare_go_away");
     public static final RegistryObject<SoundEvent> SCARE_HELLO = register("scare_hello");
+    /** The device-unplugged chime, for the fake "USB removed" event. */
+    public static final RegistryObject<SoundEvent> SCARE_USB = register("scare_usb");
+    /** The single Windows ding, reused by the window events that need one. */
+    public static final RegistryObject<SoundEvent> SCARE_DING = register("scare_ding");
+    /** The Windows tada, for the events that end with a flourish. */
+    public static final RegistryObject<SoundEvent> SCARE_TADA = register("scare_tada");
 
     private ModSounds() {}
 
