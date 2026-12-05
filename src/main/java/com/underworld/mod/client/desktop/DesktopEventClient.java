@@ -13,10 +13,10 @@ import java.util.Random;
  * The client half of the desktop scares: receives the packet, opens the window that covers the
  * monitor, and keeps the timed sequence of each event going.
  *
- * <p>Nothing here draws inside Minecraft. If the monitor cannot be used at all (no display, no
- * permission for AWT, an explicitly headless JVM) the event is dropped rather than faked inside the
- * game window - the point of these scares is that they leave the game, so a version that stays
- * inside it would be a different, worse feature.
+ * <p>The events are meant to leave Minecraft and paint over the whole monitor. If AWT cannot give
+ * us a window at all - a truly headless JVM, a remote session that refuses layered windows - the
+ * same painter is drawn inside the game window instead, and the wiki says so. Doing nothing at all
+ * would look exactly like the update being broken.
  */
 public final class DesktopEventClient {
     /** A desktop scare that is currently running. */
@@ -71,6 +71,8 @@ public final class DesktopEventClient {
         @Nullable
         DesktopOverlayWindow window;
         boolean windowUp;
+        /** True when the event runs inside the game window because no monitor was available. */
+        boolean inGameOnly;
         int ticksAlive;
 
         Active(int event, int durationTicks, String payload) {
@@ -126,10 +128,7 @@ public final class DesktopEventClient {
     private static boolean openWindow(Active a) {
         // the headless bypass has to happen before AWT classes are touched
         DesktopSurface.bypassHeadless();
-        if (!DesktopSurface.available()) {
-            lastFailure = DesktopSurface.describe();
-            return false;
-        }
+        boolean monitor = DesktopSurface.available();
         try {
             int millis = a.durationTicks * 50;
             switch (a.event) {
@@ -147,8 +146,22 @@ public final class DesktopEventClient {
                     a.window = DesktopOverlayWindow.gdi(effect, millis);
                 }
             }
-            a.window.show();
-            a.windowUp = true;
+            if (!monitor) {
+                // keep the painter, but show it inside the game instead
+                a.windowUp = false;
+                a.inGameOnly = true;
+                lastFailure = "no monitor (" + DesktopSurface.describe() + ") - drawn in game";
+                com.underworld.mod.UnderWorldMod.LOGGER.warn(
+                        "[under_world] scare {} has no monitor, drawing it inside the game",
+                        a.event);
+                return true;
+            }
+            boolean up = a.window.show();
+            a.windowUp = up;
+            a.inGameOnly = !up;
+            if (!up) {
+                lastFailure = "the monitor window was refused - drawn in game";
+            }
             return true;
         } catch (Throwable t) {
             com.underworld.mod.UnderWorldMod.LOGGER.warn(
@@ -227,6 +240,7 @@ public final class DesktopEventClient {
     public static void stop() {
         Active a = active;
         active = null;
+        DesktopGameOverlay.dispose();
         if (a != null && a.window != null) {
             try {
                 a.window.stop();
@@ -242,6 +256,12 @@ public final class DesktopEventClient {
 
     public static boolean isRunning() {
         return active != null;
+    }
+
+    /** The running scare that has to be drawn inside the game, or null. */
+    public static DesktopOverlayWindow inGamePainter() {
+        Active a = active;
+        return a != null && a.inGameOnly ? a.window : null;
     }
 
     /** Is a window painting on the monitor right now? */

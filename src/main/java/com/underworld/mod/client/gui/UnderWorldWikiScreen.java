@@ -214,6 +214,9 @@ public class UnderWorldWikiScreen extends Screen {
                 this.selectedIndex = 0;
                 this.listScroll = 0;
                 this.detailScroll = 0;
+                if (this.playButton != null) {
+                    this.playButton.visible = isScareTab(this.currentTab);
+                }
                 this.rebuildEntryButtons();
             }).bounds(margin + i * (tabW + 4), topY, tabW, 20).build();
             this.addRenderableWidget(btn);
@@ -223,14 +226,15 @@ public class UnderWorldWikiScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.translatable("gui.back"), b -> onClose())
                 .bounds(this.width - margin - 58, topY, 58, 20).build());
 
-        // The scare tabs are not just documentation: the button fires whatever entry is selected.
-        this.playButton = null;
-        if (isScareTab(this.currentTab)) {
-            this.playButton = Button.builder(Component.translatable("wiki.under_world.scare.play"),
-                    b -> fireSelectedScare())
-                    .bounds(this.width - margin - 58 - 64, topY, 60, 20).build();
-            this.addRenderableWidget(this.playButton);
-        }
+        // The scare tabs are not just documentation: this fires whatever entry is selected.
+        // It is created once here and only shown/hidden by the tab switch - creating it inside the
+        // tab button would leave it missing until the screen was reopened, which is exactly the
+        // reason the button "was not there".
+        this.playButton = Button.builder(Component.translatable("wiki.under_world.scare.play"),
+                b -> fireSelectedScare())
+                .bounds(this.width - margin - 58 - 64, topY, 60, 20).build();
+        this.addRenderableWidget(this.playButton);
+        this.playButton.visible = isScareTab(this.currentTab);
 
         this.rebuildEntryButtons();
     }
@@ -426,16 +430,16 @@ public class UnderWorldWikiScreen extends Screen {
         if (idx < 0 || idx >= ScareEntry.ALL.length) {
             return;
         }
-        // The window has to be the only thing on screen, and the mouse has to go back to the
-        // game, so the screen closes before the event starts - exactly like pressing Escape.
+        // Fired from here, with the wiki still open: the event paints on the monitor over the
+        // game, so there is no need to close anything, and staying keeps the result line - and the
+        // next press - right where the player is looking.
         ScareEntry.ALL[idx].fire();
-        this.playFlashUntil = Util.getMillis() + 6000L;
-        this.minecraft.setScreen(null);
+        this.playFlashUntil = Util.getMillis() + 15000L;
     }
 
     private String scareStateLine() {
-        if (Util.getMillis() > this.playFlashUntil && DesktopEventClient.lastFailure().isEmpty()) {
-            return "";
+        if (Util.getMillis() > this.playFlashUntil) {
+            return I18n.get("wiki.under_world.scare.how");
         }
         String failure = DesktopEventClient.lastFailure();
         if (!failure.isEmpty()) {

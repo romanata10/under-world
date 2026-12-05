@@ -1,6 +1,12 @@
-# Under World (`under_world`) — v2.18.3
+# Under World (`under_world`) — v2.18.4
 
 A Minecraft **1.20.1 Forge** psychological & analog Dreamcore horror mod inspired by *The Broken Script*, built with **GeckoLib 4**, **Fzzy Config**, **Configured**, and full multiplayer server/client synchronization.
+
+## What's New in v2.18.4
+
+- **PLAY was unreachable** on the two scare tabs: the button was created only while the wiki was opening, so switching to a scare tab left it missing. It now exists from the start and is simply shown/hidden with the tab.
+- **The result line was invisible**: pressing PLAY closed the wiki, so the message explaining a refusal was never on screen. The wiki now stays open — the event paints over everything anyway — and the line stays for fifteen seconds.
+- **The events can no longer do nothing.** If the machine refuses a monitor window at all (headless JVM, remote session, no compositor), the identical painter is rendered into a texture and stretched over the game screen instead. Same effect, same screenshots, same timing, smaller canvas, and the status line says which of the two is happening.
 
 ## What's New in v2.18.3
 

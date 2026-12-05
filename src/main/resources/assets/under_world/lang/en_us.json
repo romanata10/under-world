@@ -1208,8 +1208,8 @@
   "wiki.under_world.tab.gdi": "GDI effects",
   "wiki.under_world.tab.scare_windows": "Window scares",
   "wiki.under_world.scare.play": "PLAY ▶",
-  "wiki.under_world.scare.fired": "Fired. If the screen did not change, see the line below the buttons.",
-  "wiki.under_world.scare.failed": "Nothing was painted",
+  "wiki.under_world.scare.fired": "Fired. The event is on the monitor now, over this window.",
+  "wiki.under_world.scare.failed": "Drawn inside the game — %s",
   "wiki.under_world.scare.hint": "Select an entry, then press PLAY",
   "wiki.under_world.scare.tunnel.name": "Tunnel",
   "wiki.under_world.scare.tunnel.tag": "the screen folds into itself",
@@ -1243,5 +1243,6 @@
   "wiki.under_world.scare.go_away.desc": "THE RED ONE.\nThe sound of the Windows 7 ding, and the desktop drains to dark red with the saturation pulled out of it. GO AWAY starts printing over itself, more copies every frame, in a scary red that keeps darkening, while the ding repeats for four seconds. Then everything clears and stays clear until the next event.\nPress PLAY, or /underworld trigger go_away.",
   "wiki.under_world.scare.hello.name": "hello",
   "wiki.under_world.scare.hello.tag": "and then the strangers",
-  "wiki.under_world.scare.hello.desc": "THE QUIET ONE.\nA small 'hello' appears in the corner of the monitor with the Windows 7 tada sound. For the next four seconds the chat fills with people joining - names of four to eight lowercase letters followed by one to five digits, e.g. qwrtb12 - and then one of them types:\nim see you\nNothing is added to the tab list and no player object is created: the joins are chat lines only, so it is harmless on a real server.\nPress PLAY, or /underworld trigger hello."
+  "wiki.under_world.scare.hello.desc": "THE QUIET ONE.\nA small 'hello' appears in the corner of the monitor with the Windows 7 tada sound. For the next four seconds the chat fills with people joining - names of four to eight lowercase letters followed by one to five digits, e.g. qwrtb12 - and then one of them types:\nim see you\nNothing is added to the tab list and no player object is created: the joins are chat lines only, so it is harmless on a real server.\nPress PLAY, or /underworld trigger hello.",
+  "wiki.under_world.scare.how": "Select an entry, press PLAY - it runs on the whole monitor right away."
 }
