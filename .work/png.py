@@ -1,77 +1,52 @@
-#!/usr/bin/env python3
-"""Tiny dependency-free PNG writer/reader used for the mod's generated textures."""
-import struct
-import zlib
-
-
-def write_png(path, width, height, pixels):
-    """pixels: list of rows, each row a list of (r, g, b, a)."""
-    raw = bytearray()
-    for row in pixels:
-        raw.append(0)
-        for r, g, b, a in row:
-            raw += bytes((r, g, b, a))
-
-    def chunk(tag, data):
-        out = struct.pack('>I', len(data)) + tag + data
-        return out + struct.pack('>I', zlib.crc32(tag + data) & 0xFFFFFFFF)
-
-    png = b'\x89PNG\r\n\x1a\n'
-    png += chunk(b'IHDR', struct.pack('>IIBBBBB', width, height, 8, 6, 0, 0, 0))
-    png += chunk(b'IDAT', zlib.compress(bytes(raw), 9))
-    png += chunk(b'IEND', b'')
-    with open(path, 'wb') as f:
-        f.write(png)
-
+import zlib, struct
 
 def read_png(path):
-    """Returns (width, height, rows-of-(r,g,b,a)). 8-bit RGBA only."""
-    data = open(path, 'rb').read()
-    assert data[:8] == b'\x89PNG\r\n\x1a\n', 'not a png'
-    pos = 8
-    width = height = None
-    idat = b''
-    while pos < len(data):
-        length = struct.unpack('>I', data[pos:pos + 4])[0]
-        tag = data[pos + 4:pos + 8]
-        body = data[pos + 8:pos + 8 + length]
-        pos += 12 + length
-        if tag == b'IHDR':
-            width, height, depth, color = struct.unpack('>IIBB', body[:10])
-            assert depth == 8 and color == 6, 'only 8-bit RGBA supported'
-        elif tag == b'IDAT':
-            idat += body
-        elif tag == b'IEND':
-            break
+    d = open(path,'rb').read()
+    assert d[:8] == b'\x89PNG\r\n\x1a\n'
+    pos = 8; idat = b''; w=h=bd=ct=None; plte=None; trns=None
+    while pos < len(d):
+        ln = struct.unpack('>I', d[pos:pos+4])[0]; typ = d[pos+4:pos+8]
+        data = d[pos+8:pos+8+ln]; pos += 12+ln
+        if typ == b'IHDR':
+            w,h,bd,ct,comp,filt,inter = struct.unpack('>IIBBBBB', data)
+            assert inter == 0, 'interlaced unsupported'
+        elif typ == b'PLTE': plte = data
+        elif typ == b'tRNS': trns = data
+        elif typ == b'IDAT': idat += data
+        elif typ == b'IEND': break
     raw = zlib.decompress(idat)
-    stride = width * 4
-    rows = []
-    prev = bytearray(stride)
-    i = 0
-    for _ in range(height):
-        f = raw[i]
-        i += 1
-        line = bytearray(raw[i:i + stride])
-        i += stride
+    ch = {0:1,2:3,3:1,4:2,6:4}[ct]
+    bpp = max(1, ch*bd//8)
+    stride = (w*ch*bd + 7)//8
+    out = bytearray(); prev = bytearray(stride)
+    p = 0
+    for y in range(h):
+        f = raw[p]; p += 1
+        line = bytearray(raw[p:p+stride]); p += stride
         if f == 1:
-            for x in range(4, stride):
-                line[x] = (line[x] + line[x - 4]) & 0xFF
+            for i in range(bpp, stride): line[i] = (line[i] + line[i-bpp]) & 255
         elif f == 2:
-            for x in range(stride):
-                line[x] = (line[x] + prev[x]) & 0xFF
+            for i in range(stride): line[i] = (line[i] + prev[i]) & 255
         elif f == 3:
-            for x in range(stride):
-                a = line[x - 4] if x >= 4 else 0
-                line[x] = (line[x] + ((a + prev[x]) >> 1)) & 0xFF
+            for i in range(stride):
+                a = line[i-bpp] if i >= bpp else 0
+                line[i] = (line[i] + ((a + prev[i]) >> 1)) & 255
         elif f == 4:
-            for x in range(stride):
-                a = line[x - 4] if x >= 4 else 0
-                b = prev[x]
-                c = prev[x - 4] if x >= 4 else 0
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                pr = a if (pa <= pb and pa <= pc) else (b if pb <= pc else c)
-                line[x] = (line[x] + pr) & 0xFF
-        rows.append([tuple(line[x:x + 4]) for x in range(0, stride, 4)])
-        prev = line
-    return width, height, rows
+            for i in range(stride):
+                a = line[i-bpp] if i >= bpp else 0
+                b = prev[i]; c = prev[i-bpp] if i >= bpp else 0
+                pp = a+b-c; pa=abs(pp-a); pb=abs(pp-b); pc=abs(pp-c)
+                pr = a if (pa<=pb and pa<=pc) else (b if pb<=pc else c)
+                line[i] = (line[i] + pr) & 255
+        out += line; prev = line
+    # to RGBA rows
+    def px(x,y):
+        if ct == 3:
+            idx = out[y*stride + x]
+            r,g,b = plte[idx*3:idx*3+3]; a = trns[idx] if trns and idx < len(trns) else 255
+            return (r,g,b,a)
+        if ct == 6: o = y*stride + x*4; return tuple(out[o:o+4])
+        if ct == 2: o = y*stride + x*3; return tuple(out[o:o+3]) + (255,)
+        if ct == 0: v = out[y*stride+x]; return (v,v,v,255)
+        if ct == 4: o = y*stride+x*2; return (out[o],out[o],out[o],out[o+1])
+    return w,h,px

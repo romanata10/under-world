@@ -138,24 +138,22 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("cmd.v217", 0xFF8E44AD),
                     new WikiEntry("cmd.v218", 0xFFD05050)
             },
-            // 6: GDI screen effects - every entry can be fired from here
-            {
-                    new WikiEntry("scare.tunnel", 0xFFB8C6FF),
-                    new WikiEntry("scare.melt", 0xFFFF9E5A),
-                    new WikiEntry("scare.invert", 0xFFFF5AF0),
-                    new WikiEntry("scare.icons", 0xFF7CE850),
-                    new WikiEntry("scare.rainbow", 0xFFFFD34E),
-                    new WikiEntry("scare.rotate", 0xFF5AD1FF),
-                    new WikiEntry("scare.shatter", 0xFFE8E8F0)
-            },
-            // 7: the four window events - every entry can be fired from here
-            {
-                    new WikiEntry("scare.notepad", 0xFF9EC8FF),
-                    new WikiEntry("scare.errors", 0xFFFF5555),
-                    new WikiEntry("scare.go_away", 0xFFB30000),
-                    new WikiEntry("scare.hello", 0xFFB6F0C0)
-            }
+            // 6 and 7: every scare, read straight from the one table that defines them
+            scareEntries(true),
+            scareEntries(false)
     };
+
+    /** The scare entries of one tab, built from {@link ScareEntry#ALL}. */
+    private static WikiEntry[] scareEntries(boolean gdi) {
+        List<WikiEntry> out = new ArrayList<>();
+        for (ScareEntry entry : ScareEntry.ALL) {
+            if (entry.gdi == gdi) {
+                out.add(new WikiEntry(com.underworld.mod.event.ScareIds.wikiKey(entry.id),
+                        gdi ? 0xFFB8C6FF : 0xFF9EC8FF));
+            }
+        }
+        return out.toArray(new WikiEntry[0]);
+    }
 
     /** Ids of the scare tabs, so the play button knows what it is looking at. */
     private static boolean isScareTab(int tab) {
@@ -164,7 +162,7 @@ public class UnderWorldWikiScreen extends Screen {
 
     /** The network/event id of a scare entry: literally the index in {@link ScareEntry#ALL}. */
     private static int scareEntryIndex(int tab, int indexInTab) {
-        return tab == TAB_GDI ? indexInTab : 7 + indexInTab;
+        return tab == TAB_GDI ? indexInTab : ScareEntry.GDI_COUNT + indexInTab;
     }
 
     private static final String[] TAB_KEYS = {
@@ -246,7 +244,7 @@ public class UnderWorldWikiScreen extends Screen {
         this.entryButtons.clear();
 
         int leftX = 12;
-        int leftW = Math.min(185, Math.max(125, this.width / 3 - 10));
+        int leftW = Math.min(215, Math.max(150, this.width / 3 - 10));
         int panelTop = 54;
         int panelH = this.height - panelTop - 16;
         int visibleRows = Math.max(1, (panelH - 12) / 22);
@@ -271,7 +269,7 @@ public class UnderWorldWikiScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        int leftW = Math.min(185, Math.max(125, this.width / 3 - 10));
+        int leftW = Math.min(215, Math.max(150, this.width / 3 - 10));
         int step = delta > 0 ? -1 : 1;
         if (mouseX <= 12 + leftW) {
             WikiEntry[] entries = CATEGORY_ENTRIES[this.currentTab];
@@ -335,7 +333,7 @@ public class UnderWorldWikiScreen extends Screen {
         }
 
         int margin = 12;
-        int leftW = Math.min(185, Math.max(125, this.width / 3 - 10));
+        int leftW = Math.min(215, Math.max(150, this.width / 3 - 10));
         int panelTop = 54;
         int panelH = this.height - panelTop - 14;
         int rightX = margin + leftW + 8;

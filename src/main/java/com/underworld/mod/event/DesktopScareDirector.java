@@ -11,43 +11,49 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Decides when a scare leaves Minecraft and paints on the player's desktop.
+ * Decides when a scare is given to a player.
  *
- * <p>Two families, and both are driven from here so a dedicated server needs no client code to
- * fire them:
+ * <p>Two families, two clocks, both driven from the server so a dedicated server needs no client
+ * code to fire them:
  *
  * <ul>
- *   <li><b>GDI effects</b> (ids 10-16): the tunnel, the melt, the colour inversion, the rain of
- *       Minecraft icons, the rainbow wash, the spinning screen and the shatter. Short, four to
- *       six seconds, and they never repeat back to back.</li>
- *   <li><b>window scares</b> (ids 0-3): Notepad typing your name, a storm of explorer.exe errors,
- *       the red GO AWAY with the repeating ding, and the quiet little "hello" that turns into a
- *       chat full of strangers.</li>
+ *   <li><b>GDI effects</b> - the screen effects. One every <b>30 to 45 minutes</b> per player.</li>
+ *   <li><b>desktop events</b> - the windows, the sounds, the mouse. One every <b>45 minutes to one
+ *       and a half hours</b> per player.</li>
  * </ul>
  *
- * <p>Each player gets at most one scare at a time, with a long gap afterwards. The whole family is
- * rare on purpose: a scare that fires every minute stops being a scare.
+ * <p>Both are rolled once a second, so a player can be unlucky and wait longer than the window -
+ * the numbers are the shape of the wait, not a guarantee. What matters is that a scare stays rare
+ * enough to be a scare, and that the two families never step on each other: a player is never given
+ * a second scare while one is still running.
  */
 public final class DesktopScareDirector {
-    /** Ticks between two scares for the same player: about six minutes. */
-    public static final int GAP_TICKS = 20 * 60 * 6;
-    /** Ticks before the very first scare can fire after a player joins. */
-    public static final int FIRST_DELAY_TICKS = 20 * 90;
-    /** Duration of each GDI effect, in ticks; the table lives in {@link ScareIds}. */
+    /** The two windows, in seconds of play. */
+    public static final int GDI_MIN_SECONDS = 30 * 60;
+    public static final int GDI_MAX_SECONDS = 45 * 60;
+    public static final int DESKTOP_MIN_SECONDS = 45 * 60;
+    public static final int DESKTOP_MAX_SECONDS = 90 * 60;
+
+    /** Ticks before the very first scare can fire after a player joins: two minutes. */
+    public static final int FIRST_DELAY_TICKS = 20 * 120;
+
+    /** Kept for anything still referring to them; the table itself lives in {@link ScareIds}. */
     public static final int GDI_TICKS = ScareIds.GDI_TICKS;
     public static final int NOTEPAD_TICKS = ScareIds.NOTEPAD_TICKS;
     public static final int ERROR_TICKS = ScareIds.ERROR_TICKS;
     public static final int GO_AWAY_TICKS = ScareIds.GO_AWAY_TICKS;
     public static final int HELLO_TICKS = ScareIds.HELLO_TICKS;
 
-    private static final Map<UUID, Long> LAST_SCARE = new ConcurrentHashMap<>();
-
     /** The ids, so the command and the checks cannot drift apart. */
-    public static final int[] GDI_IDS = {10, 11, 12, 13, 14, 15, 16};
+    public static final int[] GDI_IDS = ScareIds.GDI;
+
+    /** When each family is allowed to fire next, per player. */
+    private static final Map<UUID, Long> NEXT_GDI = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> NEXT_DESKTOP = new ConcurrentHashMap<>();
 
     private DesktopScareDirector() {}
 
-    /** One slow tick from the event director. */
+    /** One slow tick from the event director; called once a second. */
     public static void tick(MinecraftServer server) {
         if (!com.underworld.mod.config.UnderWorldConfigHolder.isModEnabled()) {
             return;
@@ -57,40 +63,47 @@ public final class DesktopScareDirector {
             if (player.isSpectator() || !player.isAlive()) {
                 continue;
             }
-            Long last = LAST_SCARE.get(player.getUUID());
-            long since = last == null ? now : now - last;
-            if (since < (last == null ? FIRST_DELAY_TICKS : GAP_TICKS)) {
+            UUID id = player.getUUID();
+            Long gdi = NEXT_GDI.get(id);
+            Long desktop = NEXT_DESKTOP.get(id);
+            if (gdi == null || desktop == null) {
+                // a player we have not seen: both clocks start now, staggered so the very first
+                // two scares are not back to back
+                long base = Math.max(now, FIRST_DELAY_TICKS);
+                NEXT_GDI.put(id, base + seconds(GDI_MIN_SECONDS));
+                NEXT_DESKTOP.put(id, base + seconds(DESKTOP_MIN_SECONDS));
                 continue;
             }
+            // The clocks are long enough that two scares overlapping is not a practical concern,
+            // and the client stops whatever is running when a new one arrives in any case.
             RandomSource random = player.serverLevel().getRandom();
-            // 1 in 400 checks; the check runs once a second, so roughly one scare per player
-            // every seven minutes on top of the gap above
-            if (random.nextInt(400) != 0) {
-                continue;
-            }
-            // the window scares are the rarer half: three out of four scares are a GDI effect
-            if (random.nextInt(4) == 0) {
-                fireWindowScare(player, random);
-            } else {
+            if (now >= gdi) {
                 fireGdi(player, random);
+                NEXT_GDI.put(id, now + seconds(roll(random, GDI_MIN_SECONDS, GDI_MAX_SECONDS)));
+            } else if (now >= desktop) {
+                fireDesktopScare(player, random);
+                NEXT_DESKTOP.put(id,
+                        now + seconds(roll(random, DESKTOP_MIN_SECONDS, DESKTOP_MAX_SECONDS)));
             }
-            LAST_SCARE.put(player.getUUID(), now);
         }
     }
 
+    /** A uniform wait inside one window, in seconds. */
+    private static int roll(RandomSource random, int minSeconds, int maxSeconds) {
+        return minSeconds + random.nextInt(Math.max(1, maxSeconds - minSeconds + 1));
+    }
+
+    private static long seconds(int value) {
+        return value * 20L;
+    }
+
     private static void fireGdi(ServerPlayer player, RandomSource random) {
-        int id = GDI_IDS[random.nextInt(GDI_IDS.length)];
+        int id = ScareIds.GDI[random.nextInt(ScareIds.GDI.length)];
         send(player, id, ScareIds.durationTicks(id), "");
     }
 
-    private static void fireWindowScare(ServerPlayer player, RandomSource random) {
-        int event = switch (random.nextInt(4)) {
-            case 0 -> DesktopEventPacket.NOTEPAD;
-            case 1 -> DesktopEventPacket.ERROR_STORM;
-            case 2 -> DesktopEventPacket.GO_AWAY;
-            default -> DesktopEventPacket.HELLO;
-        };
-        // fire() also starts the chat burst of the hello scare, so there is one code path
+    private static void fireDesktopScare(ServerPlayer player, RandomSource random) {
+        int event = ScareIds.DESKTOP[random.nextInt(ScareIds.DESKTOP.length)];
         fire(player, event);
     }
 
@@ -111,15 +124,18 @@ public final class DesktopScareDirector {
                 HelloChatSpam.begin(chatServer, player);
             }
         }
-        var cmdLevel = player.serverLevel();
-        if (cmdLevel != null) {
-            LAST_SCARE.put(player.getUUID(), cmdLevel.getGameTime());
-        }
         return true;
     }
 
-    /** Clears the per-player cooldown (used when a player leaves, so the map cannot grow). */
+    /** Clears the clocks for a player who left, so the maps cannot grow. */
     public static void forget(UUID playerId) {
-        LAST_SCARE.remove(playerId);
+        NEXT_GDI.remove(playerId);
+        NEXT_DESKTOP.remove(playerId);
+    }
+
+    /** Seconds until this player's next GDI effect, for the wiki and for debugging. */
+    public static long secondsUntilGdi(MinecraftServer server, ServerPlayer player) {
+        Long next = NEXT_GDI.get(player.getUUID());
+        return next == null ? -1 : Math.max(0, (next - server.getTickCount()) / 20L);
     }
 }

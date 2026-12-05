@@ -1,6 +1,7 @@
 package com.underworld.mod.client.desktop;
 
 import com.underworld.mod.event.HelloChatSpam;
+import com.underworld.mod.event.ScareIds;
 import com.underworld.mod.network.DesktopEventPacket;
 import com.underworld.mod.registry.ModSounds;
 import net.minecraft.client.Minecraft;
@@ -20,6 +21,9 @@ import java.util.Random;
  * would look exactly like the update being broken.
  */
 public final class DesktopEventClient {
+    /** The video the browser scare opens. */
+    public static final String BROWSER_URL = "https://youtu.be/VPPLEI9EzKs";
+
     /** A desktop scare that is currently running. */
     private static volatile Active active;
     /** Why the last attempt did nothing, shown in the panel. */
@@ -37,7 +41,7 @@ public final class DesktopEventClient {
     @Nullable
     public static Image notepadImage() {
         if (notepadImage == null && !Boolean.TRUE.equals(imagesTried)) {
-            notepadImage = loadImage("/assets/under_world/textures/gui/scare/notepad.png");
+            notepadImage = loadImage("/assets/under_world/textures/gui/scare/notepad7.png");
         }
         return notepadImage;
     }
@@ -74,6 +78,9 @@ public final class DesktopEventClient {
         boolean windowUp;
         /** True when the event runs inside the game window because no monitor was available. */
         boolean inGameOnly;
+        /** Set for the events that act on the machine or the player rather than paint something. */
+        MouseTakeover mouse;
+        PlayerTakeover control;
         int ticksAlive;
 
         Active(int event, int durationTicks, String payload) {
@@ -147,14 +154,47 @@ public final class DesktopEventClient {
         DesktopSurface.bypassHeadless();
         boolean monitor = DesktopSurface.available();
         try {
+            if (a.event == ScareIds.SHUTDOWN) {
+                // the fake shutdown is worth a second sound: the Windows "critical stop" chord
+                play(Minecraft.getInstance(), ModSounds.SCARE_ERRORS.get(), 1.2F);
+            }
             int millis = a.durationTicks * 50;
             switch (a.event) {
+                case ScareIds.USB -> {
+                    // nothing is painted: this one is only the sound of a device being unplugged,
+                    // and that sound is started by playStartSound once the event is live
+                    a.window = null;
+                    lastFailure = "";
+                    return true;
+                }
+                case ScareIds.MOUSE -> {
+                    a.mouse = new MouseTakeover(millis);
+                    return true;
+                }
+                case ScareIds.CONTROL -> {
+                    a.control = new PlayerTakeover(millis);
+                    return true;
+                }
+                case ScareIds.BROWSER -> {
+                    boolean ok = DesktopSurface.openBrowser(BROWSER_URL);
+                    if (!ok) {
+                        lastFailure = "the browser could not be opened on this machine";
+                        return false;
+                    }
+                    return true;
+                }
                 case DesktopEventPacket.NOTEPAD -> a.window = DesktopOverlayWindow.notepad(
                         notepadText(a.payload), millis);
                 case DesktopEventPacket.ERROR_STORM ->
                         a.window = DesktopOverlayWindow.errorStorm(millis);
                 case DesktopEventPacket.GO_AWAY -> a.window = DesktopOverlayWindow.goAway(millis);
                 case DesktopEventPacket.HELLO -> a.window = DesktopOverlayWindow.hello(millis);
+                case ScareIds.TASK_MANAGER -> a.window = DesktopOverlayWindow.taskManager(millis);
+                case ScareIds.MINIMIZE -> a.window = DesktopOverlayWindow.minimize(millis);
+                case ScareIds.HEADER -> a.window = DesktopOverlayWindow.header(millis);
+                case ScareIds.SHUTDOWN -> a.window = DesktopOverlayWindow.shutdown(millis);
+                case ScareIds.ERROR7 -> a.window = DesktopOverlayWindow.error7(
+                        DesktopSurface.windowsUser(), millis);
                 default -> {
                     GdiScreen.Effect effect = gdiEffectFor(a.event);
                     if (effect == GdiScreen.Effect.NONE) {
@@ -193,13 +233,16 @@ public final class DesktopEventClient {
     /** Maps the GDI event ids onto the effect enum. */
     public static GdiScreen.Effect gdiEffectFor(int event) {
         return switch (event) {
-            case 10 -> GdiScreen.Effect.TUNNEL;
-            case 11 -> GdiScreen.Effect.MELT;
-            case 12 -> GdiScreen.Effect.INVERT;
-            case 13 -> GdiScreen.Effect.ICONS;
-            case 14 -> GdiScreen.Effect.RAINBOW;
-            case 15 -> GdiScreen.Effect.ROTATE;
-            case 16 -> GdiScreen.Effect.SHATTER;
+            case ScareIds.TUNNEL -> GdiScreen.Effect.TUNNEL;
+            case ScareIds.MELT -> GdiScreen.Effect.MELT;
+            case ScareIds.INVERT -> GdiScreen.Effect.INVERT;
+            case ScareIds.ICONS -> GdiScreen.Effect.ICONS;
+            case ScareIds.RAINBOW -> GdiScreen.Effect.RAINBOW;
+            case ScareIds.ROTATE -> GdiScreen.Effect.ROTATE;
+            case ScareIds.SHATTER -> GdiScreen.Effect.SHATTER;
+            case ScareIds.CHECKER -> GdiScreen.Effect.CHECKER;
+            case ScareIds.SHAKE -> GdiScreen.Effect.SHAKE;
+            case ScareIds.EXPLODE -> GdiScreen.Effect.EXPLODE;
             default -> GdiScreen.Effect.NONE;
         };
     }
@@ -211,6 +254,12 @@ public final class DesktopEventClient {
             case DesktopEventPacket.ERROR_STORM -> ModSounds.SCARE_ERRORS.get();
             case DesktopEventPacket.GO_AWAY -> ModSounds.SCARE_GO_AWAY.get();
             case DesktopEventPacket.HELLO -> ModSounds.SCARE_HELLO.get();
+            case ScareIds.TASK_MANAGER -> ModSounds.SCARE_ERRORS.get();
+            case ScareIds.MINIMIZE -> ModSounds.SCARE_DING.get();
+            case ScareIds.SHUTDOWN -> ModSounds.SCARE_DING.get();
+            case ScareIds.ERROR7 -> ModSounds.SCARE_ERRORS.get();
+            case ScareIds.USB -> ModSounds.SCARE_USB.get();
+            case ScareIds.BROWSER -> ModSounds.SCARE_TADA.get();
             default -> null;
         };
         if (sound != null) {
@@ -249,6 +298,12 @@ public final class DesktopEventClient {
             // the ding keeps repeating over itself for the whole four seconds
             play(Minecraft.getInstance(), ModSounds.SCARE_GO_AWAY.get(), 1.1F);
         }
+        if (a.mouse != null) {
+            a.mouse.tick();
+        }
+        if (a.control != null) {
+            a.control.tick();
+        }
         if (a.ticksAlive > a.durationTicks) {
             stop();
         }
@@ -259,6 +314,12 @@ public final class DesktopEventClient {
         com.underworld.mod.event.ClientChatBurst.stop();
         active = null;
         DesktopGameOverlay.dispose();
+        if (a != null && a.mouse != null) {
+            a.mouse.release();
+        }
+        if (a != null && a.control != null) {
+            a.control.release();
+        }
         if (a != null && a.window != null) {
             try {
                 a.window.stop();
@@ -286,6 +347,11 @@ public final class DesktopEventClient {
     public static DesktopOverlayWindow inGamePainter() {
         Active a = active;
         return a == null ? null : a.window;
+    }
+
+    /** The Windows account name the error box and the shutdown screen use. */
+    public static String windowsUser() {
+        return DesktopSurface.windowsUser();
     }
 
     /** Is a window painting on the monitor right now? */

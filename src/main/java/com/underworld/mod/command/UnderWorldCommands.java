@@ -29,6 +29,7 @@ import com.underworld.mod.entity.WindTurbineStalkerEntity;
 import com.underworld.mod.entity.WoolSandwormEntity;
 import com.underworld.mod.entity.WorkerEntity;
 import com.underworld.mod.event.ScareIds;
+import com.underworld.mod.network.DesktopEventPacket;
 import com.underworld.mod.event.UnderWorldEventDirector;
 import com.underworld.mod.network.NetworkHandler;
 import com.underworld.mod.registry.ModDimensions;
@@ -66,39 +67,15 @@ public final class UnderWorldCommands {
         // The scares need no permission level and no cheats: they are a client-side demo of what
         // the mod does, and the whole mod's command tree sits behind permission 2, so a world with
         // cheats off used to have no way at all to see them. One flat command, one id, done.
-        LiteralArgumentBuilder<CommandSourceStack> scare = Commands.literal("scare")
-
-                .executes(ctx -> executeScareAll(ctx.getSource()))
-                .then(Commands.literal("all").executes(ctx -> executeScareAll(ctx.getSource())))
-                .then(Commands.literal("list").executes(ctx -> executeScareList(ctx.getSource())))
-                // the seven GDI effects
-                .then(scareLiteral("tunnel", 10))
-                .then(scareLiteral("melt", 11))
-                .then(scareLiteral("invert", 12))
-                .then(scareLiteral("icons", 13))
-                .then(scareLiteral("rainbow", 14))
-                .then(scareLiteral("rotate", 15))
-                .then(scareLiteral("shatter", 16))
-                // and the four Windows windows
-                .then(scareLiteral("notepad", 0))
-                .then(scareLiteral("error_storm", 1))
-                .then(scareLiteral("go_away", 2))
-                .then(scareLiteral("hello", 3))
-                // one branch per effect, the way somebody would guess them
-                .then(scareLiteral("gdi", 10))
-                .then(scareLiteral("inversion", 12))
-                .then(scareLiteral("reverse", 12))
-                .then(scareLiteral("minecraft_icons", 13))
-                .then(scareLiteral("colors", 14))
-                .then(scareLiteral("spin", 15))
-                .then(scareLiteral("break", 16))
-                .then(scareLiteral("errors", 1))
-                .then(scareLiteral("error", 1))
-                .then(scareLiteral("goaway", 2));
-        dispatcher.register(scare);
+        // /scares: its own command, and the same tree inside /underworld below, so the scares are
+        // both easy to type and where every other command of the mod lives. No permission level:
+        // the whole /underworld tree needs cheats, and a world without them used to have no way at
+        // all to see what the mod does.
+        dispatcher.register(buildScaresCommand());
 
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("underworld")
-                .requires(src -> src.hasPermission(2));
+                .requires(src -> src.hasPermission(2))
+                .then(buildScaresTree());
 
         // /underworld spawn <entity> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> spawnCmd = Commands.literal("spawn")
@@ -275,26 +252,38 @@ public final class UnderWorldCommands {
                 // v2.18.0: the desktop scares. gdi_* are the seven screen effects, the four
                 // named ones are the Windows 7 windows.
                 .then(Commands.literal("gdi")
-                        .then(gdiLiteral("tunnel", 10))
-                        .then(gdiLiteral("melt", 11))
-                        .then(gdiLiteral("invert", 12))
-                        .then(gdiLiteral("icons", 13))
-                        .then(gdiLiteral("rainbow", 14))
-                        .then(gdiLiteral("rotate", 15))
-                        .then(gdiLiteral("shatter", 16))
+                        .then(gdiLiteral("tunnel", ScareIds.TUNNEL))
+                        .then(gdiLiteral("melt", ScareIds.MELT))
+                        .then(gdiLiteral("invert", ScareIds.INVERT))
+                        .then(gdiLiteral("icons", ScareIds.ICONS))
+                        .then(gdiLiteral("rainbow", ScareIds.RAINBOW))
+                        .then(gdiLiteral("rotate", ScareIds.ROTATE))
+                        .then(gdiLiteral("shatter", ScareIds.SHATTER))
+                        .then(gdiLiteral("checker", ScareIds.CHECKER))
+                        .then(gdiLiteral("shake", ScareIds.SHAKE))
+                        .then(gdiLiteral("explode", ScareIds.EXPLODE))
                         .executes(ctx -> executeScare(ctx.getSource(),
                                 ctx.getSource().getPlayerOrException(), 10))
                         // by number, so no id is ever unreachable by name
                         .then(Commands.argument("id", com.mojang.brigadier.arguments.IntegerArgumentType
-                                        .integer(0, 16))
+                                        .integer(0, 22))
                                 .executes(ctx -> executeScare(ctx.getSource(),
                                         ctx.getSource().getPlayerOrException(),
                                         com.mojang.brigadier.arguments.IntegerArgumentType
                                                 .getInteger(ctx, "id")))))
-                .then(desktopLiteral("notepad", 0))
-                .then(desktopLiteral("error_storm", 1))
-                .then(desktopLiteral("go_away", 2))
-                .then(desktopLiteral("hello", 3));
+                .then(desktopLiteral("notepad", DesktopEventPacket.NOTEPAD))
+                .then(desktopLiteral("error_storm", DesktopEventPacket.ERROR_STORM))
+                .then(desktopLiteral("go_away", DesktopEventPacket.GO_AWAY))
+                .then(desktopLiteral("hello", DesktopEventPacket.HELLO))
+                .then(desktopLiteral("task_manager", ScareIds.TASK_MANAGER))
+                .then(desktopLiteral("minimize", ScareIds.MINIMIZE))
+                .then(desktopLiteral("header", ScareIds.HEADER))
+                .then(desktopLiteral("shutdown", ScareIds.SHUTDOWN))
+                .then(desktopLiteral("error7", ScareIds.ERROR7))
+                .then(desktopLiteral("usb", ScareIds.USB))
+                .then(desktopLiteral("mouse", ScareIds.MOUSE))
+                .then(desktopLiteral("control", ScareIds.CONTROL))
+                .then(desktopLiteral("browser", ScareIds.BROWSER));
 
         // /underworld tp <overworld|fun_world|maze|the_error|the_time|the_plains|the_wind_ocean|the_xp|the_browser> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> tpCmd = Commands.literal("tp")
@@ -845,7 +834,60 @@ public final class UnderWorldCommands {
         return 1;
     }
 
-    /** One `/scare <name>` branch: this player, or somebody else if named. */
+    /** `/scares`: the whole list, or one effect, for this player or a named one. */
+    private static LiteralArgumentBuilder<CommandSourceStack> buildScaresCommand() {
+        LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal("scares");
+        copyChildren(buildScaresTree(), node);
+        return node;
+    }
+
+    /**
+     * The scare tree itself.
+     *
+     * <p>Built once per registration and copied into both `/scares` and `/underworld scares`, so the
+     * two can never disagree about which effects exist.
+     */
+    private static LiteralArgumentBuilder<CommandSourceStack> buildScaresTree() {
+        LiteralArgumentBuilder<CommandSourceStack> tree = Commands.literal("scares")
+                .executes(ctx -> executeScareAll(ctx.getSource()))
+                .then(Commands.literal("all").executes(ctx -> executeScareAll(ctx.getSource())))
+                .then(Commands.literal("list").executes(ctx -> executeScareList(ctx.getSource())));
+        // every id in the table, by name, plus the aliases people actually type
+        for (int id : ScareIds.ALL) {
+            tree.then(scareLiteral(ScareIds.commandName(id), id));
+        }
+        tree.then(scareLiteral("gdi", ScareIds.TUNNEL))
+                .then(scareLiteral("inversion", ScareIds.INVERT))
+                .then(scareLiteral("reverse", ScareIds.INVERT))
+                .then(scareLiteral("minecraft_icons", ScareIds.ICONS))
+                .then(scareLiteral("carpet", ScareIds.CHECKER))
+                .then(scareLiteral("missing_texture", ScareIds.CHECKER))
+                .then(scareLiteral("colors", ScareIds.RAINBOW))
+                .then(scareLiteral("spin", ScareIds.ROTATE))
+                .then(scareLiteral("break", ScareIds.SHATTER))
+                .then(scareLiteral("errors", DesktopEventPacket.ERROR_STORM))
+                .then(scareLiteral("error", DesktopEventPacket.ERROR_STORM))
+                .then(scareLiteral("goaway", DesktopEventPacket.GO_AWAY))
+                .then(scareLiteral("taskmanager", ScareIds.TASK_MANAGER))
+                .then(scareLiteral("minimise", ScareIds.MINIMIZE))
+                .then(scareLiteral("title", ScareIds.HEADER))
+                .then(scareLiteral("shut_down", ScareIds.SHUTDOWN))
+                .then(scareLiteral("error_7", ScareIds.ERROR7))
+                .then(scareLiteral("flashdrive", ScareIds.USB))
+                .then(scareLiteral("cursor", ScareIds.MOUSE))
+                .then(scareLiteral("walk", ScareIds.CONTROL))
+                .then(scareLiteral("youtube", ScareIds.BROWSER));
+        return tree;
+    }
+
+    /** Copies every child and the executable of one node onto another. */
+    private static void copyChildren(LiteralArgumentBuilder<CommandSourceStack> from,
+                                     LiteralArgumentBuilder<CommandSourceStack> to) {
+        from.getArguments().forEach(to::then);
+        to.executes(from.getCommand());
+    }
+
+    /** One `/scares <name>` branch: this player, or somebody else if named. */
     private static LiteralArgumentBuilder<CommandSourceStack> scareLiteral(String name, int event) {
         return Commands.literal(name)
                 .executes(ctx -> executeScare(ctx.getSource(), ctx.getSource().getPlayerOrException(),
@@ -916,8 +958,16 @@ public final class UnderWorldCommands {
     }
 
     private static int executeScareList(CommandSourceStack source) {
-        for (int id : ScareIds.ALL) {
-            source.sendSuccess(() -> Component.literal("  /scare " + ScareIds.commandName(id)
+        source.sendSuccess(() -> Component.literal(
+                "GDI screen effects (" + ScareIds.GDI.length + "):"), false);
+        for (int id : ScareIds.GDI) {
+            source.sendSuccess(() -> Component.literal("  /scares " + ScareIds.commandName(id)
+                    + "  -  " + ScareIds.name(id)), false);
+        }
+        source.sendSuccess(() -> Component.literal(
+                "desktop events (" + ScareIds.DESKTOP.length + "):"), false);
+        for (int id : ScareIds.DESKTOP) {
+            source.sendSuccess(() -> Component.literal("  /scares " + ScareIds.commandName(id)
                     + "  -  " + ScareIds.name(id)), false);
         }
         return ScareIds.ALL.length;

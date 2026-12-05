@@ -182,6 +182,105 @@ public final class DesktopSurface {
         return bounds;
     }
 
+    // ------------------------------------------------------------------ who is playing
+
+    private static String userName;
+    private static Boolean windowsEleven;
+
+    /**
+     * The name of the Windows account this game is running under.
+     *
+     * <p>{@code user.name} is set by the JVM from the OS account and is the same string Windows
+     * itself shows on the logon screen. Where it is missing or obviously a placeholder, the profile
+     * folder name from {@code user.home} is used instead, and if even that fails the answer is a
+     * neutral one rather than a crash.
+     */
+    public static String windowsUser() {
+        if (userName != null) {
+            return userName;
+        }
+        String name = "";
+        try {
+            name = System.getProperty("user.name", "");
+        } catch (Throwable ignored) {
+        }
+        if (name == null || name.isBlank() || "user".equalsIgnoreCase(name)) {
+            try {
+                String home = System.getProperty("user.home", "");
+                if (home != null && !home.isBlank()) {
+                    String[] parts = home.replace('\\', '/').split("/");
+                    String last = parts.length == 0 ? "" : parts[parts.length - 1];
+                    if (!last.isBlank()) {
+                        name = last;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        if (name == null || name.isBlank()) {
+            name = "player";
+        }
+        userName = name;
+        return name;
+    }
+
+    /** Is this Windows 11 (or later)? Read once from the OS version string. */
+    public static boolean isWindows11() {
+        if (windowsEleven != null) {
+            return windowsEleven;
+        }
+        boolean eleven = false;
+        try {
+            String os = System.getProperty("os.name", "") + " " + System.getProperty("os.version", "");
+            if (os.toLowerCase(java.util.Locale.ROOT).contains("windows")) {
+                // Windows 11 still reports 10.0 in os.version; the build number is what tells them
+                // apart (22000 and up is 11). Anything unknown falls back to the Windows 10 look.
+                java.util.regex.Matcher m = java.util.regex.Pattern
+                        .compile("10\\.0\\.(\\d+)").matcher(os);
+                if (m.find()) {
+                    eleven = Integer.parseInt(m.group(1)) >= 22000;
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        windowsEleven = eleven;
+        return eleven;
+    }
+
+    /** What the OS is, for the wiki to show in one line. */
+    public static String osName() {
+        try {
+            String os = System.getProperty("os.name", "unknown");
+            String ver = System.getProperty("os.version", "");
+            return os + " " + ver;
+        } catch (Throwable t) {
+            return "unknown";
+        }
+    }
+
+    /**
+     * Opens a URL in the player's own browser.
+     *
+     * <p>{@code Desktop.browse} is the only supported way and it needs a desktop; where it is not
+     * allowed the method returns false and the caller says so instead of pretending.
+     */
+    public static boolean openBrowser(String url) {
+        try {
+            bypassHeadless();
+            if (!java.awt.Desktop.isDesktopSupported()) {
+                return false;
+            }
+            java.awt.Desktop desktop = java.awt.Desktop.getDesktop();
+            if (!desktop.isSupported(java.awt.Desktop.Action.BROWSE)) {
+                return false;
+            }
+            desktop.browse(java.net.URI.create(url));
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
     /** A robot bound to the default screen device, or null when there is none. */
     public static Robot newRobot() {
         try {

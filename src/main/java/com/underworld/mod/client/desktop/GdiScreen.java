@@ -29,7 +29,7 @@ public final class GdiScreen {
 
     /** What the monitor is made to do. */
     public enum Effect {
-        NONE, TUNNEL, MELT, INVERT, ICONS, RAINBOW, ROTATE, SHATTER
+        NONE, TUNNEL, MELT, INVERT, ICONS, RAINBOW, ROTATE, SHATTER, CHECKER, SHAKE, EXPLODE
     }
 
     private GdiScreen() {}
@@ -64,6 +64,9 @@ public final class GdiScreen {
                 case RAINBOW -> rainbow(g, w, h, base, t);
                 case ROTATE -> rotate(g, w, h, base, t);
                 case SHATTER -> shatter(g, w, h, base, t, rng);
+                case CHECKER -> checker(g, w, h, base, t);
+                case SHAKE -> shake(g, w, h, base, t, rng);
+                case EXPLODE -> explode(g, w, h, base, t, rng);
                 default -> {
                     // the frame is already drawn above
                 }
@@ -256,38 +259,60 @@ public final class GdiScreen {
 
     // ------------------------------------------------------------------ 4. icons
 
-    /** Minecraft icons and block textures fall over the real desktop, tumbling. */
+    /**
+     * Minecraft textures simply appear on the screen.
+     *
+     * <p>Not a rain and not a wall of tumbling items: real textures from the game and from the mod
+     * pop up one after another, at random places, at random sizes, and stay for a moment before
+     * the next one replaces them - exactly like something is taking over the desktop with Minecraft
+     * assets. The desktop underneath is dimmed so the pop-in reads clearly.
+     */
     private static void iconRain(Graphics2D g, int w, int h, BufferedImage captured, float t,
                                  List<Image> icons, Random rng) {
         g.drawImage(base(captured, w, h), 0, 0, w, h, null);
-        g.setColor(new Color(0, 0, 0, 90));
+        g.setColor(new Color(0, 0, 0, 120));
         g.fillRect(0, 0, w, h);
         if (icons.isEmpty()) {
             return;
         }
+        // One texture every 90 ms or so: ~55 appearances across the five seconds.
+        int slots = 56;
         Random r = new Random(4242L);
-        int count = 70;
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < slots; i++) {
+            float born = i / (float) slots;
+            float age = t - born;
+            if (age < 0.0F) {
+                continue;
+            }
             Image icon = icons.get(i % icons.size());
-            float speed = 0.5F + r.nextFloat() * 1.7F;
-            float startX = r.nextFloat() * w;
-            float phase = r.nextFloat();
-            float y = ((phase + t * speed) % 1.4F) * (h + 220) - 110;
-            int size = Math.max(24, (int) (Math.min(w, h) * (0.05F + r.nextFloat() * 0.20F)));
-            double spin = Math.toRadians(t * 540.0D + r.nextFloat() * 360.0D);
+            int size = (int) (Math.min(w, h) * (0.06F + r.nextFloat() * 0.30F));
+            int x = r.nextInt(Math.max(1, w - size));
+            int y = r.nextInt(Math.max(1, h - size));
+            // 0 -> 1 in 60 ms, then it stays, then the last 25% of its life it fades out
+            float pop = Math.min(1.0F, age / 0.06F);
+            float life = 0.35F;
+            float alpha = age < life ? 1.0F : Math.max(0.0F, 1.0F - (age - life) / 0.18F);
+            if (alpha <= 0.0F) {
+                continue;
+            }
+            int drawSize = Math.max(8, (int) (size * (0.6F + 0.4F * pop)));
             Graphics2D gi = (Graphics2D) g.create();
             try {
+                gi.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
                 gi.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
                         java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-                gi.translate(startX, y);
-                gi.rotate(spin);
-                gi.drawImage(icon, -size / 2, -size / 2, size, size, null);
+                int cx = x + size / 2;
+                int cy = y + size / 2;
+                gi.drawImage(icon, cx - drawSize / 2, cy - drawSize / 2, drawSize, drawSize, null);
+                // the faint drop shadow that makes a sprite look pasted onto the desktop
+                gi.setColor(new Color(0, 0, 0, (int) (90 * alpha)));
+                gi.drawRect(cx - drawSize / 2 - 1, cy - drawSize / 2 - 1, drawSize + 1, drawSize + 1);
             } finally {
                 gi.dispose();
             }
         }
-        // a heavy wash at the end, so the rain reads as "the desktop is being buried"
-        g.setColor(new Color(0, 0, 0, (int) (150 * t)));
+        // the last third darkens, so the event ends rather than simply stopping
+        g.setColor(new Color(0, 0, 0, (int) (140 * Math.max(0.0F, t - 0.66F) / 0.34F)));
         g.fillRect(0, 0, w, h);
     }
 
@@ -408,6 +433,192 @@ public final class GdiScreen {
                     y = ny;
                 }
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ 8. checker
+
+    /**
+     * The magenta-and-black checkerboard: the colour a missing texture has in Minecraft, painted
+     * over the whole monitor for five seconds.
+     */
+    private static void checker(Graphics2D g, int w, int h, BufferedImage captured, float t) {
+        int cell = Math.max(24, Math.min(w, h) / 9);
+        // a slow crawl, so it is obviously alive and not a screenshot of a broken shader
+        int offsetX = (int) (t * cell * 2.0F) % Math.max(1, cell * 2);
+        int offsetY = (int) (-t * cell) % Math.max(1, cell * 2);
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, w, h);
+        for (int y = -cell; y < h + cell; y += cell) {
+            int col = Math.floorDiv(y, cell);
+            for (int x = -cell; x < w + cell; x += cell) {
+                boolean magenta = ((Math.floorDiv(x, cell) + col) & 1) == 0;
+                g.setColor(magenta ? new Color(255, 0, 255) : Color.BLACK);
+                g.fillRect(x + offsetX, y + offsetY, cell, cell);
+            }
+        }
+        // the last half second pulses, so the end of the effect reads as the screen giving out
+        if (t > 0.9F) {
+            int a = (int) (200 * (t - 0.9F) / 0.1F * (0.5F + 0.5F * (float) Math.sin(t * 90.0D)));
+            g.setColor(new Color(255, 255, 255, Math.max(0, Math.min(200, a))));
+            g.fillRect(0, 0, w, h);
+        }
+    }
+
+    // ------------------------------------------------------------------ 9. shake
+
+    /**
+     * The whole picture shakes: the captured frame is redrawn a few times, each copy offset, with
+     * coloured fringes and tearing bands, and the monitor edges flash black.
+     */
+    private static void shake(Graphics2D g, int w, int h, BufferedImage captured, float t,
+                              Random rng) {
+        BufferedImage shot = base(captured, w, h);
+        int amp = (int) (Math.min(w, h) * (0.015F + 0.05F * t));
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, w, h);
+        Random r = new Random(5150L);
+        // three ghost copies in the primary colours, then the real one on top
+        for (int pass = 0; pass < 3; pass++) {
+            int dx = (r.nextInt(2 * amp + 1) - amp);
+            int dy = (r.nextInt(2 * amp + 1) - amp);
+            int colour = switch (pass) {
+                case 0 -> 0x30FF0000;
+                case 1 -> 0x3000FF00;
+                default -> 0x300000FF;
+            };
+            Graphics2D gg = (Graphics2D) g.create();
+            try {
+                gg.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.55F));
+                gg.drawImage(tint(shot, colour, w, h), dx, dy, w, h, null);
+            } finally {
+                gg.dispose();
+            }
+        }
+        int mainDx = r.nextInt(2 * amp + 1) - amp;
+        int mainDy = r.nextInt(2 * amp + 1) - amp;
+        g.drawImage(shot, mainDx, mainDy, w, h, null);
+        // tearing: horizontal bands pulled sideways
+        int bands = 6;
+        for (int i = 0; i < bands; i++) {
+            int by = r.nextInt(Math.max(1, h));
+            int bh = 4 + r.nextInt(Math.max(4, h / 22));
+            int shift = (r.nextInt(2 * amp * 3 + 1) - amp * 3);
+            g.copyArea(0, by, w, bh, shift, 0);
+        }
+        // and the black edges, so the screen really looks like it is being rattled inside its bezel
+        g.setColor(Color.BLACK);
+        for (int i = 0; i < 4; i++) {
+            int edge = Math.max(1, amp - i * 2);
+            g.fillRect(0, 0, w, edge);
+            g.fillRect(0, h - edge, w, edge);
+            g.fillRect(0, 0, edge, h);
+            g.fillRect(w - edge, 0, edge, h);
+        }
+    }
+
+    /** A copy of the frame flooded with one colour, for the chromatic ghosts of the shake. */
+    private static BufferedImage tint(BufferedImage src, int argb, int w, int h) {
+        BufferedImage out = new BufferedImage(Math.max(1, w), Math.max(1, h),
+                BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = out.createGraphics();
+        try {
+            g.drawImage(src, 0, 0, w, h, null);
+            g.setColor(new Color(argb, true));
+            g.fillRect(0, 0, w, h);
+        } finally {
+            g.dispose();
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ 10. explode
+
+    /**
+     * The screen explodes: a white flash, a growing ring of fire, then the frame itself is thrown
+     * outwards in glowing chunks over pure black, with embers falling through it.
+     */
+    private static void explode(Graphics2D g, int w, int h, BufferedImage captured, float t,
+                                Random rng) {
+        BufferedImage shot = base(captured, w, h);
+        g.setColor(Color.BLACK);
+        g.fillRect(0, 0, w, h);
+        double cx = w / 2.0D;
+        double cy = h / 2.0D;
+
+        // 1. the flash
+        if (t < 0.12F) {
+            int a = (int) (255 * (1.0F - t / 0.12F));
+            g.setColor(new Color(255, 255, 255, a));
+            g.fillRect(0, 0, w, h);
+            return;
+        }
+        float k = (t - 0.12F) / 0.88F;
+
+        // 2. the frame, thrown outwards in chunks: each one keeps its piece of the picture
+        Random r = new Random(90210L);
+        int cells = 7;
+        int cols = cells;
+        int rows = Math.max(4, cells * h / Math.max(1, w));
+        int cw = w / cols + 1;
+        int ch = h / rows + 1;
+        for (int row = 0; row < rows; row++) {
+            for (int col = 0; col < cols; col++) {
+                int sx = col * cw;
+                int sy = row * ch;
+                int sw = Math.min(cw, w - sx);
+                int sh = Math.min(ch, h - sy);
+                if (sw <= 0 || sh <= 0) {
+                    continue;
+                }
+                double px = sx + sw / 2.0D;
+                double py = sy + sh / 2.0D;
+                double dirX = (px - cx) / Math.max(1.0D, cx);
+                double dirY = (py - cy) / Math.max(1.0D, cy);
+                double dist = k * (0.6D + r.nextDouble() * 1.6D);
+                double dx = dirX * w * dist + dirX * w * 0.2D;
+                double dy = dirY * h * dist + k * k * h * 0.9D;
+                double angle = Math.toRadians(k * (r.nextDouble() - 0.5D) * 400.0D);
+                float alpha = Math.max(0.0F, 1.0F - k * 1.1F);
+                Graphics2D gc = (Graphics2D) g.create();
+                try {
+                    gc.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, alpha));
+                    gc.translate(px + dx, py + dy);
+                    gc.rotate(angle);
+                    gc.drawImage(shot, -sw / 2, -sh / 2, sw / 2, sh / 2,
+                            sx, sy, sw, sh, null);
+                    // a burning edge on every chunk
+                    gc.setColor(new Color(255, 140, 40, (int) (220 * alpha)));
+                    gc.setStroke(new BasicStroke(2.0F));
+                    gc.drawRect(-sw / 2, -sh / 2, sw, sh);
+                } finally {
+                    gc.dispose();
+                }
+            }
+        }
+
+        // 3. the fireball, expanding and fading
+        int radius = (int) (Math.min(w, h) * (0.1D + 0.9D * k));
+        g.setColor(new Color(255, 230, 140, (int) (200 * Math.max(0.0F, 1.0F - k * 1.4F))));
+        g.fillOval((int) cx - radius, (int) cy - radius, radius * 2, radius * 2);
+        g.setColor(new Color(255, 110, 20, (int) (170 * Math.max(0.0F, 1.0F - k))));
+        g.setStroke(new BasicStroke(Math.max(2.0F, 26.0F * (1.0F - k))));
+        g.drawOval((int) cx - radius, (int) cy - radius, radius * 2, radius * 2);
+
+        // 4. embers and smoke, falling away from the centre
+        for (int i = 0; i < 260; i++) {
+            double a = r.nextDouble() * Math.PI * 2.0D;
+            double speed = 0.3D + r.nextDouble() * 1.5D;
+            double dist = k * Math.min(w, h) * speed;
+            int ex = (int) (cx + Math.cos(a) * dist);
+            int ey = (int) (cy + Math.sin(a) * dist + k * k * h * 0.35D);
+            int size = 1 + r.nextInt(5);
+            int alpha = (int) (255 * Math.max(0.0F, 1.0F - k * 0.9F));
+            if (alpha <= 0) {
+                continue;
+            }
+            g.setColor(new Color(255, 120 + r.nextInt(110), 30, Math.min(255, alpha)));
+            g.fillRect(ex, ey, size, size);
         }
     }
 
