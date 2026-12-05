@@ -102,13 +102,7 @@ public final class DesktopScareDirector {
 
     /** Fires a specific event by id, for the command. */
     public static boolean fire(ServerPlayer player, int event) {
-        int duration = switch (event) {
-            case DesktopEventPacket.NOTEPAD -> NOTEPAD_TICKS;
-            case DesktopEventPacket.ERROR_STORM -> ERROR_TICKS;
-            case DesktopEventPacket.GO_AWAY -> GO_AWAY_TICKS;
-            case DesktopEventPacket.HELLO -> HELLO_TICKS;
-            default -> GDI_TICKS;
-        };
+        int duration = ScareIds.durationTicks(event);
         String payload = event == DesktopEventPacket.NOTEPAD
                 ? player.getGameProfile().getName() : "";
         send(player, event, duration, payload);

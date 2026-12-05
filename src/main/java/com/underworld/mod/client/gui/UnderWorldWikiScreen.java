@@ -445,7 +445,11 @@ public class UnderWorldWikiScreen extends Screen {
         if (!failure.isEmpty()) {
             return I18n.get("wiki.under_world.scare.failed") + ": " + failure;
         }
-        return I18n.get("wiki.under_world.scare.fired");
+        if (DesktopEventClient.isRunning()) {
+            return I18n.get("wiki.under_world.scare.fired")
+                    + (DesktopEventClient.isWindowUp() ? "  [monitor]" : "  [in game]");
+        }
+        return I18n.get("wiki.under_world.scare.done");
     }
 
     private static void drawBoxOutline(GuiGraphics g, int x, int y, int w, int h, int color) {

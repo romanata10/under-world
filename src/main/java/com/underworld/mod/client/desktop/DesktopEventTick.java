@@ -29,5 +29,6 @@ public final class DesktopEventTick {
             return;
         }
         DesktopEventClient.tick();
+        com.underworld.mod.event.ClientChatBurst.tick();
     }
 }

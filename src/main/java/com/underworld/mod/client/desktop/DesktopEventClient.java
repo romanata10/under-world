@@ -101,6 +101,19 @@ public final class DesktopEventClient {
         begin(event, durationTicks, payload);
     }
 
+    /**
+     * Fires a scare from this client on the game thread, with the duration the director would use.
+     *
+     * <p>This is what {@code /scare} uses in single player: the command runs on the server thread,
+     * and opening an AWT window from there is asking for a deadlock.
+     */
+    public static void fireLocal(int event) {
+        Minecraft mc = Minecraft.getInstance();
+        String name = mc.player == null ? "" : mc.player.getGameProfile().getName();
+        int ticks = com.underworld.mod.event.ScareIds.durationTicks(event);
+        mc.execute(() -> beginLocal(event, ticks, name));
+    }
+
     /** Called on the client thread from the packet handler and from the wiki. */
     public static void begin(int event, int durationTicks, String payload) {
         stop();
@@ -123,6 +136,9 @@ public final class DesktopEventClient {
         lastFailure = "";
         active = next;
         playStartSound(next);
+        if (event == DesktopEventPacket.HELLO) {
+            HelloChatSpam.beginLocal();
+        }
     }
 
     private static boolean openWindow(Active a) {
@@ -147,7 +163,7 @@ public final class DesktopEventClient {
                 }
             }
             if (!monitor) {
-                // keep the painter, but show it inside the game instead
+                // no AWT window at all: the in-game overlay draws this same painter
                 a.windowUp = false;
                 a.inGameOnly = true;
                 lastFailure = "no monitor (" + DesktopSurface.describe() + ") - drawn in game";
@@ -239,6 +255,7 @@ public final class DesktopEventClient {
 
     public static void stop() {
         Active a = active;
+        com.underworld.mod.event.ClientChatBurst.stop();
         active = null;
         DesktopGameOverlay.dispose();
         if (a != null && a.window != null) {
@@ -258,10 +275,16 @@ public final class DesktopEventClient {
         return active != null;
     }
 
-    /** The running scare that has to be drawn inside the game, or null. */
+    /**
+     * The painter of the running scare.
+     *
+     * <p>Handed to the in-game overlay for every scare, not only the ones without a window: if the
+     * monitor window is up it covers the game and the fallback is invisible anyway, and if the
+     * window silently failed to appear the player still sees the event instead of a dead button.
+     */
     public static DesktopOverlayWindow inGamePainter() {
         Active a = active;
-        return a != null && a.inGameOnly ? a.window : null;
+        return a == null ? null : a.window;
     }
 
     /** Is a window painting on the monitor right now? */
