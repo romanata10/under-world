@@ -5,6 +5,7 @@ import com.underworld.mod.client.desktop.GdiScreen.Effect;
 import javax.swing.JPanel;
 import javax.swing.JWindow;
 import javax.swing.Timer;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
