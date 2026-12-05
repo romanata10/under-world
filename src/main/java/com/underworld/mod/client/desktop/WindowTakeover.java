@@ -54,7 +54,7 @@ final class WindowTakeover {
         try {
             switch (this.mode) {
                 case TITLE -> {
-                    this.originalTitle = window.getTitle();
+                    this.originalTitle = titleOf(window);
                     this.nextTitle = 0L;
                 }
                 case MINIMIZE -> {
@@ -125,6 +125,18 @@ final class WindowTakeover {
                 }
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    /** The window title as GLFW has it right now, or a safe default on platforms without it. */
+    private static String titleOf(Window window) {
+        try {
+            java.lang.reflect.Method m = GLFW.class.getMethod("glfwGetWindowTitle", long.class);
+            Object title = m.invoke(null, window.getWindow());
+            return title == null ? "Minecraft 1.20.1" : title.toString();
+        } catch (Throwable t) {
+            // LWJGL builds without glfwGetWindowTitle exist; the game's own default is fine
+            return "Minecraft 1.20.1";
         }
     }
 

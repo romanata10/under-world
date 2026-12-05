@@ -704,7 +704,7 @@ public final class GdiScreen {
 
     private static List<Image> iconCache;
 
-    private static Image fallbackIcon(int index) {
+    static Image fallbackIcon(int index) {
         BufferedImage img = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         Graphics2D g = img.createGraphics();
         try {
