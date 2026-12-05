@@ -1265,10 +1265,10 @@
   "wiki.under_world.scare.task_manager.desc": "A real-looking Windows 7 Task Manager window opens on the monitor, with its process list, and Minecraft sits in it glowing red: DO NOT CLOSE - IT IS RUNNING YOU. Black growth eats the window from its edges, thick drips run out of the bottom edge, and vines hang from the top and out of the bottom, swaying. The error sound plays as it opens.",
   "wiki.under_world.scare.minimize.name": "Minimise",
   "wiki.under_world.scare.minimize.tag": "your window collapses",
-  "wiki.under_world.scare.minimize.desc": "Your game window collapses the way a real window does when it is minimised: it shrinks towards the taskbar in a swaying arc, lands on its taskbar button, the button blinks, and the desktop is all that is left.",
+  "wiki.under_world.scare.minimize.desc": "THE GAME MINIMISES ITSELF.\nNot an effect drawn on the screen: the Minecraft window itself is minimised to your taskbar, for real, and then restored and focused again four seconds later. A backup timer restores it even if the game stops ticking while it is down, so it can never leave you with a game stuck in the taskbar.\nFullscreen windows are left alone, because GLFW cannot iconify one without dropping the player out of fullscreen.\nPress PLAY, or /scares minimize.",
   "wiki.under_world.scare.header.name": "Title words",
-  "wiki.under_world.scare.header.tag": "words in the title bar",
-  "wiki.under_world.scare.header.desc": "Words appear in a title bar at the top of the monitor, typed in one letter at a time and replaced: beta_test_ai_0458, hello, come with me, under_world, the computer boy. Nothing else happens. That is the point.",
+  "wiki.under_world.scare.header.tag": "your window gets renamed",
+  "wiki.under_world.scare.header.desc": "THE GAME HAS THE WRONG NAME.\nThe title bar of your own Minecraft window is renamed - the text at the very top of the window, in your taskbar too - to one of three things, picked at random and never the same twice in a row:\n    beta_test_ai_0458\n    hello\n    come with me\nA new one every 2.2 seconds for twelve seconds, then the original title comes back exactly as it was.\nPress PLAY, or /scares header.",
   "wiki.under_world.scare.shutdown.name": "Shutdown",
   "wiki.under_world.scare.shutdown.tag": "the computer turns off",
   "wiki.under_world.scare.shutdown.desc": "The computer pretends to shut down. It is drawn in the style of the machine it is running on - the Windows 10 blue screen with its riding dots, or the Windows 11 layout with the dots dissolving - and the version is read from the OS when the game starts. Seven seconds, then black.",
@@ -1289,5 +1289,8 @@
   "wiki.under_world.scare.browser.desc": "This one leaves the game entirely: your own browser opens https://youtu.be/VPPLEI9EzKs. If the browser cannot be opened, the wiki says so instead of pretending.",
   "subtitles.under_world.scare_usb": "Device unplugged",
   "subtitles.under_world.scare_ding": "Ding",
-  "subtitles.under_world.scare_tada": "Tada"
+  "subtitles.under_world.scare_tada": "Tada",
+  "wiki.under_world.scare.window_shake.name": "Window shake",
+  "wiki.under_world.scare.window_shake.tag": "the game window rattles",
+  "wiki.under_world.scare.window_shake.desc": "THE WINDOW ITSELF IS SHAKEN.\nNot a picture drawn over the game: the actual Minecraft window is grabbed and moved around the desktop in small, fast jumps for four seconds, as if somebody had taken hold of the taskbar and started rattling it. It is put back exactly where it was found when it stops.\nPress PLAY, or /scares window_shake."
 }

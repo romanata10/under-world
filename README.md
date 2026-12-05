@@ -1,6 +1,13 @@
-# Under World (`under_world`) — v2.19.0
+# Under World (`under_world`) — v2.19.1
 
 A Minecraft **1.20.1 Forge** psychological & analog Dreamcore horror mod inspired by *The Broken Script*, built with **GeckoLib 4**, **Fzzy Config**, **Configured**, and full multiplayer server/client synchronization.
+
+## What's New in v2.19.1
+
+- **Notepad shows up again.** The two scare pictures shared one "already tried to load" flag, so whichever was asked for second - the Notepad - was never even looked for, and the event played its sound over an empty screen. The flags are separate now, there are two fallback assets behind each, and if no asset can be read at all a Notepad window is drawn from scratch rather than nothing.
+- **`header` renames your real window**, it does not paint a bar: the title of the Minecraft window (and so its taskbar entry) becomes one of three phrases, picked at random and never the same twice in a row - `beta_test_ai_0458`, `hello`, `come with me` - and the original title is restored at the end.
+- **`minimize` really minimises the game**, it does not cover the screen with a picture. The window goes to the taskbar and comes back and takes focus four seconds later, with a backup timer so a paused game loop can never leave you stuck. Fullscreen is left alone.
+- **New: `window_shake`** - the actual Minecraft window is grabbed and rattled around the desktop for four seconds, then put back exactly where it was.
 
 ## What's New in v2.19.0
 

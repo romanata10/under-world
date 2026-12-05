@@ -32,6 +32,7 @@ public final class ScareIds {
     public static final int MOUSE = 20;
     public static final int CONTROL = 21;
     public static final int BROWSER = 22;
+    public static final int WINDOW_SHAKE = 23;
 
     /** Every GDI screen effect. */
     public static final int[] GDI = {
@@ -42,7 +43,8 @@ public final class ScareIds {
     public static final int[] DESKTOP = {
             DesktopEventPacket.NOTEPAD, DesktopEventPacket.ERROR_STORM,
             DesktopEventPacket.GO_AWAY, DesktopEventPacket.HELLO,
-            TASK_MANAGER, MINIMIZE, HEADER, SHUTDOWN, ERROR7, USB, MOUSE, CONTROL, BROWSER
+            TASK_MANAGER, MINIMIZE, HEADER, SHUTDOWN, ERROR7, USB, MOUSE, CONTROL, BROWSER,
+            WINDOW_SHAKE
     };
 
     /** Everything, GDI first - the order the wiki tab lists them in. */
@@ -62,6 +64,7 @@ public final class ScareIds {
     public static final int MOUSE_TICKS = 20 * 3;
     public static final int CONTROL_TICKS = 20 * 6;
     public static final int BROWSER_TICKS = 20 * 8;
+    public static final int WINDOW_SHAKE_TICKS = 20 * 4;
 
     private ScareIds() {}
 
@@ -98,6 +101,7 @@ public final class ScareIds {
             case MOUSE -> MOUSE_TICKS;
             case CONTROL -> CONTROL_TICKS;
             case BROWSER -> BROWSER_TICKS;
+            case WINDOW_SHAKE -> WINDOW_SHAKE_TICKS;
             default -> GDI_TICKS;
         };
     }
@@ -128,6 +132,7 @@ public final class ScareIds {
             case MOUSE -> "mouse";
             case CONTROL -> "control";
             case BROWSER -> "browser";
+            case WINDOW_SHAKE -> "window_shake";
             default -> "none";
         };
     }
@@ -158,6 +163,7 @@ public final class ScareIds {
             case MOUSE -> "mouse - the cursor moves by itself";
             case CONTROL -> "control - your player walks without you";
             case BROWSER -> "browser - opens the video in a browser";
+            case WINDOW_SHAKE -> "window_shake - the game window itself rattles";
             default -> "unknown";
         };
     }
