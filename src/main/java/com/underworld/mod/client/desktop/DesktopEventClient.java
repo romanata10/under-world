@@ -114,7 +114,7 @@ public final class DesktopEventClient {
     public static void begin(int event, int durationTicks, String payload) {
         // When the player has turned desktop scares off, the event still fires - it just stays
         // inside the Minecraft window, so the ClientTick hook can drive the in-game version.
-        boolean allowDesktop = com.underworld.mod.UnderWorldConfigHolder.isDesktopScaresEnabled();
+        boolean allowDesktop = com.underworld.mod.config.UnderWorldConfigHolder.isDesktopScaresEnabled();
         stop();
         Active next = new Active(event, durationTicks, payload);
         active = next;

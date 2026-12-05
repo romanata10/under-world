@@ -50,7 +50,7 @@ public final class DesktopScareDirector {
 
     /** One slow tick from the event director. */
     public static void tick(MinecraftServer server) {
-        if (!com.underworld.mod.UnderWorldConfigHolder.isModEnabled()) {
+        if (!com.underworld.mod.config.UnderWorldConfigHolder.isModEnabled()) {
             return;
         }
         long now = server.getTickCount();
