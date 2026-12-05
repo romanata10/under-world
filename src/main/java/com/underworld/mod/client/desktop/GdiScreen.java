@@ -91,7 +91,7 @@ public final class GdiScreen {
 
     /** The screenshot, or a stand-in when there is none. */
     private static BufferedImage base(BufferedImage captured, int w, int h) {
-        return captured == null ? fakeDesktop(w, h) : captured;
+        return captured == null ? backdrop(w, h) : captured;
     }
 
     // ------------------------------------------------------------------ 1. tunnel

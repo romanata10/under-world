@@ -197,9 +197,13 @@ public final class DesktopEventClient {
                 mc.level.playLocalSound(mc.player.getX(), mc.player.getY(), mc.player.getZ(),
                         sound, SoundSource.MASTER, volume, 1.0F, false);
             } else if (mc.getSoundManager() != null) {
-                // no world (the wiki can be open from the main menu): play it straight
-                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance
-                        .createForUI(sound, volume, 1.0F));
+                // no world (the wiki can be open from the main menu): play it straight, at the
+                // listener rather than at a position that does not exist
+                net.minecraft.client.resources.sounds.SimpleSoundInstance instance =
+                        net.minecraft.client.resources.sounds.SimpleSoundInstance
+                                .createForUI(sound);
+                instance.volume = volume;
+                mc.getSoundManager().play(instance);
             }
         } catch (Throwable ignored) {
             // a sound must never take the event down
