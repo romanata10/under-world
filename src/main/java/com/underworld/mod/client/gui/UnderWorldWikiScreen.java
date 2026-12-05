@@ -385,7 +385,7 @@ public class UnderWorldWikiScreen extends Screen {
         List<FormattedCharSequence> lines = new ArrayList<>();
         lines.addAll(this.font.split(Component.literal(body), contentW));
 
-        int totalTextH = 34 + lines.size() * 12;
+        int totalTextH = (isScareTab(this.currentTab) ? 46 : 34) + lines.size() * 12;
         int maxDetailScroll = Math.max(0, totalTextH - contentH);
         this.detailScroll = Mth.clamp(this.detailScroll, 0, maxDetailScroll);
 
@@ -398,6 +398,17 @@ public class UnderWorldWikiScreen extends Screen {
         }
         g.drawString(this.font, Component.literal(title).withStyle(s -> s.withBold(true)), contentX + 10, yCursor, current.accentColor());
         yCursor += 14;
+        // on the scare tabs the exact command is part of the page: an effect nobody can name is an
+        // effect nobody can reach, which is exactly what "not added" means
+        if (isScareTab(this.currentTab)) {
+            int idx = scareEntryIndex(this.currentTab, this.selectedIndex);
+            if (idx >= 0 && idx < ScareEntry.ALL.length) {
+                String cmd = "/scares " + com.underworld.mod.event.ScareIds
+                        .commandName(ScareEntry.ALL[idx].id);
+                g.drawString(this.font, Component.literal(cmd), contentX + 10, yCursor, 0xFF7FBF8F);
+                yCursor += 12;
+            }
+        }
         g.drawString(this.font, subtitle, contentX + 10, yCursor, 0xFF9DB2CC);
         yCursor += 13;
         g.fill(contentX, yCursor, contentX + contentW, yCursor + 1, 0x664A5A70);
