@@ -28,6 +28,7 @@ import com.underworld.mod.entity.VoidPlayerEntity;
 import com.underworld.mod.entity.WindTurbineStalkerEntity;
 import com.underworld.mod.entity.WoolSandwormEntity;
 import com.underworld.mod.entity.WorkerEntity;
+import com.underworld.mod.event.ScareIds;
 import com.underworld.mod.event.UnderWorldEventDirector;
 import com.underworld.mod.network.NetworkHandler;
 import com.underworld.mod.registry.ModDimensions;
@@ -60,6 +61,42 @@ public final class UnderWorldCommands {
     }
 
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
+
+        // ------------------------------------------------------------------ /scare
+        // The scares need no permission level and no cheats: they are a client-side demo of what
+        // the mod does, and the whole mod's command tree sits behind permission 2, so a world with
+        // cheats off used to have no way at all to see them. One flat command, one id, done.
+        LiteralArgumentBuilder<CommandSourceStack> scare = Commands.literal("scare")
+
+                .executes(ctx -> executeScareAll(ctx.getSource()))
+                .then(Commands.literal("all").executes(ctx -> executeScareAll(ctx.getSource())))
+                .then(Commands.literal("list").executes(ctx -> executeScareList(ctx.getSource())))
+                // the seven GDI effects
+                .then(scareLiteral("tunnel", 10))
+                .then(scareLiteral("melt", 11))
+                .then(scareLiteral("invert", 12))
+                .then(scareLiteral("icons", 13))
+                .then(scareLiteral("rainbow", 14))
+                .then(scareLiteral("rotate", 15))
+                .then(scareLiteral("shatter", 16))
+                // and the four Windows windows
+                .then(scareLiteral("notepad", 0))
+                .then(scareLiteral("error_storm", 1))
+                .then(scareLiteral("go_away", 2))
+                .then(scareLiteral("hello", 3))
+                // one branch per effect, the way somebody would guess them
+                .then(scareLiteral("gdi", 10))
+                .then(scareLiteral("inversion", 12))
+                .then(scareLiteral("reverse", 12))
+                .then(scareLiteral("minecraft_icons", 13))
+                .then(scareLiteral("colors", 14))
+                .then(scareLiteral("spin", 15))
+                .then(scareLiteral("break", 16))
+                .then(scareLiteral("errors", 1))
+                .then(scareLiteral("error", 1))
+                .then(scareLiteral("goaway", 2));
+        dispatcher.register(scare);
+
         LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("underworld")
                 .requires(src -> src.hasPermission(2));
 
@@ -245,8 +282,15 @@ public final class UnderWorldCommands {
                         .then(gdiLiteral("rainbow", 14))
                         .then(gdiLiteral("rotate", 15))
                         .then(gdiLiteral("shatter", 16))
-                        .executes(ctx -> executeDesktopEvent(ctx.getSource(),
-                                ctx.getSource().getPlayerOrException(), 10)))
+                        .executes(ctx -> executeScare(ctx.getSource(),
+                                ctx.getSource().getPlayerOrException(), 10))
+                        // by number, so no id is ever unreachable by name
+                        .then(Commands.argument("id", com.mojang.brigadier.arguments.IntegerArgumentType
+                                        .integer(0, 16))
+                                .executes(ctx -> executeScare(ctx.getSource(),
+                                        ctx.getSource().getPlayerOrException(),
+                                        com.mojang.brigadier.arguments.IntegerArgumentType
+                                                .getInteger(ctx, "id")))))
                 .then(desktopLiteral("notepad", 0))
                 .then(desktopLiteral("error_storm", 1))
                 .then(desktopLiteral("go_away", 2))
@@ -801,36 +845,102 @@ public final class UnderWorldCommands {
         return 1;
     }
 
+    /** One `/scare <name>` branch: this player, or somebody else if named. */
+    private static LiteralArgumentBuilder<CommandSourceStack> scareLiteral(String name, int event) {
+        return Commands.literal(name)
+                .executes(ctx -> executeScare(ctx.getSource(), ctx.getSource().getPlayerOrException(),
+                        event))
+                .then(Commands.argument("player", EntityArgument.player())
+                        .executes(ctx -> executeScare(ctx.getSource(),
+                                EntityArgument.getPlayer(ctx, "player"), event)));
+    }
+
+    /**
+     * Fires one scare at one player.
+     *
+     * <p>In single player the player issuing the command is sitting in this very JVM, so the event
+     * is started on the client directly: no packet, no round trip, and it works even when the
+     * client and server halves of the mod have somehow drifted apart. Anywhere else the packet is
+     * the only way, and that is what the director sends.
+     */
+    private static int executeScare(CommandSourceStack source, ServerPlayer player, int event) {
+        // Is the target sitting in this very JVM? Only the client can answer that, so the question
+        // is asked through DistExecutor and the client-only class never loads on a server.
+        Boolean self = net.minecraftforge.fml.DistExecutor.unsafeCallWhenOn(
+                net.minecraftforge.api.distmarker.Dist.CLIENT,
+                () -> () -> ClientScare.isSelf(player));
+        if (Boolean.TRUE.equals(self)) {
+            // no round trip needed, and it works even if the packet path is broken
+            net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                    net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> ClientScare.fire(event));
+        } else {
+            com.underworld.mod.event.DesktopScareDirector.fire(player, event);
+        }
+        source.sendSuccess(() -> Component.literal("scare: " + ScareIds.name(event)), false);
+        return 1;
+    }
+
+    /** `/scare` with no argument: every effect once, spaced out, so nothing overlaps. */
+    private static int executeScareAll(CommandSourceStack source) {
+        int[] all = ScareIds.ALL;
+        for (int i = 0; i < all.length; i++) {
+            final int id = all[i];
+            final long delay = i * 1200L;
+            net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                    net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    () -> () -> java.util.concurrent.CompletableFuture
+                            .delayedExecutor(delay, java.util.concurrent.TimeUnit.MILLISECONDS)
+                            .execute(() -> ClientScare.fire(id)));
+        }
+        source.sendSuccess(() -> Component.literal(
+                "running all " + all.length + " scares, one every 1.2 s"), false);
+        return all.length;
+    }
+
+    /**
+     * The client-only half of {@code /scare}, kept in its own interface so this class can be
+     * loaded on a dedicated server: the body is only ever instantiated inside
+     * {@code DistExecutor.unsafeRunWhenOn(CLIENT, ...)}.
+     */
+    private interface ClientScare {
+        /** True when this player is the one playing on this very client. */
+        static boolean isSelf(ServerPlayer player) {
+            var local = net.minecraft.client.Minecraft.getInstance().player;
+            return local != null && local.getUUID().equals(player.getUUID());
+        }
+
+        static void fire(int event) {
+            com.underworld.mod.client.desktop.DesktopEventClient.fireLocal(event);
+        }
+    }
+
+    private static int executeScareList(CommandSourceStack source) {
+        for (int id : ScareIds.ALL) {
+            source.sendSuccess(() -> Component.literal("  /scare " + ScareIds.commandName(id)
+                    + "  -  " + ScareIds.name(id)), false);
+        }
+        return ScareIds.ALL.length;
+    }
+
     /** One `/underworld trigger gdi <name>` branch, with and without an explicit player. */
     private static LiteralArgumentBuilder<CommandSourceStack> gdiLiteral(String name, int event) {
         return Commands.literal(name)
-                .executes(ctx -> executeDesktopEvent(ctx.getSource(),
+                .executes(ctx -> executeScare(ctx.getSource(),
                         ctx.getSource().getPlayerOrException(), event))
                 .then(Commands.argument("player", EntityArgument.player())
-                        .executes(ctx -> executeDesktopEvent(ctx.getSource(),
+                        .executes(ctx -> executeScare(ctx.getSource(),
                                 EntityArgument.getPlayer(ctx, "player"), event)));
     }
 
     /** One `/underworld trigger <name>` branch for a window scare. */
     private static LiteralArgumentBuilder<CommandSourceStack> desktopLiteral(String name, int event) {
         return Commands.literal(name)
-                .executes(ctx -> executeDesktopEvent(ctx.getSource(),
+                .executes(ctx -> executeScare(ctx.getSource(),
                         ctx.getSource().getPlayerOrException(), event))
                 .then(Commands.argument("player", EntityArgument.player())
-                        .executes(ctx -> executeDesktopEvent(ctx.getSource(),
+                        .executes(ctx -> executeScare(ctx.getSource(),
                                 EntityArgument.getPlayer(ctx, "player"), event)));
-    }
-
-    /** Fires one desktop scare at one player. */
-    private static int executeDesktopEvent(CommandSourceStack source, ServerPlayer player, int event) {
-        boolean ok = com.underworld.mod.event.DesktopScareDirector.fire(player, event);
-        if (!ok) {
-            source.sendFailure(Component.translatable("command.under_world.desktop_event_failed"));
-            return 0;
-        }
-        source.sendSuccess(() -> Component.translatable("command.under_world.desktop_event",
-                event, player.getDisplayName()), true);
-        return 1;
     }
 
     private static int executeTriggerChestSlam(CommandSourceStack source, ServerPlayer target) {

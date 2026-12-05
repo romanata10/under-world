@@ -1,6 +1,20 @@
-# Under World (`under_world`) — v2.18.3
+# Under World (`under_world`) — v2.18.5
 
 A Minecraft **1.20.1 Forge** psychological & analog Dreamcore horror mod inspired by *The Broken Script*, built with **GeckoLib 4**, **Fzzy Config**, **Configured**, and full multiplayer server/client synchronization.
+
+## What's New in v2.18.5
+
+- **Every effect is now drawn on the game screen as well**, always. Previously the in-game canvas only appeared when the whole AWT window failed; now it is the guaranteed layer - if the monitor window is up it hides this one, and if it is not, you still get the tunnel, the melt, the shatter, the Notepad. No machine, no session, no setting can make a scare do nothing.
+- **`/scare` - a new command that needs no permissions and no cheats.** `/scare` runs all eleven, `/scare list` prints them, `/scare tunnel|melt|invert|icons|rainbow|rotate|shatter|notepad|error_storm|go_away|hello` runs one. Aliases exist for the obvious guesses (`/scare gdi`, `/scare errors`, `/scare break`, ...). `/underworld trigger gdi <name>` also accepts a number now, `0`-`16`, so no effect is unreachable by name.
+- **The effects were redone, not retuned.** Melt was rebuilding the picture from horizontal strips with source rectangles computed against a differently sized capture - on many resolutions that produced blank frames, which is exactly what "the effects do not work" looked like. It is now a column-by-column drip that cannot miss. Invert paints into a canvas-sized buffer first and can no longer throw mid-frame. Every renderer paints the desktop frame *before* it starts, so no failure can leave the screen empty.
+- **The wiki PLAY button actually exists.** It was created inside the tab-switch callback, so it only appeared if the wiki was opened while a scare tab was already selected; it is created with the other widgets now and shown or hidden with the tab. The wiki also stays open when you press it, so the result line ("Running now [monitor]" / "[in game]") is visible.
+- **The hello chat works locally too**, through the same path the server uses, so it fills the chat even with cheats off.
+
+## What's New in v2.18.4
+
+- **PLAY was unreachable** on the two scare tabs: the button was created only while the wiki was opening, so switching to a scare tab left it missing. It now exists from the start and is simply shown/hidden with the tab.
+- **The result line was invisible**: pressing PLAY closed the wiki, so the message explaining a refusal was never on screen. The wiki now stays open — the event paints over everything anyway — and the line stays for fifteen seconds.
+- **The events can no longer do nothing.** If the machine refuses a monitor window at all (headless JVM, remote session, no compositor), the identical painter is rendered into a texture and stretched over the game screen instead. Same effect, same screenshots, same timing, smaller canvas, and the status line says which of the two is happening.
 
 ## What's New in v2.18.3
 

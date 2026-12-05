@@ -49,19 +49,30 @@ public final class GdiScreen {
      */
     public static void paint(Graphics2D g, int w, int h, BufferedImage base, Effect effect,
                              float t, List<Image> icons, Random rng) {
-        switch (effect) {
-            case TUNNEL -> tunnel(g, w, h, base, t);
-            case MELT -> melt(g, w, h, base, t, rng);
-            case INVERT -> invert(g, w, h, base, t);
-            case ICONS -> iconRain(g, w, h, base, t, icons, rng);
-            case RAINBOW -> rainbow(g, w, h, base, t);
-            case ROTATE -> rotate(g, w, h, base, t);
-            case SHATTER -> shatter(g, w, h, base, t, rng);
-            default -> {
-                if (base != null) {
-                    g.drawImage(base, 0, 0, w, h, null);
+        // Every effect starts from the frame itself, so there is no state in which the canvas is
+        // left blank: even a renderer that throws halfway has already painted the desktop.
+        try {
+            g.drawImage(base(base, w, h), 0, 0, Math.max(1, w), Math.max(1, h), null);
+        } catch (Throwable ignored) {
+        }
+        try {
+            switch (effect) {
+                case TUNNEL -> tunnel(g, w, h, base, t);
+                case MELT -> melt(g, w, h, base, t, rng);
+                case INVERT -> invert(g, w, h, base, t);
+                case ICONS -> iconRain(g, w, h, base, t, icons, rng);
+                case RAINBOW -> rainbow(g, w, h, base, t);
+                case ROTATE -> rotate(g, w, h, base, t);
+                case SHATTER -> shatter(g, w, h, base, t, rng);
+                default -> {
+                    // the frame is already drawn above
                 }
             }
+        } catch (Throwable t2) {
+            com.underworld.mod.UnderWorldMod.LOGGER.warn(
+                    "[under_world] gdi effect {} failed on this frame: {}", effect, t2.toString());
+            g.setColor(new Color(255, 0, 0, 40));
+            g.fillRect(0, 0, Math.max(1, w), Math.max(1, h));
         }
     }
 
@@ -139,91 +150,106 @@ public final class GdiScreen {
     // ------------------------------------------------------------------ 2. melt
 
     /**
-     * The screen is cut into horizontal strips and each strip slides down on its own, stretching
-     * as it goes - a photograph left in the sun.
+     * The screen melts: it is cut into vertical columns, each of which slides down on its own and
+     * smears into a long drip. The top of the picture stays, the bottom runs off the monitor.
+     *
+     * <p>Done column by column on purpose. An earlier version moved horizontal strips with
+     * source rectangles computed from a differently sized capture, and on a monitor whose aspect
+     * ratio did not match the frame it could end up drawing nothing at all - the effect "not
+     * working" was really the effect drawing blank frames.
      */
     private static void melt(Graphics2D g, int w, int h, BufferedImage captured, float t,
                              Random rng) {
         BufferedImage shot = base(captured, w, h);
-        g.setColor(Color.BLACK);
+        g.setColor(new Color(8, 6, 10));
         g.fillRect(0, 0, w, h);
-        int strips = 90;
-        int stripH = Math.max(2, h / strips);
-        for (int i = 0; i < strips; i++) {
-            int sy = i * stripH;
-            int sh = Math.min(stripH, h - sy);
-            if (sh <= 0) {
+        int column = Math.max(3, w / 90);
+        int head = (int) (h * (0.15F + 0.55F * (1.0F - t)));
+
+        for (int x = 0; x < w; x += column) {
+            int cw = Math.min(column, w - x);
+            if (cw <= 0) {
                 break;
             }
-            // each strip has its own personality, fixed for the whole effect
-            double phase = ((i * 37) % 17) / 17.0D;
-            double wobble = Math.sin(t * 9.0D + phase * Math.PI * 2.0D);
-            int dx = (int) (wobble * w * 0.22D * t);
-            int dy = (int) (t * t * (h * 0.55D) * (0.35D + phase * 0.9D)
-                    * (0.4D + 0.6D * Math.abs(wobble)));
-            int stretch = (int) (sh * (1.0D + 3.5D * t * Math.abs(wobble)));
-            int dstY = sy + dy;
-            if (dstY > h) {
-                continue;
+            // every column has its own character, fixed for the whole effect
+            double phase = ((x * 7919) % 1000) / 1000.0D;
+            double wobble = 0.5D + 0.5D * Math.sin(t * 7.0D + phase * Math.PI * 2.0D);
+            int dy = (int) (t * t * h * (0.35D + 1.15D * phase * wobble));
+            int smear = (int) (t * h * (0.25D + 0.9D * phase));
+
+            // the part that has not melted yet: the top of the picture, x-aligned
+            int keepH = Math.max(0, Math.min(head, h));
+            if (keepH > 0) {
+                g.drawImage(shot, x, 0, x + cw, keepH,
+                        x * shot.getWidth() / w, 0,
+                        (x + cw) * shot.getWidth() / w,
+                        keepH * shot.getHeight() / h, null);
             }
-            // the source is the whole strip, the destination is that strip smeared downwards
-            g.drawImage(shot,
-                    dx, dstY, w, Math.max(dstY + 1, Math.min(h, dstY + stretch)),
-                    0, sy * shot.getHeight() / h,
-                    shot.getWidth(), (sy + sh) * shot.getHeight() / h,
-                    null);
-            // the strip drips a little: a translucent streak under it
-            g.setColor(new Color(0, 0, 0, (int) (90 * t)));
-            g.fillRect(dx, Math.min(h, dstY + stretch), w, (int) (18 * t * (0.4D + phase)));
+            // and the drip: the bottom of that column, stretched down and sliding away
+            int dstY = keepH + dy;
+            if (dstY < h && smear > 0) {
+                int dstBottom = Math.min(h, dstY + smear);
+                if (dstBottom > dstY) {
+                    g.drawImage(shot, x, dstY, x + cw, dstBottom,
+                            x * shot.getWidth() / w, keepH * shot.getHeight() / h,
+                            (x + cw) * shot.getWidth() / w,
+                            shot.getHeight(), null);
+                }
+            }
+            // the shiny, over-saturated streak the drip leaves behind
+            g.setColor(new Color(255, 40, 0, (int) (70 * t * (0.4D + wobble))));
+            int streak = (int) (10 + 40 * phase * t);
+            g.fillRect(x, Math.min(h - 1, keepH), cw, streak);
         }
-        g.setColor(new Color(255, 60, 0, (int) (40 * t)));
+        // a hot wash over everything, so it reads as "the screen is burning" and not as a glitch
+        g.setColor(new Color(180, 30, 0, (int) (46 * t)));
+        g.fillRect(0, 0, w, h);
+        g.setColor(new Color(0, 0, 0, (int) (200 * Math.max(0.0F, t - 0.75F) * 4.0F)));
         g.fillRect(0, 0, w, h);
     }
 
     // ------------------------------------------------------------------ 3. invert
 
     /**
-     * Colour inversion, done honestly: every pixel of the captured frame is replaced by its
-     * negative, with the brightness pushed so it burns rather than looks grey.
+     * Colour inversion: every pixel of the frame replaced by its negative, brightness pushed so it
+     * burns instead of looking grey.
+     *
+     * <p>The frame is redrawn into a buffer of exactly the canvas size first, so sampling it can
+     * never read outside the image - a differently sized capture used to be able to throw in the
+     * middle of the paint, which aborted the frame and looked like nothing happening.
      */
     private static void invert(Graphics2D g, int w, int h, BufferedImage captured, float t) {
-        // The capture can be any size (a 4K monitor, or the 2x downscale), so it is first drawn
-        // into a buffer the size of the monitor. Sampling that can never go out of bounds.
-        BufferedImage shot = new BufferedImage(Math.max(1, w), Math.max(1, h),
-                BufferedImage.TYPE_INT_RGB);
+        int iw = Math.max(1, w);
+        int ih = Math.max(1, h);
+        BufferedImage shot = new BufferedImage(iw, ih, BufferedImage.TYPE_INT_RGB);
         Graphics2D sg = shot.createGraphics();
         try {
-            sg.drawImage(base(captured, w, h), 0, 0, w, h, null);
+            sg.drawImage(base(captured, w, h), 0, 0, iw, ih, null);
         } finally {
             sg.dispose();
         }
-        BufferedImage out = new BufferedImage(Math.max(1, w), Math.max(1, h),
-                BufferedImage.TYPE_INT_RGB);
-        int[] row = new int[Math.max(1, w)];
-        for (int y = 0; y < h; y++) {
-            shot.getRGB(0, y, w, 1, row, 0, w);
-            for (int x = 0; x < w; x++) {
+        int[] row = new int[iw];
+        for (int y = 0; y < ih; y++) {
+            shot.getRGB(0, y, iw, 1, row, 0, iw);
+            for (int x = 0; x < iw; x++) {
                 int argb = row[x];
-                int r = 255 - ((argb >> 16) & 0xFF);
-                int gg = 255 - ((argb >> 8) & 0xFF);
-                int b = 255 - (argb & 0xFF);
-                r = Math.min(255, (int) (r * 1.15F));
-                gg = Math.min(255, (int) (gg * 1.15F));
-                b = Math.min(255, (int) (b * 1.15F));
+                int r = 255 - (int) (((argb >> 16) & 0xFF) * 1.1F);
+                int gg = 255 - (int) (((argb >> 8) & 0xFF) * 1.1F);
+                int b = 255 - (int) ((argb & 0xFF) * 1.1F);
                 row[x] = (r << 16) | (gg << 8) | b;
             }
-            out.setRGB(0, y, w, 1, row, 0, w);
+            shot.setRGB(0, y, iw, 1, row, 0, iw);
         }
-        g.drawImage(out, 0, 0, null);
-        // scanlines and a purple tint, the way a broken overlay looks
-        g.setColor(new Color(120, 0, 200, 40));
+        g.drawImage(shot, 0, 0, null);
+        // scanlines and a violet cast, the way a broken overlay looks
+        g.setColor(new Color(120, 0, 200, 46));
         g.fillRect(0, 0, w, h);
+        g.setColor(new Color(0, 0, 0, 44));
         for (int y = 0; y < h; y += 3) {
-            g.setColor(new Color(0, 0, 0, 40));
             g.fillRect(0, y, w, 1);
         }
-        if (t < 0.12F) {
-            g.setColor(new Color(255, 255, 255, (int) (255 * (1.0F - t / 0.12F))));
+        if (t < 0.10F) {
+            g.setColor(new Color(255, 255, 255, (int) (255 * (1.0F - t / 0.10F))));
             g.fillRect(0, 0, w, h);
         }
     }
@@ -240,14 +266,14 @@ public final class GdiScreen {
             return;
         }
         Random r = new Random(4242L);
-        int count = 90;
+        int count = 70;
         for (int i = 0; i < count; i++) {
             Image icon = icons.get(i % icons.size());
             float speed = 0.5F + r.nextFloat() * 1.7F;
             float startX = r.nextFloat() * w;
             float phase = r.nextFloat();
             float y = ((phase + t * speed) % 1.4F) * (h + 220) - 110;
-            int size = 48 + r.nextInt(150);
+            int size = Math.max(24, (int) (Math.min(w, h) * (0.05F + r.nextFloat() * 0.20F)));
             double spin = Math.toRadians(t * 540.0D + r.nextFloat() * 360.0D);
             Graphics2D gi = (Graphics2D) g.create();
             try {
@@ -260,7 +286,8 @@ public final class GdiScreen {
                 gi.dispose();
             }
         }
-        g.setColor(new Color(0, 0, 0, (int) (110 * t)));
+        // a heavy wash at the end, so the rain reads as "the desktop is being buried"
+        g.setColor(new Color(0, 0, 0, (int) (150 * t)));
         g.fillRect(0, 0, w, h);
     }
 

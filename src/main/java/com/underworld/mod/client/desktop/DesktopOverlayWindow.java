@@ -67,6 +67,13 @@ final class DesktopOverlayWindow {
      * {@code setAutoRequestFocus(false)} are what keep the game's keyboard, and
      * {@code setFocusable(false)} keeps the mouse from being grabbed by the panel.
      */
+    /** The painter object does not need a window; the in-game fallback uses it directly. */
+    private void ensurePanel() {
+        if (this.panel == null) {
+            this.panel = new Panel();
+        }
+    }
+
     private void buildWindow() {
         if (this.window != null) {
             return;
@@ -113,7 +120,13 @@ final class DesktopOverlayWindow {
         return new DesktopOverlayWindow(Kind.HELLO, Effect.NONE, "hello", durationMillis);
     }
 
-    void show() {
+    /**
+     * Opens the monitor window.
+     *
+     * @return true when a real window is on the screen, false when it could not be made - in which
+     *         case the very same painter is used inside the game window instead of doing nothing
+     */
+    boolean show() {
         // The capture is taken here, on the calling thread, before the window covers the screen -
         // otherwise the effect would be filming itself. This is the only slow part and the probe
         // has already warmed AWT up, so it costs a few milliseconds.
@@ -124,12 +137,26 @@ final class DesktopOverlayWindow {
         // Every AWT mutation goes to the event thread: showing a window from the render thread
         // works most of the time and deadlocks occasionally, which is exactly the sort of bug
         // that reads as "the update does nothing".
-        onEdt(() -> {
-            buildWindow();
-            this.window.setVisible(true);
-            this.window.toFront();
-            this.timer.start();
-        });
+        try {
+            if (java.awt.EventQueue.isDispatchThread()) {
+                showNow();
+            } else {
+                java.awt.EventQueue.invokeAndWait(this::showNow);
+            }
+            return this.window != null && this.window.isVisible();
+        } catch (Throwable t) {
+            com.underworld.mod.UnderWorldMod.LOGGER.warn(
+                    "[under_world] no monitor window ({}); drawing the event inside the game",
+                    t.toString());
+            return false;
+        }
+    }
+
+    private void showNow() {
+        buildWindow();
+        this.window.setVisible(true);
+        this.window.toFront();
+        this.timer.start();
     }
 
     void stop() {
@@ -169,6 +196,30 @@ final class DesktopOverlayWindow {
                 action.run();
             } catch (Throwable ignored) {
             }
+        }
+    }
+
+    /**
+     * Paints the current frame into any canvas, so the same effect can be shown inside the game
+     * window when no monitor window can be made.
+     *
+     * <p>This is the safety net: the events are supposed to leave Minecraft, but if AWT cannot
+     * produce a window at all (a bare headless environment, a remote session that refuses one),
+     * something has to happen or the player is left pressing a button that does nothing.
+     */
+    void paintInto(Graphics2D g, int w, int h) {
+        ensurePanel();
+        if (this.effect == Effect.ICONS && this.icons == null) {
+            this.icons = GdiScreen.icons();
+        }
+        float t = progress();
+        switch (this.kind) {
+            case GDI -> GdiScreen.paint(g, w, h, this.desktop, this.effect, t,
+                    this.icons == null ? List.of() : this.icons, this.random);
+            case NOTEPAD -> this.panel.paintNotepad(g, w, h, t);
+            case ERROR_STORM -> this.panel.paintErrorStorm(g, w, h, t);
+            case GO_AWAY -> this.panel.paintGoAway(g, w, h, t);
+            case HELLO -> this.panel.paintHello(g, w, h, t);
         }
     }
 

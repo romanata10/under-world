@@ -33,13 +33,12 @@ public final class DesktopScareDirector {
     public static final int GAP_TICKS = 20 * 60 * 6;
     /** Ticks before the very first scare can fire after a player joins. */
     public static final int FIRST_DELAY_TICKS = 20 * 90;
-    /** Duration of each GDI effect, in ticks. */
-    public static final int GDI_TICKS = 20 * 5;
-    /** Duration of the four window scares, in ticks. */
-    public static final int NOTEPAD_TICKS = 20 * 13;
-    public static final int ERROR_TICKS = 20 * 9;
-    public static final int GO_AWAY_TICKS = 20 * 4;
-    public static final int HELLO_TICKS = 20 * 4;
+    /** Duration of each GDI effect, in ticks; the table lives in {@link ScareIds}. */
+    public static final int GDI_TICKS = ScareIds.GDI_TICKS;
+    public static final int NOTEPAD_TICKS = ScareIds.NOTEPAD_TICKS;
+    public static final int ERROR_TICKS = ScareIds.ERROR_TICKS;
+    public static final int GO_AWAY_TICKS = ScareIds.GO_AWAY_TICKS;
+    public static final int HELLO_TICKS = ScareIds.HELLO_TICKS;
 
     private static final Map<UUID, Long> LAST_SCARE = new ConcurrentHashMap<>();
 
@@ -81,7 +80,7 @@ public final class DesktopScareDirector {
 
     private static void fireGdi(ServerPlayer player, RandomSource random) {
         int id = GDI_IDS[random.nextInt(GDI_IDS.length)];
-        send(player, id, GDI_TICKS, "");
+        send(player, id, ScareIds.durationTicks(id), "");
     }
 
     private static void fireWindowScare(ServerPlayer player, RandomSource random) {
@@ -102,13 +101,7 @@ public final class DesktopScareDirector {
 
     /** Fires a specific event by id, for the command. */
     public static boolean fire(ServerPlayer player, int event) {
-        int duration = switch (event) {
-            case DesktopEventPacket.NOTEPAD -> NOTEPAD_TICKS;
-            case DesktopEventPacket.ERROR_STORM -> ERROR_TICKS;
-            case DesktopEventPacket.GO_AWAY -> GO_AWAY_TICKS;
-            case DesktopEventPacket.HELLO -> HELLO_TICKS;
-            default -> GDI_TICKS;
-        };
+        int duration = ScareIds.durationTicks(event);
         String payload = event == DesktopEventPacket.NOTEPAD
                 ? player.getGameProfile().getName() : "";
         send(player, event, duration, payload);

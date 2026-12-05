@@ -43,6 +43,18 @@ public final class HelloChatSpam {
         }
     }
 
+    /**
+     * Starts the burst for this client when the scare was fired locally.
+     *
+     * <p>The client classes never appear in this file's bytecode - the call goes through
+     * {@code DistExecutor} - so this class still loads on a dedicated server.
+     */
+    public static void beginLocal() {
+        net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
+                net.minecraftforge.api.distmarker.Dist.CLIENT,
+                () -> com.underworld.mod.client.desktop.LocalHello::begin);
+    }
+
     /** Called every server tick from the director. */
     public static void tick(MinecraftServer server) {
         List<Pending> ready = new ArrayList<>();

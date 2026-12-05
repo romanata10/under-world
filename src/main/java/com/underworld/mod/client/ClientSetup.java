@@ -170,5 +170,10 @@ public final class ClientSetup {
         event.registerAboveAll("the_cube_censor", TheCubeCensorOverlay::render);
         event.registerAboveAll("disguise_sense_overlay", DisguiseSenseClientHandler::renderHud);
         event.registerAboveAll("flash_overlay", FlashOverlay::render);
+        // only draws when a scare could not get a monitor window: the same painter, in game
+        event.registerAboveAll("desktop_scare_in_game",
+                com.underworld.mod.client.desktop.DesktopGameOverlay::render);
+        MinecraftForge.EVENT_BUS.addListener(
+                com.underworld.mod.client.desktop.DesktopGameOverlay::onScreenRender);
     }
 }
