@@ -1,20 +1,12 @@
 package com.underworld.mod.client.desktop;
 
 import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.client.gui.overlay.ForgeGui;
-import org.joml.Matrix4f;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -34,8 +26,8 @@ import java.awt.image.DataBufferInt;
  * cost is nil, and when it is not, this is what the player sees.
  */
 public final class DesktopGameOverlay {
-    /** ~12 fps at 560 px wide: enough for every effect, cheap enough to never stutter. */
-    private static final long FRAME_MS = 80L;
+    /** ~14 fps at 560 px wide: enough for every effect, cheap enough to never stutter. */
+    private static final long FRAME_MS = 70L;
     /** The painter resolution: small enough to stay cheap, big enough to read the text. */
     private static final int TARGET_WIDTH = 560;
     private static final ResourceLocation TEXTURE_ID =
@@ -130,26 +122,9 @@ public final class DesktopGameOverlay {
         if (texture == null || pixels == null) {
             return;
         }
-        g.flush();
-        g.pose().pushPose();
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderTexture(0, TEXTURE_ID);
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
-        RenderSystem.depthMask(false);
-        Matrix4f matrix = g.pose().last().pose();
-        BufferBuilder buffer = Tesselator.getInstance().getBuilder();
-        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
-        buffer.vertex(matrix, 0.0F, h, 0.0F).uv(0.0F, 1.0F).endVertex();
-        buffer.vertex(matrix, w, h, 0.0F).uv(1.0F, 1.0F).endVertex();
-        buffer.vertex(matrix, w, 0.0F, 0.0F).uv(1.0F, 0.0F).endVertex();
-        buffer.vertex(matrix, 0.0F, 0.0F, 0.0F).uv(0.0F, 0.0F).endVertex();
-        BufferUploader.drawWithShader(buffer.end());
-        g.pose().popPose();
-        RenderSystem.depthMask(true);
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+        // GuiGraphics.blit owns the shader, the blend state and the pose, so nothing of ours leaks
+        // into the HUD or into the screen that is being drawn.
+        g.blit(TEXTURE_ID, 0, 0, w, h, 0.0F, 0.0F, width, height, width, height);
     }
 
     /** Copies the AWT pixels into the GL texture; NativeImage wants ABGR. */

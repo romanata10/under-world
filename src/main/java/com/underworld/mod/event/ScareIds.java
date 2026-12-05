@@ -13,7 +13,7 @@ public final class ScareIds {
     /** Every scare, in the order the wiki lists them: the seven GDI effects first. */
     public static final int[] ALL = {10, 11, 12, 13, 14, 15, 16, 0, 1, 2, 3};
 
-    public static final int GDI_TICKS = 20 * 5;
+    public static final int GDI_TICKS = 20 * 7;
     public static final int NOTEPAD_TICKS = 20 * 13;
     public static final int ERROR_TICKS = 20 * 9;
     public static final int GO_AWAY_TICKS = 20 * 4;

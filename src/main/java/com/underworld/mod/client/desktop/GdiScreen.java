@@ -163,7 +163,7 @@ public final class GdiScreen {
         BufferedImage shot = base(captured, w, h);
         g.setColor(new Color(8, 6, 10));
         g.fillRect(0, 0, w, h);
-        int column = Math.max(2, w / 220);
+        int column = Math.max(3, w / 90);
         int head = (int) (h * (0.15F + 0.55F * (1.0F - t)));
 
         for (int x = 0; x < w; x += column) {
