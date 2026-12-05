@@ -33,9 +33,9 @@ import java.util.Random;
 final class DesktopOverlayWindow {
     private static final int FPS = 30;
 
-    private final JWindow window;
-    private final Panel panel;
-    private final Timer timer;
+    private JWindow window;
+    private Panel panel;
+    private Timer timer;
     private final long startNanos = System.nanoTime();
     private final int durationMillis;
     private final Rectangle bounds;
@@ -57,22 +57,37 @@ final class DesktopOverlayWindow {
         this.payload = payload == null ? "" : payload;
         this.durationMillis = durationMillis;
         this.bounds = DesktopSurface.monitorBounds();
-        this.panel = new Panel();
-        this.window = new JWindow();
-        this.window.setContentPane(this.panel);
-        this.window.setBounds(this.bounds);
-        this.window.setAlwaysOnTop(true);
-        this.window.setFocusableWindowState(false);
-        this.window.setAutoRequestFocus(false);
-        this.window.setFocusable(false);
-        try {
-            this.window.setBackground(new Color(0, 0, 0, 0));
-        } catch (Throwable t) {
-            this.window.setBackground(Color.BLACK);
+        // The AWT objects are built in show(), on the event thread - see buildWindow().
+    }
+
+    /**
+     * Creates the window and its timer. Must run on the AWT event thread.
+     *
+     * <p>Nothing here is focusable: {@code setFocusableWindowState(false)} and
+     * {@code setAutoRequestFocus(false)} are what keep the game's keyboard, and
+     * {@code setFocusable(false)} keeps the mouse from being grabbed by the panel.
+     */
+    private void buildWindow() {
+        if (this.window != null) {
+            return;
         }
+        this.panel = new Panel();
+        JWindow w = new JWindow();
+        w.setContentPane(this.panel);
+        w.setBounds(this.bounds);
+        w.setAlwaysOnTop(true);
+        w.setFocusableWindowState(false);
+        w.setAutoRequestFocus(false);
+        w.setFocusable(false);
+        try {
+            w.setBackground(new Color(0, 0, 0, 0));
+        } catch (Throwable t) {
+            w.setBackground(Color.BLACK);
+        }
+        this.window = w;
         this.timer = new Timer(1000 / FPS, e -> {
-            if (!stopped) {
-                panel.repaint();
+            if (!this.stopped && this.panel != null) {
+                this.panel.repaint();
             }
         });
         this.timer.setCoalesce(true);
@@ -99,15 +114,22 @@ final class DesktopOverlayWindow {
     }
 
     void show() {
-        // the capture is taken here, on the game thread, before the window covers the screen -
-        // otherwise the effect would be filming itself
+        // The capture is taken here, on the calling thread, before the window covers the screen -
+        // otherwise the effect would be filming itself. This is the only slow part and the probe
+        // has already warmed AWT up, so it costs a few milliseconds.
         this.desktop = GdiScreen.captureScreen(this.bounds.width, this.bounds.height);
         if (this.effect == Effect.ICONS) {
             this.icons = GdiScreen.icons();
         }
-        this.window.setVisible(true);
-        this.window.toFront();
-        this.timer.start();
+        // Every AWT mutation goes to the event thread: showing a window from the render thread
+        // works most of the time and deadlocks occasionally, which is exactly the sort of bug
+        // that reads as "the update does nothing".
+        onEdt(() -> {
+            buildWindow();
+            this.window.setVisible(true);
+            this.window.toFront();
+            this.timer.start();
+        });
     }
 
     void stop() {
@@ -115,14 +137,38 @@ final class DesktopOverlayWindow {
             return;
         }
         this.stopped = true;
+        onEdt(() -> {
+            try {
+                if (this.timer != null) {
+                    this.timer.stop();
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (this.window != null) {
+                    this.window.setVisible(false);
+                    this.window.dispose();
+                    this.window = null;
+                }
+            } catch (Throwable ignored) {
+            }
+        });
+    }
+
+    /** Runs on the AWT event thread, immediately if we are already on it. */
+    private static void onEdt(Runnable action) {
         try {
-            this.timer.stop();
-        } catch (Throwable ignored) {
-        }
-        try {
-            this.window.setVisible(false);
-            this.window.dispose();
-        } catch (Throwable ignored) {
+            if (java.awt.EventQueue.isDispatchThread()) {
+                action.run();
+            } else {
+                java.awt.EventQueue.invokeLater(action);
+            }
+        } catch (Throwable t) {
+            // no event queue at all: run it where we are and let the caller's try/catch decide
+            try {
+                action.run();
+            } catch (Throwable ignored) {
+            }
         }
     }
 
@@ -175,6 +221,12 @@ final class DesktopOverlayWindow {
         private void paintNotepad(Graphics2D g, int w, int h, float t) {
             g.setColor(Color.BLACK);
             g.fillRect(0, 0, w, h);
+            if (desktop != null) {
+                g.setColor(new Color(0, 0, 0, 90));
+                g.drawImage(desktop, 0, 0, w, h, null);
+                g.setColor(new Color(0, 0, 0, 140));
+                g.fillRect(0, 0, w, h);
+            }
             Image note = DesktopEventClient.notepadImage();
             int nw = (int) Math.min(w * 0.78D, 1150);
             int nh = note == null ? nw * 399 / 723 : nw * note.getHeight(null)
