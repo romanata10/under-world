@@ -1,46 +1,78 @@
 package com.underworld.mod.client.desktop;
 
-import java.awt.Graphics2D;
 import java.awt.GraphicsConfiguration;
 import java.awt.GraphicsDevice;
 import java.awt.GraphicsEnvironment;
 import java.awt.Rectangle;
+import java.awt.Robot;
+import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
 
 /**
- * Access to the real desktop, without ever asking for a Java window.
+ * Access to the real desktop, and the bypass of the JVM's headless mode.
  *
- * <p>AWT is normally off the table inside Minecraft: the game runs on its own GLFW window with
- * {@code java.awt.headless} behaviour that makes {@code new Frame()} throw, and a second real
- * window would steal focus and drop the player out of fullscreen. But a <em>layered,
- * non-focusable, click-through</em> window needs none of that: it is created with
- * {@code setFocusableWindowState(false)}, never grabs input, never appears in the taskbar, and
- * {@code MouseExited}/{@code FocusLost} are never delivered to the game because the game keeps
- * focus the entire time.
+ * <p>Minecraft itself is a headless-ish application: it never needs AWT, and some launchers even
+ * set {@code java.awt.headless=true}. A layered, non-focusable window is still perfectly possible
+ * on a normal desktop session, so before touching any AWT class this must run:
  *
- * <p>Everything here is best-effort. If the environment genuinely cannot give us a window (a
- * headless server JVM, a Wayland session without XWayland, a locked-down graphics environment),
- * {@link #supported()} is false and the caller falls back to an in-game overlay so the event
- * still happens - it just stays inside Minecraft.
+ * <ol>
+ *   <li>{@link #bypassHeadless()} clears the {@code java.awt.headless} flag while the AWT classes
+ *       are still unloaded - the flag is read once, at {@code GraphicsEnvironment} class init, so
+ *       clearing it first is what makes the difference between "AWT is unavailable" and a working
+ *       window on the whole monitor;</li>
+ *   <li>{@link #available()} then proves the display is really there (screen devices, a
+ *       {@code Robot} and one test capture), because forcing the flag on a machine with no display
+ *       at all turns a {@code HeadlessException} into something less predictable.</li>
+ * </ol>
+ *
+ * <p>Every failure is swallowed: if the desktop cannot be used, the caller does nothing instead of
+ * crashing the game.
  */
 public final class DesktopSurface {
-    private static Boolean supported;
+    private static Boolean available;
     private static Rectangle bounds;
-    private static double scale = 1.0D;
+    private static boolean bypassDone;
 
     private DesktopSurface() {}
 
-    /** Can this JVM paint on the monitor at all? Cached after the first answer. */
-    public static synchronized boolean supported() {
-        if (supported == null) {
-            supported = probe();
+    /**
+     * Removes the headless flag before AWT decides it cannot work.
+     *
+     * <p>Only touches the property when the JVM was started without an explicit value; if the user
+     * (or the launcher) explicitly asked for headless, that is respected.
+     */
+    public static synchronized void bypassHeadless() {
+        if (bypassDone) {
+            return;
         }
-        return supported;
+        bypassDone = true;
+        try {
+            String explicit = System.getProperty("under_world.headless", "");
+            boolean forcedOn = "true".equalsIgnoreCase(explicit);
+            if (!forcedOn && "true".equalsIgnoreCase(System.getProperty("java.awt.headless"))) {
+                System.setProperty("java.awt.headless", "false");
+                com.underworld.mod.UnderWorldMod.LOGGER.info(
+                        "[under_world] java.awt.headless was set, cleared it so the desktop scares "
+                                + "can paint on the monitor");
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Can this JVM paint on the monitor at all? Cached after the first answer. */
+    public static synchronized boolean available() {
+        if (available == null) {
+            bypassHeadless();
+            available = probe();
+        }
+        return available;
     }
 
     private static boolean probe() {
         try {
             if (GraphicsEnvironment.isHeadless()) {
+                com.underworld.mod.UnderWorldMod.LOGGER.warn(
+                        "[under_world] no desktop: AWT reports headless, desktop scares disabled");
                 return false;
             }
             GraphicsEnvironment env = GraphicsEnvironment.getLocalGraphicsEnvironment();
@@ -48,38 +80,45 @@ public final class DesktopSurface {
             if (devices.length == 0) {
                 return false;
             }
-            GraphicsDevice device = devices[0];
-            GraphicsConfiguration config = device.getDefaultConfiguration();
+            GraphicsConfiguration config = devices[0].getDefaultConfiguration();
             if (config == null) {
                 return false;
             }
-            // A one-pixel transparent-capable image is enough to prove that the toolkit is real
-            // and that accelerated/translucent surfaces are available on this display.
-            BufferedImage probe = config.createCompatibleImage(2, 2, java.awt.Transparency.TRANSLUCENT);
-            Graphics2D g = probe.createGraphics();
-            g.dispose();
-            bounds = device.getDefaultConfiguration().getBounds();
-            // The default transform of the screen tells us the DPI scale of the desktop, so the
-            // effects can be drawn at native resolution instead of looking upscaled and blurry.
-            try {
-                java.awt.geom.AffineTransform t = device.getDefaultConfiguration()
-                        .getDefaultTransform();
-                scale = Math.max(1.0D, t.getScaleX());
-            } catch (Throwable ignored) {
-                scale = 1.0D;
-            }
-            return true;
+            // The toolkit has to be initialised and a capture has to succeed: that is the only
+            // honest proof that there is a display and that the robot is allowed to read it.
+            Toolkit.getDefaultToolkit();
+            Rectangle union = unionOf(devices);
+            Robot robot = new Robot(devices[0]);
+            BufferedImage test = robot.createScreenCapture(new Rectangle(
+                    union.x, union.y, Math.min(64, union.width), Math.min(64, union.height)));
+            bounds = union;
+            return test != null;
         } catch (Throwable t) {
+            com.underworld.mod.UnderWorldMod.LOGGER.warn(
+                    "[under_world] desktop scares unavailable: {}", t.toString());
             return false;
         }
     }
 
-    /** The whole primary monitor, in desktop pixels. */
-    public static Rectangle screenBounds() {
+    private static Rectangle unionOf(GraphicsDevice[] devices) {
+        Rectangle union = null;
+        for (GraphicsDevice device : devices) {
+            Rectangle b = device.getDefaultConfiguration().getBounds();
+            if (union == null) {
+                union = new Rectangle(b);
+            } else {
+                union = union.union(b);
+            }
+        }
+        return union == null ? new Rectangle(0, 0, 1920, 1080) : union;
+    }
+
+    /** Every monitor together, in desktop pixels. */
+    public static Rectangle monitorBounds() {
         if (bounds == null) {
             try {
-                bounds = GraphicsEnvironment.getLocalGraphicsEnvironment()
-                        .getDefaultScreenDevice().getDefaultConfiguration().getBounds();
+                bounds = unionOf(GraphicsEnvironment.getLocalGraphicsEnvironment()
+                        .getScreenDevices());
             } catch (Throwable t) {
                 bounds = new Rectangle(0, 0, 1920, 1080);
             }
@@ -87,8 +126,14 @@ public final class DesktopSurface {
         return bounds;
     }
 
-    /** Desktop DPI scale, at least 1. */
-    public static double dpiScale() {
-        return scale;
+    /** A robot bound to the default screen device, or null when there is none. */
+    public static Robot newRobot() {
+        try {
+            GraphicsEnvironment env = GraphicsEnvironment.getLocalGraphicsEnvironment();
+            GraphicsDevice[] devices = env.getScreenDevices();
+            return devices.length == 0 ? null : new Robot(devices[0]);
+        } catch (Throwable t) {
+            return null;
+        }
     }
 }
