@@ -1285,5 +1285,41 @@
         "stream": true
       }
     ]
+  },
+  "win7_notification": {
+    "subtitle": "subtitles.under_world.win7_notification",
+    "sounds": [
+      {
+        "name": "under_world:win7_notification",
+        "stream": false
+      }
+    ]
+  },
+  "win7_error": {
+    "subtitle": "subtitles.under_world.win7_error",
+    "sounds": [
+      {
+        "name": "under_world:win7_error",
+        "stream": false
+      }
+    ]
+  },
+  "win7_ding": {
+    "subtitle": "subtitles.under_world.win7_ding",
+    "sounds": [
+      {
+        "name": "under_world:win7_ding",
+        "stream": false
+      }
+    ]
+  },
+  "win7_tada": {
+    "subtitle": "subtitles.under_world.win7_tada",
+    "sounds": [
+      {
+        "name": "under_world:win7_tada",
+        "stream": false
+      }
+    ]
   }
 }

@@ -154,6 +154,12 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> MUSIC_HOUSE_IN_PLAINS = register("music_house_in_plains");
     public static final RegistryObject<SoundEvent> MUSIC_ENDLESS_MOUNTAINS = register("music_endless_mountains");
 
+    // v2.18.0: the four Windows 7 sounds the user uploaded, for the desktop scare events
+    public static final RegistryObject<SoundEvent> WIN7_NOTIFICATION = register("win7_notification");
+    public static final RegistryObject<SoundEvent> WIN7_ERROR = register("win7_error");
+    public static final RegistryObject<SoundEvent> WIN7_DING = register("win7_ding");
+    public static final RegistryObject<SoundEvent> WIN7_TADA = register("win7_tada");
+
     private ModSounds() {}
 
     private static RegistryObject<SoundEvent> register(String name) {

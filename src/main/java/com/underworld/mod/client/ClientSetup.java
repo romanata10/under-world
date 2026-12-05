@@ -92,6 +92,9 @@ public final class ClientSetup {
         MinecraftForge.EVENT_BUS.register(BedrockMiningClientHandler.class);
         MinecraftForge.EVENT_BUS.register(TheCubeCensorOverlay.class);
         MinecraftForge.EVENT_BUS.register(DisguiseSenseClientHandler.class);
+        // v2.18.0: the desktop scares need a client tick of their own, to time the window and
+        // the in-game twin of every effect
+        MinecraftForge.EVENT_BUS.register(com.underworld.mod.client.desktop.DesktopEventTick.class);
     }
 
     private static void onRegisterRenderers(final EntityRenderersEvent.RegisterRenderers event) {
@@ -167,5 +170,10 @@ public final class ClientSetup {
         event.registerAboveAll("the_cube_censor", TheCubeCensorOverlay::render);
         event.registerAboveAll("disguise_sense_overlay", DisguiseSenseClientHandler::renderHud);
         event.registerAboveAll("flash_overlay", FlashOverlay::render);
+        // the desktop scares paint over literally everything when they cannot use the monitor
+        event.registerAboveAll("desktop_scare_overlay",
+                com.underworld.mod.client.desktop.GdiEffects::renderOverlay);
+        event.registerAboveAll("desktop_window_overlay",
+                com.underworld.mod.client.desktop.DesktopWindowsOverlay::render);
     }
 }

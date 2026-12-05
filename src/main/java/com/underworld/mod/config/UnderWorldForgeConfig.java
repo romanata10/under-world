@@ -500,6 +500,11 @@ public final class UnderWorldForgeConfig {
 
     public static final class Client {
         public final ForgeConfigSpec.BooleanValue screenAtmosphereEffects;
+        /**
+         * Lets the scares leave Minecraft and paint on the actual monitor. Off keeps every
+         * effect inside the game window instead - some players hate a window over their desktop.
+         */
+        public final ForgeConfigSpec.BooleanValue desktopScares;
         public final ForgeConfigSpec.BooleanValue customMusic;
         public final ForgeConfigSpec.BooleanValue overworldCustomMusic;
 
@@ -509,6 +514,13 @@ public final class UnderWorldForgeConfig {
                     .comment("Enables subtle client audio/atmosphere emphasis during nearby horror encounters.")
                     .translation("under_world.config.screenAtmosphereEffects")
                     .define("screenAtmosphereEffects", true);
+            this.desktopScares = builder
+                    .comment("Allow horror events to draw outside Minecraft, on the whole monitor.",
+                            "Implemented with a layered, non-focusable AWT window: the game keeps",
+                            "focus and the mouse is never captured. Set to false to keep every",
+                            "effect inside the game window.")
+                    .translation("under_world.config.desktopScares")
+                    .define("desktopScares", true);
             // These two mirror the world rules but live in the *client* file, so a player on a
             // server can keep their own music preference regardless of the server's config.
             this.customMusic = builder

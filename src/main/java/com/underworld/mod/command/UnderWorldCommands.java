@@ -234,7 +234,23 @@ public final class UnderWorldCommands {
                 .then(Commands.literal("chest_slam")
                         .executes(ctx -> executeTriggerChestSlam(ctx.getSource(), ctx.getSource().getPlayerOrException()))
                         .then(Commands.argument("player", EntityArgument.player())
-                                .executes(ctx -> executeTriggerChestSlam(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))));
+                                .executes(ctx -> executeTriggerChestSlam(ctx.getSource(), EntityArgument.getPlayer(ctx, "player")))))
+                // v2.18.0: the desktop scares. gdi_* are the seven screen effects, the four
+                // named ones are the Windows 7 windows.
+                .then(Commands.literal("gdi")
+                        .then(gdiLiteral("tunnel", 10))
+                        .then(gdiLiteral("melt", 11))
+                        .then(gdiLiteral("invert", 12))
+                        .then(gdiLiteral("icons", 13))
+                        .then(gdiLiteral("rainbow", 14))
+                        .then(gdiLiteral("rotate", 15))
+                        .then(gdiLiteral("shatter", 16))
+                        .executes(ctx -> executeDesktopEvent(ctx.getSource(),
+                                ctx.getSource().getPlayerOrException(), 10)))
+                .then(desktopLiteral("notepad", 0))
+                .then(desktopLiteral("error_storm", 1))
+                .then(desktopLiteral("go_away", 2))
+                .then(desktopLiteral("hello", 3));
 
         // /underworld tp <overworld|fun_world|maze|the_error|the_time|the_plains|the_wind_ocean|the_xp|the_browser> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> tpCmd = Commands.literal("tp")
@@ -782,6 +798,38 @@ public final class UnderWorldCommands {
             return 0;
         }
         source.sendSuccess(() -> Component.translatable("command.under_world.trigger.door_slam", target.getName()), true);
+        return 1;
+    }
+
+    /** One `/underworld trigger gdi <name>` branch, with and without an explicit player. */
+    private static LiteralArgumentBuilder<CommandSourceStack> gdiLiteral(String name, int event) {
+        return Commands.literal(name)
+                .executes(ctx -> executeDesktopEvent(ctx.getSource(),
+                        ctx.getSource().getPlayerOrException(), event))
+                .then(Commands.argument("player", EntityArgument.player())
+                        .executes(ctx -> executeDesktopEvent(ctx.getSource(),
+                                EntityArgument.getPlayer(ctx, "player"), event)));
+    }
+
+    /** One `/underworld trigger <name>` branch for a window scare. */
+    private static LiteralArgumentBuilder<CommandSourceStack> desktopLiteral(String name, int event) {
+        return Commands.literal(name)
+                .executes(ctx -> executeDesktopEvent(ctx.getSource(),
+                        ctx.getSource().getPlayerOrException(), event))
+                .then(Commands.argument("player", EntityArgument.player())
+                        .executes(ctx -> executeDesktopEvent(ctx.getSource(),
+                                EntityArgument.getPlayer(ctx, "player"), event)));
+    }
+
+    /** Fires one desktop scare at one player. */
+    private static int executeDesktopEvent(CommandSourceStack source, ServerPlayer player, int event) {
+        boolean ok = com.underworld.mod.event.DesktopScareDirector.fire(player, event);
+        if (!ok) {
+            source.sendFailure(Component.translatable("command.under_world.desktop_event_failed"));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.translatable("command.under_world.desktop_event",
+                event, player.getDisplayName()), true);
         return 1;
     }
 
