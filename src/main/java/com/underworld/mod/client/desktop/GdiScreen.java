@@ -384,6 +384,9 @@ public final class GdiScreen {
      * GPU read and would stutter both the effect and the game.
      */
     public static BufferedImage captureScreen(int w, int h) {
+        if (!DesktopSurface.captureWorks()) {
+            return null;
+        }
         Robot robot = DesktopSurface.newRobot();
         if (robot == null) {
             return null;

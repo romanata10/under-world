@@ -95,6 +95,9 @@ public final class ClientSetup {
         // v2.18.0: the desktop scares need a client tick of their own, to time the window and
         // the in-game twin of every effect
         MinecraftForge.EVENT_BUS.register(com.underworld.mod.client.desktop.DesktopEventTick.class);
+        // v2.18.2: F9 and /scares open the panel, which fires every event with no permission
+        MinecraftForge.EVENT_BUS.register(ClientScareKeys.class);
+        modEventBus.addListener(ClientScareKeys::registerKeys);
     }
 
     private static void onRegisterRenderers(final EntityRenderersEvent.RegisterRenderers event) {

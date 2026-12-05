@@ -101,6 +101,7 @@ public class UnderWorldWikiScreen extends Screen {
                     new WikiEntry("blocks.v216", 0xFFB8E070),
                     new WikiEntry("blocks.v217", 0xFFC0392B),
                     new WikiEntry("desktop", 0xFF3A3A4A),
+                    new WikiEntry("panel", 0xFF7AD1FF),
                     new WikiEntry("items.v214_items", 0xFF9FE8D8)
             },
             // 3: Structures & Lore Builds

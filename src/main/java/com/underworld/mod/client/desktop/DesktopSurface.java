@@ -30,6 +30,7 @@ import java.awt.image.BufferedImage;
  */
 public final class DesktopSurface {
     private static Boolean available;
+    private static boolean captureWorks = true;
     private static Rectangle bounds;
     private static boolean bypassDone;
 
@@ -59,6 +60,39 @@ public final class DesktopSurface {
         }
     }
 
+    /** Forgets the cached probe answer, so the panel can test again after a display change. */
+    public static synchronized void invalidate() {
+        available = null;
+        bounds = null;
+        bypassDone = false;
+    }
+
+    /** One line for the panel: what this machine can actually do. */
+    public static String describe() {
+        StringBuilder sb = new StringBuilder();
+        try {
+            sb.append("headless=").append(GraphicsEnvironment.isHeadless());
+        } catch (Throwable t) {
+            sb.append("headless=?");
+        }
+        sb.append("  awt=");
+        try {
+            sb.append(GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices().length)
+                    .append(" screen(s)");
+            Rectangle b = monitorBounds();
+            sb.append(' ').append(b.width).append('x').append(b.height);
+        } catch (Throwable t) {
+            sb.append("none (").append(t.getClass().getSimpleName()).append(')');
+        }
+        sb.append("  usable=").append(available())
+                .append("  capture=").append(captureWorks());
+        String failure = com.underworld.mod.client.desktop.DesktopEventClient.lastFailure();
+        if (!failure.isEmpty()) {
+            sb.append("  last: ").append(failure);
+        }
+        return sb.toString();
+    }
+
     /** Can this JVM paint on the monitor at all? Cached after the first answer. */
     public static synchronized boolean available() {
         if (available == null) {
@@ -84,20 +118,42 @@ public final class DesktopSurface {
             if (config == null) {
                 return false;
             }
-            // The toolkit has to be initialised and a capture has to succeed: that is the only
-            // honest proof that there is a display and that the robot is allowed to read it.
+            // The toolkit has to initialise - that is the one thing a window really needs. The
+            // screen capture is only a bonus: it makes the effects show the actual desktop, and
+            // on a Wayland session or a locked-down box it can be forbidden while windows are
+            // still perfectly possible. Failing it must never disable the events.
             Toolkit.getDefaultToolkit();
-            Rectangle union = unionOf(devices);
-            Robot robot = new Robot(devices[0]);
-            BufferedImage test = robot.createScreenCapture(new Rectangle(
-                    union.x, union.y, Math.min(64, union.width), Math.min(64, union.height)));
-            bounds = union;
-            return test != null;
+            bounds = unionOf(devices);
+            captureWorks = testCapture(devices[0], bounds);
+            if (!captureWorks) {
+                com.underworld.mod.UnderWorldMod.LOGGER.info(
+                        "[under_world] screen capture refused; the effects will use a drawn "
+                                + "backdrop instead of a screenshot");
+            }
+            return true;
         } catch (Throwable t) {
             com.underworld.mod.UnderWorldMod.LOGGER.warn(
                     "[under_world] desktop scares unavailable: {}", t.toString());
             return false;
         }
+    }
+
+    /** Can we read the framebuffer? Try once, quietly. */
+    private static boolean testCapture(GraphicsDevice device, Rectangle union) {
+        try {
+            Robot robot = new Robot(device);
+            BufferedImage test = robot.createScreenCapture(new Rectangle(
+                    union.x, union.y, Math.min(64, union.width), Math.min(64, union.height)));
+            return test != null;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    /** Whether the framebuffer can be read, so effects know if they get a real screenshot. */
+    public static boolean captureWorks() {
+        available();
+        return captureWorks;
     }
 
     private static Rectangle unionOf(GraphicsDevice[] devices) {
