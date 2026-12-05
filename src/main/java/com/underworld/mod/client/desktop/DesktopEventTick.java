@@ -28,6 +28,8 @@ public final class DesktopEventTick {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
+        // the window takeovers are also driven by their own timers, so a minimised window still
+        // gets restored even if this tick is throttled
         DesktopEventClient.tick();
         com.underworld.mod.event.ClientChatBurst.tick();
     }

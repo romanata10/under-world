@@ -329,9 +329,9 @@ final class DesktopOverlayWindow {
             double sx = nw / (double) note.getWidth(null);
             double sy = nh / (double) note.getHeight(null);
             int pageX = (int) (nx + 23 * sx);
-            int pageY = (int) (ny + 118 * sy);
+            int pageY = (int) (ny + 108 * sy);
             int pageW = (int) (634 * sx);
-            int pageH = (int) (260 * sy);
+            int pageH = (int) (258 * sy);
             // the page is already white in the photo; redrawing it keeps the typed text off the
             // window chrome when the image is scaled to a different size
             g.setColor(Color.WHITE);

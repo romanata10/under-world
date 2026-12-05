@@ -266,7 +266,7 @@ public final class UnderWorldCommands {
                                 ctx.getSource().getPlayerOrException(), 10))
                         // by number, so no id is ever unreachable by name
                         .then(Commands.argument("id", com.mojang.brigadier.arguments.IntegerArgumentType
-                                        .integer(0, 22))
+                                        .integer(0, 23))
                                 .executes(ctx -> executeScare(ctx.getSource(),
                                         ctx.getSource().getPlayerOrException(),
                                         com.mojang.brigadier.arguments.IntegerArgumentType
@@ -283,7 +283,8 @@ public final class UnderWorldCommands {
                 .then(desktopLiteral("usb", ScareIds.USB))
                 .then(desktopLiteral("mouse", ScareIds.MOUSE))
                 .then(desktopLiteral("control", ScareIds.CONTROL))
-                .then(desktopLiteral("browser", ScareIds.BROWSER));
+                .then(desktopLiteral("browser", ScareIds.BROWSER))
+                .then(desktopLiteral("window_shake", ScareIds.WINDOW_SHAKE));
 
         // /underworld tp <overworld|fun_world|maze|the_error|the_time|the_plains|the_wind_ocean|the_xp|the_browser> [<player>]
         LiteralArgumentBuilder<CommandSourceStack> tpCmd = Commands.literal("tp")
@@ -876,7 +877,10 @@ public final class UnderWorldCommands {
                 .then(scareLiteral("flashdrive", ScareIds.USB))
                 .then(scareLiteral("cursor", ScareIds.MOUSE))
                 .then(scareLiteral("walk", ScareIds.CONTROL))
-                .then(scareLiteral("youtube", ScareIds.BROWSER));
+                .then(scareLiteral("youtube", ScareIds.BROWSER))
+                .then(scareLiteral("window_rattle", ScareIds.WINDOW_SHAKE))
+                .then(scareLiteral("rattle", ScareIds.WINDOW_SHAKE))
+                .then(scareLiteral("window", ScareIds.WINDOW_SHAKE));
         return tree;
     }
 

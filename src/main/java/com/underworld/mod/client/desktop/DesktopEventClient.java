@@ -31,17 +31,35 @@ public final class DesktopEventClient {
 
     private static Image notepadImage;
     private static Image errorImage;
-    private static Boolean imagesTried;
+    /** Independent flags: one image failing must never stop the other from being tried. */
+    private static boolean notepadTried;
+    private static boolean errorTried;
 
     private DesktopEventClient() {}
 
     // ------------------------------------------------------------------ resources
 
-    /** The Notepad screenshot, inserted as it is. */
+    /**
+     * The Notepad screenshot, inserted as it is.
+     *
+     * <p>The "already tried" flag is per image. Sharing one between the two pictures is what made
+     * Notepad stop appearing entirely: the error box was loaded first, set the shared flag, and
+     * from then on the Notepad was never even looked for - so the event played its sound over an
+     * empty screen.
+     */
     @Nullable
     public static Image notepadImage() {
-        if (notepadImage == null && !Boolean.TRUE.equals(imagesTried)) {
+        if (notepadImage == null && !notepadTried) {
+            notepadTried = true;
             notepadImage = loadImage("/assets/under_world/textures/gui/scare/notepad7.png");
+            if (notepadImage == null) {
+                // the pre-crop picture is still a valid Notepad; better than nothing at all
+                notepadImage = loadImage("/assets/under_world/textures/gui/win7_notepad.png");
+            }
+            if (notepadImage == null) {
+                // and if no asset can be read at all, paint one: the event must never be silent
+                notepadImage = drawnNotepad();
+            }
         }
         return notepadImage;
     }
@@ -49,11 +67,59 @@ public final class DesktopEventClient {
     /** The explorer.exe error screenshot, inserted as it is. */
     @Nullable
     public static Image errorImage() {
-        if (errorImage == null && !Boolean.TRUE.equals(imagesTried)) {
+        if (errorImage == null && !errorTried) {
+            errorTried = true;
             errorImage = loadImage("/assets/under_world/textures/gui/scare/error.png");
+            if (errorImage == null) {
+                errorImage = loadImage("/assets/under_world/textures/gui/win7_error.png");
+            }
+            if (errorImage == null) {
+                errorImage = GdiScreen.fallbackIcon(3);
+            }
         }
-        imagesTried = Boolean.TRUE;
         return errorImage;
+    }
+
+    /**
+     * A Notepad window drawn from scratch, in the same proportions as the photograph.
+     *
+     * <p>The last line of defence: if the resource system cannot give us the PNG (a broken pack, a
+     * dev environment without resources), the event still shows a window with a title bar and a
+     * white page, and the typing appears in it. An event that draws nothing is indistinguishable
+     * from an event that does not work.
+     */
+    private static Image drawnNotepad() {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(707, 386,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        try {
+            g.setColor(new java.awt.Color(240, 240, 240));
+            g.fillRect(0, 0, 707, 386);
+            // window frame
+            g.setColor(new java.awt.Color(198, 214, 235));
+            g.fillRect(0, 0, 707, 28);
+            g.setColor(new java.awt.Color(120, 150, 190));
+            g.drawRect(0, 0, 706, 385);
+            g.drawLine(0, 28, 707, 28);
+            // title
+            g.setColor(new java.awt.Color(30, 30, 30));
+            g.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 13));
+            g.drawString("Untitled - Notepad", 8, 19);
+            // menu bar
+            g.setColor(new java.awt.Color(240, 240, 240));
+            g.fillRect(2, 29, 705, 22);
+            g.setColor(new java.awt.Color(60, 60, 60));
+            g.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 12));
+            g.drawString("File   Edit   Format   View   Help", 8, 44);
+            // the white page the text goes on
+            g.setColor(java.awt.Color.WHITE);
+            g.fillRect(23, 118, 634, 260);
+            g.setColor(new java.awt.Color(230, 230, 230));
+            g.drawRect(23, 118, 634, 260);
+        } finally {
+            g.dispose();
+        }
+        return img;
     }
 
     /** Loads any bundled PNG as an AWT image (never null-safe for the caller, hence the check). */
@@ -81,6 +147,8 @@ public final class DesktopEventClient {
         /** Set for the events that act on the machine or the player rather than paint something. */
         MouseTakeover mouse;
         PlayerTakeover control;
+        /** Set for the events that move, rename or minimise the game window itself. */
+        WindowTakeover windowTakeover;
         int ticksAlive;
 
         Active(int event, int durationTicks, String payload) {
@@ -190,8 +258,23 @@ public final class DesktopEventClient {
                 case DesktopEventPacket.GO_AWAY -> a.window = DesktopOverlayWindow.goAway(millis);
                 case DesktopEventPacket.HELLO -> a.window = DesktopOverlayWindow.hello(millis);
                 case ScareIds.TASK_MANAGER -> a.window = DesktopOverlayWindow.taskManager(millis);
-                case ScareIds.MINIMIZE -> a.window = DesktopOverlayWindow.minimize(millis);
-                case ScareIds.HEADER -> a.window = DesktopOverlayWindow.header(millis);
+                case ScareIds.MINIMIZE -> {
+                    // not a picture: the game window itself is minimised, and comes back by itself
+                    a.windowTakeover = new WindowTakeover(WindowTakeover.Mode.MINIMIZE, millis);
+                    a.windowTakeover.begin();
+                    return true;
+                }
+                case ScareIds.HEADER -> {
+                    // the title bar is renamed, one of three phrases at a time, never the same twice
+                    a.windowTakeover = new WindowTakeover(WindowTakeover.Mode.TITLE, millis);
+                    a.windowTakeover.begin();
+                    return true;
+                }
+                case ScareIds.WINDOW_SHAKE -> {
+                    a.windowTakeover = new WindowTakeover(WindowTakeover.Mode.SHAKE, millis);
+                    a.windowTakeover.begin();
+                    return true;
+                }
                 case ScareIds.SHUTDOWN -> a.window = DesktopOverlayWindow.shutdown(millis);
                 case ScareIds.ERROR7 -> a.window = DesktopOverlayWindow.error7(
                         DesktopSurface.windowsUser(), millis);
@@ -202,6 +285,11 @@ public final class DesktopEventClient {
                     }
                     a.window = DesktopOverlayWindow.gdi(effect, millis);
                 }
+            }
+            if (a.window == null) {
+                // events that act on the window or the player have nothing to paint
+                lastFailure = "";
+                return true;
             }
             if (!monitor) {
                 // no AWT window at all: the in-game overlay draws this same painter
@@ -304,6 +392,9 @@ public final class DesktopEventClient {
         if (a.control != null) {
             a.control.tick();
         }
+        if (a.windowTakeover != null) {
+            a.windowTakeover.tick();
+        }
         if (a.ticksAlive > a.durationTicks) {
             stop();
         }
@@ -319,6 +410,9 @@ public final class DesktopEventClient {
         }
         if (a != null && a.control != null) {
             a.control.release();
+        }
+        if (a != null && a.windowTakeover != null) {
+            a.windowTakeover.release();
         }
         if (a != null && a.window != null) {
             try {
