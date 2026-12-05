@@ -866,10 +866,10 @@ public final class UnderWorldCommands {
     private static int executeScare(CommandSourceStack source, ServerPlayer player, int event) {
         // Is the target sitting in this very JVM? Only the client can answer that, so the question
         // is asked through DistExecutor and the client-only class never loads on a server.
-        java.util.Optional<Boolean> self = net.minecraftforge.fml.DistExecutor.unsafeCallWhenOn(
+        Boolean self = net.minecraftforge.fml.DistExecutor.unsafeCallWhenOn(
                 net.minecraftforge.api.distmarker.Dist.CLIENT,
                 () -> () -> ClientScare.isSelf(player));
-        if (self != null && self.orElse(false)) {
+        if (Boolean.TRUE.equals(self)) {
             // no round trip needed, and it works even if the packet path is broken
             net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(
                     net.minecraftforge.api.distmarker.Dist.CLIENT,

@@ -1,5 +1,6 @@
 package com.underworld.mod.client.desktop;
 
+import com.underworld.mod.event.HelloChatSpam;
 import com.underworld.mod.network.DesktopEventPacket;
 import com.underworld.mod.registry.ModSounds;
 import net.minecraft.client.Minecraft;
