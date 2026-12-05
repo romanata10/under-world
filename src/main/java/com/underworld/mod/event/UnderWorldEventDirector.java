@@ -1077,6 +1077,8 @@ public final class UnderWorldEventDirector {
         PET_MOVE_LOCK.remove(id);
         PET_LOST_COUNTER.remove(id);
         PET_REBUILT_AT.remove(id);
+        DesktopScareDirector.forget(id);
+        HelloChatSpam.forget(id);
     }
 
     @SubscribeEvent
@@ -1663,6 +1665,12 @@ public final class UnderWorldEventDirector {
         }
         tickTeleporterFalls(server);
         tickSkyHouseFalls(server);
+        // v2.18.0: scares that leave Minecraft entirely. Every tick, because the chat spam of
+        // the "hello" event has to land on exact ticks to read like people joining.
+        HelloChatSpam.tick(server);
+        if (server.getTickCount() % 20 == 0) {
+            DesktopScareDirector.tick(server);
+        }
 
         // Pets follow their owner no matter how the owner got to another dimension. This is
         // only the safety net for teleports that fire no event at all - the real crossing

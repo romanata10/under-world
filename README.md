@@ -1,6 +1,37 @@
-# Under World (`under_world`) — v2.17.0
+# Under World (`under_world`) — v2.18.0
 
 A Minecraft **1.20.1 Forge** psychological & analog Dreamcore horror mod inspired by *The Broken Script*, built with **GeckoLib 4**, **Fzzy Config**, **Configured**, and full multiplayer server/client synchronization.
+
+## What's New in v2.18.0
+
+This one is about scares that leave the game.
+
+### Desktop scares
+Every effect below fires on the client and, when the desktop allows it, paints **outside Minecraft on the whole monitor** through a layered, non-focusable, click-through window: the game keeps focus, the mouse is never captured, and there is no taskbar entry. If no window can be made (headless JVM, locked-down display, no compositor) the very same effect is drawn over the game screen instead, so an event can never silently do nothing.
+
+`under_world-client.toml` has a new switch, `client.desktopScares`, to keep everything inside the game window.
+
+### GDI effects — seven full-screen paintings
+```
+/underworld trigger gdi tunnel    the picture folds into a spiral tunnel
+/underworld trigger gdi melt      it melts into horizontal strips that slide and stretch
+/underworld trigger gdi invert    colours invert, with magenta/green scan bands
+/underworld trigger gdi icons     Minecraft items and blocks rain over everything
+/underworld trigger gdi rainbow   a full-screen wash cycling through the spectrum
+/underworld trigger gdi rotate    the whole screen spins
+/underworld trigger gdi shatter   it breaks into shards that fly outward
+```
+Each lasts five seconds, each has an in-game twin built from plain rectangles and blits.
+
+### Window scares — four Windows 7 windows
+All four come with the sounds you uploaded, converted to OGG for the game: `win7_notification`, `win7_error`, `win7_ding`, `win7_tada`.
+
+- **`/underworld trigger notepad`** — a Notepad window (image-61 redrawn as a texture, no photo pixels) types `hello <player> this server is not for you please leave from this server` letter by letter, with the notification sound.
+- **`/underworld trigger error_storm`** — the `explorer.exe` / "System call failed." box of image-62, stamped over and over for nine seconds with the error sound, then all of them vanish at once.
+- **`/underworld trigger go_away`** — the screen goes dark red and drops, GO AWAY starts duplicating over itself, and the ding repeats for four seconds.
+- **`/underworld trigger hello`** — a small "hello" in the corner with the ta-da sound, and for four seconds the chat fills with fake players joining (`abcde123 joined the game`), ending with `im see you`. Nothing is added to the tab list — the joins are chat lines only.
+
+All of it is in the wiki under **Desktop scares**, and the director fires them at most once per player every six minutes, three GDI effects to one window scare.
 
 ## What's New in v2.17.0
 

@@ -291,6 +291,17 @@ public final class UnderWorldConfigHolder {
         }
     }
 
+    /** May the scares paint outside the game window? Client-side preference. */
+    public static boolean isDesktopScaresEnabled() {
+        try {
+            return UnderWorldForgeConfig.CLIENT_SPEC.isLoaded()
+                    && UnderWorldForgeConfig.CLIENT.desktopScares.get();
+        } catch (Throwable t) {
+            // before the config is loaded - or if it could not load - stay inside the game
+            return false;
+        }
+    }
+
     public static boolean isModEnabled() {
         return fzzyConfig == null || fzzyConfig.general.modEnabled.get();
     }

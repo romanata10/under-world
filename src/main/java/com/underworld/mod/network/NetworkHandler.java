@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import java.util.Optional;
 
 public final class NetworkHandler {
-    private static final String PROTOCOL_VERSION = "3";
+    private static final String PROTOCOL_VERSION = "4";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             UnderWorldMod.id("main"),
@@ -74,6 +74,20 @@ public final class NetworkHandler {
                 MoonEyeSyncPacket::handle,
                 Optional.of(NetworkDirection.PLAY_TO_CLIENT)
         );
+        CHANNEL.registerMessage(
+                packetId++,
+                DesktopEventPacket.class,
+                DesktopEventPacket::encode,
+                DesktopEventPacket::decode,
+                DesktopEventPacket::handle,
+                Optional.of(NetworkDirection.PLAY_TO_CLIENT)
+        );
+    }
+
+    /** Tells one player's client to run a desktop scare. */
+    public static void syncDesktopEvent(ServerPlayer player, int event, int durationTicks, String payload) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player),
+                new DesktopEventPacket(event, durationTicks, payload));
     }
 
     public static void syncMoonEye(ServerPlayer player, boolean open) {
