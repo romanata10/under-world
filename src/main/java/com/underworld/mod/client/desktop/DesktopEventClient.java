@@ -328,6 +328,14 @@ public final class DesktopEventClient {
         }
     }
 
+    /** One line for the wiki: the machine, the OS and whether a scare can reach the screen. */
+    public static String machineLine() {
+        return DesktopSurface.osName()
+                + (DesktopSurface.isWindows11() ? "  (Windows 11 style)" : "")
+                + "  user=" + DesktopSurface.windowsUser()
+                + "  " + (DesktopSurface.available() ? "monitor ok" : "no monitor");
+    }
+
     /** The message the Notepad types: the player's own name in the middle of it. */
     public static String notepadText(String playerName) {
         return "hello " + playerName + " this server is not for you please leave from this server";
